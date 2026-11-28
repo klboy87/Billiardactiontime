@@ -1,6 +1,6 @@
 {
- "lastUpdated": "Nov 27, 2026, 7:45 PM ET",
- "checkedAt": "2026-11-28T02:05:00Z",
+ "lastUpdated": "Nov 28, 2026, 8:50 AM ET",
+ "checkedAt": "2026-11-28T14:20:00Z",
  "items": [
   {
    "title": "1 ESPN2 Sunday + international broadcasters on Mosconi pages",
@@ -57,6 +57,14 @@
   {
    "title": "14 Embed long-form video itMRBG0Tcno (Pool vs Snooker) in /blog featured + a beginner post",
    "status": "waiting for owner's go (trial ended Nov 22)"
+  },
+  {
+   "title": "15 Embed Mosconi long-form video BRC9CigL3hQ on hub + Day 1 post",
+   "status": "waiting for owner's go (trial ended Nov 22)"
+  },
+  {
+   "title": "URGENT Nov 28: Day 1 commit not live (Railway skipped)",
+   "status": "done: manual redeploy of 32aa841, Railway SUCCESS 14:12 UTC"
   }
  ]
 }
