@@ -123,7 +123,9 @@
     "how-to-aim-in-pool",
     "first-pool-tournament",
     "english-in-pool",
-    "how-to-run-a-pool-tournament"
+    "how-to-run-a-pool-tournament",
+    "safety-play-in-pool",
+    "double-elimination-brackets"
   ],
   "log": [
     {
@@ -194,6 +196,13 @@
       "picks": [
         "english-in-pool",
         "how-to-run-a-pool-tournament"
+      ]
+    },
+    {
+      "date": "2026-11-29",
+      "picks": [
+        "safety-play-in-pool",
+        "double-elimination-brackets"
       ]
     }
   ]
