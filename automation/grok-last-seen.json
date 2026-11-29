@@ -1,6 +1,6 @@
 {
- "lastUpdated": "Nov 28, 2026, 8:50 AM ET",
- "checkedAt": "2026-11-28T19:07:00Z",
+ "lastUpdated": "Nov 28, 2026, 7:45 PM ET",
+ "checkedAt": "2026-11-29T02:06:40Z",
  "items": [
   {
    "title": "1 ESPN2 Sunday + international broadcasters on Mosconi pages",
@@ -63,8 +63,12 @@
    "status": "waiting for owner's go (trial ended Nov 22)"
   },
   {
-   "title": "URGENT Nov 28: Day 1 commit not live (Railway skipped)",
-   "status": "done: manual redeploy of 32aa841, Railway SUCCESS 14:12 UTC"
+   "title": "16 Sunday ESPN2 home-page card (Nov 29 only)",
+   "status": "waiting for owner's go (trial ended Nov 22)"
+  },
+  {
+   "title": "Mosconi Day 2 result row + recap (when WNT publishes)",
+   "status": "waiting for owner's go; official result not out at 7:40 PM ET"
   }
  ]
 }
