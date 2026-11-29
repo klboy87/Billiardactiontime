@@ -1,6 +1,6 @@
 {
- "lastUpdated": "Nov 28, 2026, 7:45 PM ET",
- "checkedAt": "2026-11-29T02:06:40Z",
+ "lastUpdated": "Nov 29, 2026, 8:50 AM ET",
+ "checkedAt": "2026-11-29T14:07:03Z",
  "items": [
   {
    "title": "1 ESPN2 Sunday + international broadcasters on Mosconi pages",
@@ -69,6 +69,14 @@
   {
    "title": "Mosconi Day 2 result row + recap (when WNT publishes)",
    "status": "waiting for owner's go; official result not out at 7:40 PM ET"
+  },
+  {
+   "title": "URGENT redeploy Day 2 commit 32371df (Railway skipped it)",
+   "status": "waiting for owner's go (trial ended Nov 22)"
+  },
+  {
+   "title": "17 Embed Days 1-2 video 0Ys4iOZVwSI on Mosconi hub",
+   "status": "waiting for owner's go (trial ended Nov 22)"
   }
  ]
 }
