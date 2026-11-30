@@ -1,7 +1,15 @@
 {
- "lastUpdated": "Nov 29, 2026, 8:50 AM ET",
- "checkedAt": "2026-11-29T19:07:00Z",
+ "lastUpdated": "Nov 29, 2026, 7:45 PM ET",
+ "checkedAt": "2026-11-30T01:10:00Z",
  "items": [
+  {
+   "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
+   "status": "waiting for owner's go (trial ended Nov 22)"
+  },
+  {
+   "title": "URGENT B Mosconi Day 3 result post + hub/home update (after WNT final)",
+   "status": "waiting for owner's go (trial ended Nov 22)"
+  },
   {
    "title": "1 ESPN2 Sunday + international broadcasters on Mosconi pages",
    "status": "waiting for owner's go (trial ended Nov 22)"
@@ -12,11 +20,11 @@
   },
   {
    "title": "3 Embed long-form video WnYQ5wsvvS8 (/blog featured + /pro-events)",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "cancelled by Grok (YouTube channel removed)"
   },
   {
    "title": "4 Add public Short JIKtq1Xjnp0 (home strip + etiquette post)",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "cancelled by Grok (YouTube channel removed)"
   },
   {
    "title": "5 Link league + bracket posts into tournament funnel",
@@ -56,26 +64,30 @@
   },
   {
    "title": "14 Embed long-form video itMRBG0Tcno (Pool vs Snooker) in /blog featured + a beginner post",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "cancelled by Grok (YouTube channel removed)"
   },
   {
    "title": "15 Embed Mosconi long-form video BRC9CigL3hQ on hub + Day 1 post",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "cancelled by Grok (YouTube channel removed)"
   },
   {
-   "title": "16 Sunday ESPN2 home-page card (Nov 29 only)",
+   "title": "16 Monday finale home card (Nov 30 only)",
    "status": "waiting for owner's go (trial ended Nov 22)"
   },
   {
    "title": "Mosconi Day 2 result row + recap (when WNT publishes)",
-   "status": "waiting for owner's go; official result not out at 7:40 PM ET"
+   "status": "done (live after 9:52 AM ET manual redeploy)"
   },
   {
    "title": "URGENT redeploy Day 2 commit 32371df (Railway skipped it)",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "done (live after 9:52 AM ET manual redeploy)"
   },
   {
    "title": "17 Embed Days 1-2 video 0Ys4iOZVwSI on Mosconi hub",
+   "status": "cancelled by Grok (YouTube channel removed)"
+  },
+  {
+   "title": "18 Link Mosconi history + push out posts into hub and funnel",
    "status": "waiting for owner's go (trial ended Nov 22)"
   }
  ]
