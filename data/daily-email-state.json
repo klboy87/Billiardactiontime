@@ -125,7 +125,9 @@
     "english-in-pool",
     "how-to-run-a-pool-tournament",
     "safety-play-in-pool",
-    "double-elimination-brackets"
+    "double-elimination-brackets",
+    "8-ball-patterns",
+    "pool-tournament-payouts"
   ],
   "log": [
     {
@@ -203,6 +205,13 @@
       "picks": [
         "safety-play-in-pool",
         "double-elimination-brackets"
+      ]
+    },
+    {
+      "date": "2026-11-30",
+      "picks": [
+        "8-ball-patterns",
+        "pool-tournament-payouts"
       ]
     }
   ]
