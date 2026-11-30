@@ -3,19 +3,24 @@
 export const SOCIAL = [
   { name: 'Facebook', label: 'Billiard Action Time on Facebook', url: 'https://www.facebook.com/101659817843047' },
   { name: 'Instagram', label: 'Billiard Action Time on Instagram', url: 'https://www.instagram.com/timetoenjoynow/' },
-  { name: 'TikTok', label: 'Billiard Action Time on TikTok', url: 'https://www.tiktok.com/@billiardactiontime' },
-  { name: 'YouTube', label: 'Billiard Action Time on YouTube', url: 'https://www.youtube.com/@Billiardactiontime' }
+  { name: 'TikTok', label: 'Billiard Action Time on TikTok', url: 'https://www.tiktok.com/@billiardactiontime' }
 ];
+// The brand's YouTube channel was removed by YouTube (Nov 29, 2026) and every video it hosted is gone.
+// Owner go (Nov 30): no YouTube embeds, players or channel links anywhere; point people to TikTok + Facebook.
+export const YOUTUBE_EMBEDS_OFF = true;
+export const TIKTOK_URL = 'https://www.tiktok.com/@billiardactiontime';
+export const FACEBOOK_URL = 'https://www.facebook.com/101659817843047';
 export const SAME_AS = SOCIAL.map(s => s.url);
 export const socialLinksHtml = (cls = 'social-links') => `<span class="${cls}">${SOCIAL.map(s => `<a href="${s.url}" target="_blank" rel="noopener me" aria-label="${s.label}">${s.name}</a>`).join('')}</span>`;
 // Barlow (body) and Barlow Condensed (headings), the fonts styles.css asks for. display=swap shows text right away.
 export const FONT_LINKS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap">';
 
-// "Subscribe on YouTube" button. Goes through /youtube (counted as an outbound click, then 302 to the channel).
+// Old "Subscribe on YouTube" path. /youtube now 302s to TikTok (the YouTube channel is gone).
 export const YOUTUBE_OUT = '/youtube';
-export const youtubeCtaHtml = (text = 'Watch pool match recaps and trick shots on our YouTube channel.') => `<section class="card yt-cta" style="margin:18px 0;padding:16px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between">
-    <p style="margin:0;flex:1;min-width:200px"><b>▶ Billiard Action Time on YouTube.</b> ${text}</p>
-    <a class="btn" href="${YOUTUBE_OUT}" target="_blank" rel="noopener" style="background:#c4302b;color:#fff">Subscribe on YouTube</a></section>`;
+// "Follow us" box (replaced the YouTube subscribe button): TikTok + the Facebook Page.
+export const youtubeCtaHtml = (text = 'Pool clips, pro highlights and trick shots.') => `<section class="card follow-cta" style="margin:18px 0;padding:16px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between">
+    <p style="margin:0;flex:1;min-width:200px"><b>▶ Follow Billiard Action Time.</b> ${text}</p>
+    <span style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="${TIKTOK_URL}" target="_blank" rel="noopener" style="background:#111;color:#fff">TikTok</a><a class="btn" href="${FACEBOOK_URL}" target="_blank" rel="noopener" style="background:#1877f2;color:#fff">Facebook</a></span></section>`;
 
 // Click-to-load YouTube embed. The iframe's srcdoc is just a thumbnail + play link, so nothing from
 // YouTube loads until the visitor clicks (page speed unchanged, no inline script needed under the CSP).
@@ -24,7 +29,7 @@ export const validYoutubeId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{11
 const escA = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export function youtubeEmbedHtml(id, title = '', credit = '') {
   id = validYoutubeId(id);
-  if (!id) return '';
+  if (!id || YOUTUBE_EMBEDS_OFF) return '';
   const src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`;
   const doc = `<style>*{margin:0;padding:0}html,body{height:100%;overflow:hidden;background:#000}a{display:block;height:100%;position:relative}img{width:100%;height:100%;object-fit:cover}span{position:absolute;inset:0;margin:auto;width:68px;height:48px;border-radius:12px;background:rgba(200,0,0,.9);color:#fff;font:28px/48px sans-serif;text-align:center}</style><a href="${src}" title="Play: ${escA(title)}"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="${escA(title)}"><span>▶</span></a>`;
   return `<figure class="yt-embed" style="margin:16px 0"><div style="position:relative;padding-top:56.25%;border-radius:8px;overflow:hidden;background:#000"><iframe src="${src}" srcdoc="${escA(doc)}" title="${escA(title || 'YouTube video')}" loading="lazy" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>${credit ? `<figcaption class="muted" style="font-size:13px;margin-top:4px">${escA(credit)}</figcaption>` : ''}</figure>`;
@@ -50,7 +55,7 @@ export const FEATURED_VIDEOS = [
 export const FEATURED_VIDEO = FEATURED_VIDEOS[0];
 export function featuredVideoHtml(list = FEATURED_VIDEOS) {
   const vids = (Array.isArray(list) ? list : [list]).filter(v => v && validYoutubeId(v.id));
-  if (!vids.length) return '';
+  if (!vids.length || YOUTUBE_EMBEDS_OFF) return '';
   const one = v => `<div style="flex:1 1 280px;min-width:0"><h3 style="margin:0 0 2px;font-size:1rem">${escA(v.title)}</h3>${youtubeEmbedHtml(v.id, v.title)}</div>`;
   return `<section class="card yt-featured" style="margin:18px 0;padding:14px 18px"><h2 style="margin:0 0 6px;font-size:1.2rem">▶ Featured ${vids.length > 1 ? 'videos' : 'video'}</h2><div style="display:flex;flex-wrap:wrap;gap:0 18px">${vids.map(one).join('')}</div><p style="margin:0"><a href="${YOUTUBE_OUT}" target="_blank" rel="noopener"><b>More on our YouTube channel →</b></a></p></section>`;
 }
@@ -85,7 +90,7 @@ function shortFacade(id) {
 }
 export function youtubeShortsHtml(now = new Date(), attrs = '') {
   const ids = latestShorts(now);
-  if (!ids.length) return '';
+  if (!ids.length || YOUTUBE_EMBEDS_OFF) return '';
   return `<section class="card yt-shorts" ${attrs} style="margin:18px 0;padding:14px 18px"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><h2 style="margin:0;font-size:1.2rem">▶ Latest Shorts</h2><a href="${YOUTUBE_OUT}" target="_blank" rel="noopener"><b>See all videos →</b></a></div>
     <div style="display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 0 4px">${ids.map(shortFacade).join('')}</div></section>`;
 }

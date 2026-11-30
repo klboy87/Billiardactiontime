@@ -797,7 +797,8 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     // Outbound "Subscribe on YouTube" buttons: count the click, then send to the channel's subscribe prompt.
     if ((m === 'GET' || m === 'HEAD') && (p === '/youtube' || p === '/youtube/')) {
       if (m === 'GET') trackVisit(req, 'out-youtube');
-      res.writeHead(302, { Location: 'https://www.youtube.com/@Billiardactiontime?sub_confirmation=1', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+      res.writeHead(302, { Location: 'https://www.tiktok.com/@billiardactiontime', // YouTube channel removed Nov 29, 2026
+        'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
       return res.end();
     }
     if ((m === 'GET' || m === 'HEAD') && (p === '/rss.xml' || p === '/rss' || p === '/feed' || p === '/feed/')) return moved('/feed.xml');

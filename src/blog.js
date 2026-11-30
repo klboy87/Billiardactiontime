@@ -51,8 +51,9 @@ export function blogPostPage(cfg, slug) {
   const url = `${cfg.publicUrl}/blog/${p.slug}`;
   const others = POSTS.filter(x => x.slug !== slug).slice(0, 4);
   // "<!--youtube-->" in the body places the video there (with a See all videos link); otherwise it goes after the body.
-  const inline = !!p.youtubeId && p.body.includes(VIDEO_MARK);
-  const video = !p.youtubeId ? '' : inline
+  const hasVid = !!youtubeEmbedHtml(p.youtubeId);
+  const inline = hasVid && p.body.includes(VIDEO_MARK);
+  const video = !hasVid ? '' : inline
     ? `<section class="yt-inline" style="margin:18px 0"><h3 style="margin:0 0 4px">${esc(p.youtubeTitle)}</h3>${youtubeEmbedHtml(p.youtubeId, p.youtubeTitle, p.youtubeCredit)}<p style="margin:4px 0 0"><a href="${YOUTUBE_OUT}" target="_blank" rel="noopener"><b>See all videos →</b></a></p></section>`
     : youtubeEmbedHtml(p.youtubeId, p.youtubeTitle, p.youtubeCredit);
   const src = p.sources.length ? `<h2>Sources</h2><ul>${p.sources.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener nofollow">${esc(s.title)}</a></li>`).join('')}</ul>` : '';
