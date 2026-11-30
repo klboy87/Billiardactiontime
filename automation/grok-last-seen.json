@@ -1,13 +1,13 @@
 {
- "lastUpdated": "Nov 29, 2026, 7:45 PM ET",
- "checkedAt": "2026-11-30T01:10:00Z",
+ "lastUpdated": "Nov 30, 2026, 8:45 AM ET",
+ "checkedAt": "2026-11-30T14:15:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
    "status": "waiting for owner's go (trial ended Nov 22)"
   },
   {
-   "title": "URGENT B Mosconi Day 3 result post + hub/home update (after WNT final)",
+   "title": "URGENT B Mosconi final day (Mon Nov 30): Day 4 result post, champion banner tonight",
    "status": "waiting for owner's go (trial ended Nov 22)"
   },
   {
@@ -71,7 +71,7 @@
    "status": "cancelled by Grok (YouTube channel removed)"
   },
   {
-   "title": "16 Monday finale home card (Nov 30 only)",
+   "title": "16 Monday finale home card: Europe 9-6 after Day 3, champion banner once won",
    "status": "waiting for owner's go (trial ended Nov 22)"
   },
   {
@@ -89,6 +89,14 @@
   {
    "title": "18 Link Mosconi history + push out posts into hub and funnel",
    "status": "waiting for owner's go (trial ended Nov 22)"
+  },
+  {
+   "title": "19 Keep Mosconi visitors after the Cup (results title, tournaments box, what's next strip, Dec 2 home card swap)",
+   "status": "waiting for owner's go (trial ended Nov 22)"
+  },
+  {
+   "title": "Mosconi Day 3 result post + home card (Grok marked done Nov 30)",
+   "status": "done (Claude commits 34ef4b2 + f038ae0)"
   }
  ]
 }
