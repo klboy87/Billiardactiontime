@@ -1,10 +1,10 @@
 {
  "lastUpdated": "Nov 30, 2026, 8:45 AM ET",
- "checkedAt": "2026-11-30T14:15:00Z",
+ "checkedAt": "2026-11-30T19:20:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "done (owner go Nov 30 9:21 AM ET; commit 1d2e824, redeployed by hand)"
   },
   {
    "title": "URGENT B Mosconi final day (Mon Nov 30): Day 4 result post, champion banner tonight",
