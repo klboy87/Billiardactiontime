@@ -1,6 +1,6 @@
 {
- "lastUpdated": "Nov 30, 2026, 8:45 AM ET",
- "checkedAt": "2026-11-30T19:20:00Z",
+ "lastUpdated": "Dec 1, 2026, 8:45 AM ET",
+ "checkedAt": "2026-12-01T14:25:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -97,6 +97,26 @@
   {
    "title": "Mosconi Day 3 result post + home card (Grok marked done Nov 30)",
    "status": "done (Claude commits 34ef4b2 + f038ae0)"
+  },
+  {
+   "title": "URGENT A Final Mosconi post (Europe 11-8) committed but not live: manual Railway redeploy, then item 19",
+   "status": "waiting for owner's go (trial ended Nov 22)"
+  },
+  {
+   "title": "URGENT B Publish approved affiliate gift guide /holiday-gift-guide-pool-players (drop Cyber Monday page)",
+   "status": "skipped: money/affiliate, outside this routine; needs Jory to say the Grok check may publish it"
+  },
+  {
+   "title": "20 Link 8-ball strategy + mechanical bridge posts into funnel",
+   "status": "waiting for owner's go (trial ended Nov 22)"
+  },
+  {
+   "title": "21 Gift-guide links on /gear and cue posts",
+   "status": "skipped: money-related, needs separate owner go"
+  },
+  {
+   "title": "22 Railway Watch Paths: clear filter so every push deploys",
+   "status": "needs owner action"
   }
  ]
 }
