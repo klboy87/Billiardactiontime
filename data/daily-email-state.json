@@ -127,7 +127,9 @@
     "safety-play-in-pool",
     "double-elimination-brackets",
     "8-ball-patterns",
-    "pool-tournament-payouts"
+    "pool-tournament-payouts",
+    "pool-practice-drills",
+    "calcutta-auction-explained"
   ],
   "log": [
     {
@@ -212,6 +214,13 @@
       "picks": [
         "8-ball-patterns",
         "pool-tournament-payouts"
+      ]
+    },
+    {
+      "date": "2026-12-01",
+      "picks": [
+        "pool-practice-drills",
+        "calcutta-auction-explained"
       ]
     }
   ]
