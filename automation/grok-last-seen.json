@@ -1,6 +1,6 @@
 {
- "lastUpdated": "Dec 1, 2026, 8:45 AM ET",
- "checkedAt": "2026-12-01T19:07:00Z",
+ "lastUpdated": "Dec 1, 2026, 7:45 PM ET",
+ "checkedAt": "2026-12-02T01:35:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -100,7 +100,7 @@
   },
   {
    "title": "URGENT A Final Mosconi post (Europe 11-8) committed but not live: manual Railway redeploy, then item 19",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "done per Grok (final post live Dec 1 PM)"
   },
   {
    "title": "URGENT B Publish approved affiliate gift guide /holiday-gift-guide-pool-players (drop Cyber Monday page)",
@@ -117,6 +117,14 @@
   {
    "title": "22 Railway Watch Paths: clear filter so every push deploys",
    "status": "needs owner action"
+  },
+  {
+   "title": "23 Post-Cup switch: home champion card + hub retitle/What's next",
+   "status": "waiting for owner's go (trial ended Nov 22; Dec 1 8:25 PM HOLD)"
+  },
+  {
+   "title": "24 Link Dec events + pool games posts into funnel",
+   "status": "waiting for owner's go (trial ended Nov 22)"
   }
  ]
 }
