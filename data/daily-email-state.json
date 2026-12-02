@@ -129,7 +129,9 @@
     "8-ball-patterns",
     "pool-tournament-payouts",
     "pool-practice-drills",
-    "calcutta-auction-explained"
+    "calcutta-auction-explained",
+    "bank-pool-rules",
+    "fargo-ratings-handicaps"
   ],
   "log": [
     {
@@ -221,6 +223,13 @@
       "picks": [
         "pool-practice-drills",
         "calcutta-auction-explained"
+      ]
+    },
+    {
+      "date": "2026-12-02",
+      "picks": [
+        "bank-pool-rules",
+        "fargo-ratings-handicaps"
       ]
     }
   ]
