@@ -131,7 +131,9 @@
     "pool-practice-drills",
     "calcutta-auction-explained",
     "bank-pool-rules",
-    "fargo-ratings-handicaps"
+    "fargo-ratings-handicaps",
+    "how-to-break-in-pool",
+    "8-ball-rules"
   ],
   "log": [
     {
@@ -230,6 +232,13 @@
       "picks": [
         "bank-pool-rules",
         "fargo-ratings-handicaps"
+      ]
+    },
+    {
+      "date": "2026-12-03",
+      "picks": [
+        "how-to-break-in-pool",
+        "8-ball-rules"
       ]
     }
   ]
