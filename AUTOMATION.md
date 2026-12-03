@@ -56,17 +56,19 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 - Quick check: `node --check src/blog.js src/activity.js src/app.js`.
 
 ## Learnings
-(Review 2026-12-01. Facebook Nov 24-30 via Windsor, 31 posts on Billiard Action Time; Windsor lags ~1 day. Page 101659817843047 = Billiard Action Time; 849318714932168 = Billiardaction, returned no posts.)
-- Only the Efren Reyes repost (Nov 23, 270K reach, 54 comments) ever broke out. Caption = one short line, no hashtags, no link. Nothing since has come close; repost one every 2-3 days at most.
-- Best this week: own-edited credited Sharkstream Efren clips: double bank 1,593; cross-side bank on the hill 1,286; "booth said play safe, Efren went for the bank" 597; others 469-509. Name the player plus the surprising result in the first line. Keep 1-2 clips a day, link in first comment.
-- Every Efren clip gets exactly 1 comment, 0 reactions, 0 link clicks. Reactions are ~0 everywhere; judge by reach and comments.
-- Articles are search content, not Facebook content: article shares reached 7-20 people and got 1 click in total all week. The newest ones (push out 7, bridge 7) are the lowest. One share per article at most; skip the share if the clip slot already has a post that day.
-- Text-only Mosconi posts, countdowns, polls, quizzes, tips and slideshows: 14-47 reach. Do not post them. Quick "what color is the 12 ball" style quizzes: 13.
-- Short plain reposts of other pages' clips with a one-line caption did 119-128; a lifestyle photo with "What would you choose?" did 401. Occasionally worth one.
-- Mosconi Cup is over (Europe won 11-8, Nov 30): no more Mosconi posts. Use Efren, Shaw, Filler, Strickland and Gorst clips; December events (Sevilla Dec 5-7, Hanoi Dec 10-13) only as a site article.
-- Best times: 00:00-03:00 UTC for video (all clips above); text and articles at 14:00-22:00 UTC get almost nothing anyway.
+(Review 2026-12-03. Facebook Nov 26-Dec 2 via Windsor, 33 posts on Billiard Action Time; Windsor lags ~1 day. Page 101659817843047 = Billiard Action Time; 849318714932168 = Billiardaction, returns no posts.)
+- BREAKOUT: long text "story" posts about pool history, with one credited photo, ending in a question. Efren vs Strickland 1996 comeback (Dec 1, 21:41 UTC): 167K reach, 1,067 reactions, 82 comments. Efren 2004 World 8-Ball comeback (Dec 2): 4,600 reach, 48 reactions. Bustamante 2002 story: 838. These are the first posts ever to get reactions. Make more.
+- Story recipe: hook line ending in "..." (a deficit, a stake, a loss), then date and place, 4-6 short paragraphs with real scores and a quote, one closing question ("What's the greatest comeback you've seen?"), photo credit and sources line, 4-5 hashtags. Comeback and emotional-win stories beat everything. Efren is the strongest name; also try Strickland, Bustamante, Reyes, Mosconi, Fats, Shaw, Filler.
+- The same format about plain news (Ouschan wins PBS San Antonio, Dec 1): 45 reach. A current result is not a story; use history, rivalries, comebacks, underdogs. A game-comparison story (one-pocket vs 9-ball): 216.
+- Efren clips (own-edited, credited Sharkstream, name plus the surprising result in line one) are the steady base: 230-1,311 reach, exactly 1-2 comments, 0 reactions. Keep 1-2 a day, at 00:00-03:00 UTC, link in first comment.
+- Never add the site link to the story posts; post the link in the first comment.
+- Article-share posts with a link: 15-22 reach, 0-1 click each, all week. Articles are search content, not Facebook content. Skip the share on days a story or clip post is going out; never more than one article share a day.
+- Text-only Mosconi posts, countdowns, polls, quizzes, tips, slideshows and "tell us below" questions: 14-47 reach. Do not post them. A lifestyle photo with "What would you choose?" got 445; a bare repost of another page's clip with no caption: 150-165.
+- Mosconi Cup is over (Europe won 11-8, Nov 30). No more Mosconi posts. December events (Sevilla Dec 5-7, Hanoi Dec 10-13) work as site articles only.
+- Best times: video 00:00-03:00 UTC; the story posts did well at 17:30-21:45 UTC (Dec 1-2), so test 1-2 stories a day at those hours.
 - Post 3-5 times a day total, not 10+.
-- Blog pace is about 2 articles a day (Nov 29-Dec 1: 6 published, all 200 and in the sitemap). Evergreen beginner guides and results pieces; confirm the live URL returns 200 before sharing.
-- Railway watch paths skip nearly every push (latest too). After pushing, check the URL after ~3 minutes and redeploy via the Railway connector (project spectacular-vitality) if it is not 200. Owner needs to clear the watch paths.
-- YouTube channel was removed Nov 30: never link or embed YouTube; use TikTok and the Facebook Page. Footage credit lines to Sharkstream on YouTube are fine as text.
+- Blog pace is about 2 articles a day (Dec 1-3: 5 published, all 200, all in the sitemap, 1,200 URLs). Evergreen beginner guides and calendar pieces; confirm the live URL returns 200 before sharing. Consider turning the top stories into blog articles too (search traffic).
+- Railway watch paths skip nearly every push (all 12 latest deploys SKIPPED, no failures). After pushing, check the URL after ~3 minutes and redeploy via the Railway connector (project spectacular-vitality, service 88b3806f...) if it is not 200. Owner needs to clear the watch paths.
+- YouTube channel was removed Nov 30: never link or embed YouTube; footage credit lines to Sharkstream as text are fine.
 - Always confirm image URLs return 200 on the live site before posting to Facebook.
+- The story posts are not in the activity log (some other process posts them). Whoever posts social content: log every post with its type and slug, or the review cannot link results to routines.
