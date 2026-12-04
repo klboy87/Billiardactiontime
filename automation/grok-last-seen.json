@@ -1,6 +1,6 @@
 {
- "lastUpdated": "Dec 3, 2026, 7:40 PM ET",
- "checkedAt": "2026-12-04T06:15:00Z",
+ "lastUpdated": "Dec 4, 2026, 8:45 AM ET",
+ "checkedAt": "2026-12-04T14:20:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -149,6 +149,22 @@
   {
    "title": "30 Link pressure post into funnel (cross-links + Sevilla Open line)",
    "status": "done Dec 4"
+  },
+  {
+   "title": "26 Sevilla Open results Dec 5-7",
+   "status": "setup done Dec 4; nightly results due Dec 5-7"
+  },
+  {
+   "title": "31 Sevilla 'what's at stake' line + /sevilla short link",
+   "status": "done Dec 4 (commit 9de0015)"
+  },
+  {
+   "title": "32 Daily email Dec 6-8 leads with Sevilla results (AUTOMATION.md note)",
+   "status": "done Dec 4 (commit 9de0015)"
+  },
+  {
+   "title": "33 /mail-club needs Jory's confirmation",
+   "status": "needs owner decision; nothing changed"
   }
  ]
 }
