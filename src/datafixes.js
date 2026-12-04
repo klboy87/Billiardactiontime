@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data-fixes');
 const CANCEL_NOTE = 'MATCH CANCELED — no game.';
@@ -21,8 +22,22 @@ function cabalHarrelsonCanceled(db, log) {
   }
 }
 
+// Addresses that hard-bounced (domain does not exist). Stored as SHA-256 of the lowercased
+// address so the public repo never shows them. Add a hash here to drop another bounced subscriber.
+const BOUNCED = new Set([
+  '0757bdfcf7fc9505c999703154b82282738af43c566ec1abb57b2a461353f946' // bounced Dec 3, 2026: domain not found
+]);
+function removeBouncedSubscribers(db, log) {
+  const hash = e => crypto.createHash('sha256').update(String(e).trim().toLowerCase()).digest('hex');
+  for (const { id, email } of db.prepare('SELECT id, email FROM subscribers').all()) {
+    if (!BOUNCED.has(hash(email))) continue;
+    db.prepare('DELETE FROM subscribers WHERE id=?').run(id);
+    log(`data fix: removed bounced subscriber ${id}`);
+  }
+}
+
 export function applyDataFixes(db, log = console.log) {
-  for (const fix of [cabalHarrelsonCanceled]) {
+  for (const fix of [cabalHarrelsonCanceled, removeBouncedSubscribers]) {
     try { fix(db, log); } catch (e) { log(`data fix ${fix.name} failed: ${e.message}`); }
   }
 }
