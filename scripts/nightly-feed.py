@@ -82,7 +82,8 @@ for x in json.loads((DL / 'ftf.json').read_text()):
     notes = 'Source: findtourneys.com' + (f'. Recurring monthly {m.group(1)} {m.group(2)}' if m else (f'. Recurring {freq.replace("_", " ")}' if freq != 'once' else ''))
     cands.append(entry('ft-', name, date, venue, x.get('city') or '', state_code(x.get('state')), game=game_of(name, x.get('game_type') or ''), notes=notes))
 
-# rackradar (one-off events only)
+# rackradar (one-off events here; recurring ones are expanded below)
+rr_recurring = []
 r = (DL / 'rr.html').read_text(errors='ignore')
 blob = ''.join(json.loads('"' + s + '"') for s in re.findall(r'self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)', r))
 i = blob.find('"tournaments":[')
@@ -92,7 +93,7 @@ if i >= 0:
         depth += ch == '['; depth -= ch == ']'
         if depth == 0: break
     for t in json.loads(arr[:j + 1]):
-        if t.get('recurringInfo'): continue
+        if t.get('recurringInfo'): rr_recurring.append(t); continue
         v = t.get('venue') or {}
         date = str(t.get('date') or '')[:10]; name = clean_name(t.get('name') or '')
         if not (name and re.match(r'\d{4}-\d\d-\d\d$', date) and v.get('name')): continue
@@ -128,6 +129,54 @@ for pre, name, wd, nth, venue, city, st, game, fee, notes in REC:
             if e['id'] in have: got += 1  # already listed counts toward the next two
             else: cands.append(e); got += 1
         d += dt.timedelta(days=1)
+
+# rackradar recurring ("Regular") tournaments: the next 2 dates of each. recurringInfo's exact shape
+# isn't documented, so read it as text: weekday names, ordinals (1st..4th, last), every other week.
+ORD = {'1st': 1, 'first': 1, '2nd': 2, 'second': 2, '3rd': 3, 'third': 3, '4th': 4, 'fourth': 4, 'last': -1}
+rr_unparsed, rr_unparsed_n = [], 0
+def next_dates(info_text, anchor):
+    s = info_text.lower()
+    wds = [i for i, d in enumerate(DAYS) if re.search(r'\b' + d + r's?\b', s) or re.search(r'"(?:day|dayofweek|weekday)"\s*:\s*"?' + d[:3], s)]
+    if not wds:
+        m = re.search(r'"(?:dayofweek|weekday|day)"\s*:\s*(\d)', s)  # numeric day: 0=Sunday (JS)
+        if m: wds = [(int(m.group(1)) - 1) % 7]
+    if not wds and anchor: wds = [anchor.weekday()]
+    if not wds: return None
+    ords = [v for k, v in ORD.items() if re.search(r'\b' + k + r'\b', s)]
+    biweekly = bool(re.search(r'every other|bi-?weekly|every 2 weeks|"interval"\s*:\s*2', s))
+    if not ords and re.search(r'month', s) and not anchor: return None
+    out, d = [], today
+    while len(out) < 2 and d < today + dt.timedelta(days=120):
+        if d.weekday() in wds:
+            n = (d.day - 1) // 7 + 1; last = (d + dt.timedelta(days=7)).month != d.month
+            if ords: ok = n in ords or (-1 in ords and last)
+            elif re.search(r'month', s) and anchor: ok = n == (anchor.day - 1) // 7 + 1
+            elif biweekly and anchor: ok = ((d - anchor).days // 7) % 2 == 0
+            else: ok = True
+            if ok: out.append(d.isoformat())
+        d += dt.timedelta(days=1)
+    return out
+for t in rr_recurring:
+    v = t.get('venue') or {}; name = clean_name(t.get('name') or '')
+    if not (name and v.get('name')): continue
+    raw = str(t.get('date') or '')[:10]
+    anchor = dt.date.fromisoformat(raw) if re.match(r'\d{4}-\d\d-\d\d$', raw) else None
+    info = t['recurringInfo']; info_text = info if isinstance(info, str) else json.dumps(info)
+    dates = next_dates(info_text, anchor)
+    if not dates:
+        rr_unparsed_n += 1
+        if len(rr_unparsed) < 3: rr_unparsed.append(info_text[:200])
+        continue
+    addr = v.get('address') or ''
+    zm = re.search(r'\b(\d{5})\b(?=[^\d]*$)', addr)
+    fee = t.get('entryFee'); fee = int(fee) if isinstance(fee, (int, float)) and fee > 0 else None
+    rec = info if isinstance(info, str) else (info.get('description') or info.get('text') or info.get('label') or '') if isinstance(info, dict) else ''
+    for date in dates:
+        if not weekday_ok(name, date): continue
+        cands.append(entry('rr-', name, date, v['name'], v.get('city') or '', state_code(v.get('state')), addr.split(',')[0].strip(),
+                           zm.group(1) if zm else '', game_of(name, t.get('gameType') or ''), fee,
+                           'Source: rackradar.com. Recurring' + (f' {rec}' if rec and len(rec) < 80 else '')))
+print(f'rackradar recurring: {len(rr_recurring)} listed, {rr_unparsed_n} unparsed; examples: {rr_unparsed}')
 
 # dedupe against the feed and within the new list
 def dup(e, pool):
