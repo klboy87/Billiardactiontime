@@ -78,6 +78,7 @@ export function buildNewsletter(db, cfg) {
     reads.length ? `<ul style="padding-left:20px;margin:0 0 8px">${reads.map(g => `<li style="margin:0 0 8px;font:16px/1.45 Arial,Helvetica,sans-serif">${A(link('/guides/' + g.slug, 'read'), g.title)}</li>`).join('')}</ul>` : '',
     H('🎯 Running a tournament?'),
     P(`Post it free and it can show up in next week's email. It gets its own page and a share graphic for Facebook. ${A(link('/post', 'post'), 'Post a tournament →')}`),
+    P(`📬 <b>Want real mail from us?</b> Add your address and we'll mail you our monthly recap letter. ${A(link('/mail-club', 'mailclub'), 'Add my mailing address →')}`),
     P(`🎁 Shopping for a pool player? ${A(link('/gear/gifts-for-pool-players', 'gifts'), 'Gift ideas they will actually use →')}`),
     P('Good luck out there. May your breaks be dry for the other guy.', 'margin-top:22px'),
     P('<b>Billiard Action Time</b>'),
@@ -104,6 +105,7 @@ ${body}
     ...(reads.length ? ['WORTH A READ', ...reads.map(g => `- ${g.title}: ${link('/guides/' + g.slug, 'read')}`), ''] : []),
     `Running a tournament? Post it free: ${link('/post', 'post')}`, '',
     `Own a pool business? Advertise with us: ${link('/advertise', 'advertise')}`, '',
+    `Want real mail from us? Add your address for our monthly recap letter: ${link('/mail-club', 'mailclub')}`, '',
     `Shopping for a pool player? Gift ideas: ${link('/gear/gifts-for-pool-players', 'gifts')}`, '',
     'Billiard Action Time', '',
     'Don\'t want these emails? Reply "unsubscribe".'

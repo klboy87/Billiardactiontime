@@ -63,6 +63,7 @@ const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px
 ${intro ? `<p style="line-height:1.5">${esc(introText)}</p>` : '<p style="line-height:1.5">Your two picks for today:</p>'}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${chosen.map(card).join('')}</table>
 <p style="margin:18px 0;padding:12px 14px;background:#f0fdf4;border-radius:8px;line-height:1.5">🏆 <b>Want to play tonight?</b> <a href="${link('/tonight/', 'tonight')}" style="color:#15803d;font-weight:700">See every tournament near you tonight</a> or <a href="${link('/this-weekend/', 'weekend')}" style="color:#15803d;font-weight:700">this weekend</a>.</p>
+<p style="margin:18px 0;padding:12px 14px;background:#fefce8;border:1px solid #fde68a;border-radius:8px;line-height:1.5">📬 <b>Want real mail from us?</b> Add your address and we'll mail you our monthly recap letter. <a href="${link('/mail-club', 'mailclub')}" style="color:#1d4ed8;font-weight:700">Add my mailing address &rarr;</a></p>
 <p style="line-height:1.5">See you at the table,<br>The Billiard Action Time team</p>
 <p style="font-size:12px;color:#6b7280;line-height:1.5">You're getting this because you signed up at billiardactiontime.com. Don't want these emails? Just reply "unsubscribe" and we'll take you off the list.</p></div>`;
 
@@ -71,6 +72,7 @@ const text = [
   intro ? introText : 'Your two picks for today:', '',
   ...chosen.flatMap((i, n) => [`${isDrill(i) ? 'PRACTICE DRILL' : 'READ'}: ${i.title}`, i.desc, link(i.path, 'pick' + (n + 1)), '']),
   `Want to play tonight? ${link('/tonight/', 'tonight')}`, '',
+  `Want real mail from us? Add your address and we'll mail you our monthly recap letter: ${link('/mail-club', 'mailclub')}`, '',
   'See you at the table,', 'The Billiard Action Time team', '',
   'Don\'t want these emails? Just reply "unsubscribe" and we\'ll take you off the list.'
 ].join('\n');
