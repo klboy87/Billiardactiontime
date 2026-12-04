@@ -42,6 +42,29 @@
   });
 })();
 
+/* Monthly recap by mail signup (/mail-club). */
+(function () {
+  var f = document.querySelector('form[data-mail]');
+  if (!f || !window.fetch) return;
+  var msg = f.parentNode.querySelector('.mail-msg');
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = f.querySelector('button[type="submit"]'), data = {};
+    ['name', 'street', 'street2', 'city', 'state', 'zip', 'email', 'website'].forEach(function (k) { data[k] = f.elements[k].value; });
+    data.subscribe = f.elements.subscribe.checked;
+    btn.disabled = true;
+    if (msg) msg.textContent = 'Saving…';
+    fetch('/api/mail-club', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong'); return j; }); })
+      .then(function (j) {
+        f.hidden = true;
+        if (msg) msg.textContent = "✓ You're on the list! Watch your mailbox for the next monthly recap." + (j.subscribed ? ' The daily email starts tomorrow morning.' : '');
+        if (j.subscribed) { try { localStorage.setItem('bat_subscribed', '1'); } catch (e) {} }
+      })
+      .catch(function (err) { if (msg) msg.textContent = '⚠ ' + err.message; btn.disabled = false; });
+  });
+})();
+
 /* Mosconi Cup "Pick the winner" box (/mosconi-cup-2026). */
 (function () {
   var f = document.querySelector('form[data-pick]');

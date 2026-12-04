@@ -208,6 +208,7 @@
       </section>
       <section class="subtop home-sub" id="homeSub"><div class="subtop-in"><p class="subtop-txt"><b>📬 Never miss a tournament.</b> <span>Get a daily pool tip and the best tournaments near you by email. Free, unsubscribe any time.</span></p>
         <form class="sub-form subtop-form" id="homeSubForm"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-green btn-sm" type="submit">Sign up</button></form><p class="sub-msg" id="homeSubMsg" aria-live="polite"></p></div></section>
+      <p class="muted" style="text-align:center;margin:10px 0 0">📬 Want real mail? <a href="/mail-club"><b>Get our monthly recap letter in your mailbox →</b></a></p>
       <div id="mmSpot"></div>
       <section class="sec tiles">
         <a class="tile t-blue" href="#/search"><div class="ic">🔍</div><h3>Find a Tournament</h3></a>
@@ -899,6 +900,45 @@
     });
   };
 
+  // Admin: home mailing addresses for the monthly recap letter (signups from /mail-club).
+  async function mailAdmin() {
+    const msg = t => { const el = document.getElementById('maMsg'); if (el) el.textContent = t; };
+    const box = document.getElementById('maList'), count = document.getElementById('maCount');
+    let list = [];
+    const label = a => [a.name, a.street + (a.street2 ? ', ' + a.street2 : ''), `${a.city}, ${a.state} ${a.zip}`].join('\n');
+    const show = () => {
+      count.textContent = list.length;
+      box.innerHTML = list.length ? `<table class="t"><thead><tr><th>Name &amp; address</th><th>Email</th><th>Added</th><th></th></tr></thead><tbody>${list.map(a =>
+        `<tr><td>${esc(label(a)).replace(/\n/g, '<br>')}</td><td>${esc(a.email || '')}</td><td>${esc((a.createdAt || '').slice(0, 10))}</td><td><button class="btn btn-out btn-sm" data-ma-remove="${a.id}">Remove</button></td></tr>`).join('')}</tbody></table>`
+        : '<p class="muted">No addresses yet. Share the signup page: billiardactiontime.com/mail-club</p>';
+    };
+    try { list = (await api('/api/admin/mail-addresses')).addresses; show(); }
+    catch (e) { box.textContent = 'Could not load addresses: ' + e.message; return; }
+    document.getElementById('maCopy').addEventListener('click', async () => {
+      if (!list.length) return msg('No addresses yet.');
+      const text = list.map(label).join('\n\n');
+      try { await navigator.clipboard.writeText(text); msg(`✓ Copied ${list.length} addresses, ready to paste into labels.`); }
+      catch { window.prompt('Copy this:', text); }
+    });
+    document.getElementById('maCsv').addEventListener('click', () => {
+      if (!list.length) return msg('No addresses yet.');
+      const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = 'name,street,street2,city,state,zip,email,signed_up\n' + list.map(a => [a.name, a.street, a.street2, a.city, a.state, a.zip, a.email, a.createdAt].map(q).join(',')).join('\n') + '\n';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = `mailing-addresses-${localIso(new Date())}.csv`; document.body.appendChild(a); a.click(); a.remove();
+      msg(`✓ Downloaded ${list.length} addresses.`);
+    });
+    box.addEventListener('click', async e => {
+      const id = e.target.getAttribute && e.target.getAttribute('data-ma-remove');
+      if (!id) return;
+      const a = list.find(x => String(x.id) === id);
+      if (!confirm(`Remove ${a ? a.name : 'this address'} from the mailing list?`)) return;
+      try { await api('/api/admin/mail-addresses/remove', { method: 'POST', body: { id: Number(id) } }); list = list.filter(x => String(x.id) !== id); show(); msg('✓ Removed ' + (a ? a.name : 'address')); }
+      catch (err) { msg('⚠ ' + err.message); }
+    });
+  }
+
   // Admin: the weekly email (built by the server from the listings) plus the subscriber list.
   async function newsletterAdmin() {
     const msg = t => { const el = document.getElementById('nlMsg'); if (el) el.textContent = t; };
@@ -1055,6 +1095,7 @@
         <div class="stat"><strong>${summary.pending}</strong><span>Pending Review</span></div>
         <div class="stat"><strong>${summary.venues}</strong><span>Venues</span></div>
         <div class="stat"><strong>${summary.subscribers}</strong><span>Subscribers</span></div>
+        <div class="stat"><strong>${summary.mailAddresses ?? 0}</strong><span>Mailing Addresses</span></div>
       </div>
       <div class="actbar"><button class="btn btn-blue" id="syncBtn">Sync Now</button><span id="syncMsg" class="muted"></span></div>
       <h2>Weekly Email</h2>
@@ -1070,6 +1111,16 @@
         <p style="margin:6px 0"><b>Subject:</b> <span id="nlSubj" class="muted">Loading…</span></p>
         <div id="nlPreview" style="border:1px solid #ddd;border-radius:8px;background:#fff;color:#222;padding:10px;max-height:520px;overflow:auto">Loading…</div>
         <form id="nlRemove" class="actbar" style="margin-top:12px;flex-wrap:wrap"><input name="email" type="email" required placeholder="Email to unsubscribe" style="max-width:280px"><button class="btn btn-out btn-sm" type="submit">Remove From List</button></form>
+      </div>
+      <h2>📬 Mailing Addresses</h2>
+      <div class="card" style="padding:16px">
+        <p class="muted" style="margin-top:0">Home addresses people added for the monthly recap letter, newest first, from the signup page <a href="/mail-club" target="_blank">billiardactiontime.com/mail-club</a>. These are private: never post or share them.</p>
+        <div class="actbar" style="flex-wrap:wrap">
+          <button class="btn btn-blue btn-sm" id="maCopy">Copy Addresses (<span id="maCount">${summary.mailAddresses ?? 0}</span>)</button>
+          <button class="btn btn-out btn-sm" id="maCsv">Download Addresses (CSV)</button>
+        </div>
+        <div id="maMsg" class="muted" style="margin:8px 0;min-height:1.2em"></div>
+        <div id="maList" style="max-height:480px;overflow:auto">Loading…</div>
       </div>
       <h2>⭐ Featured Listings</h2>
       <div class="card" style="padding:12px 16px;margin-bottom:16px">
@@ -1161,6 +1212,7 @@
 
     document.getElementById('logoutBtn').addEventListener('click', () => { localStorage.removeItem('bat_admin_token'); render(); });
     newsletterAdmin();
+    mailAdmin();
     document.getElementById('syncBtn').addEventListener('click', async () => {
       const m = document.getElementById('syncMsg'); m.textContent = 'Syncing…';
       try { const r = await api('/api/admin/sync', { method: 'POST' }); m.textContent = `Done: ${r.status}${r.message ? ' — ' + r.message : ''}`; }

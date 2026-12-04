@@ -35,6 +35,7 @@ import { sponsorBannerHtml } from './sponsor.js';
 import { appPageFor, fillShell } from './apppages.js';
 import { FONT_LINKS, socialLinksHtml, youtubeShortsHtml } from './social.js';
 import { buildNewsletter } from './newsletter.js';
+import { mailClubPage, cleanMailAddress, MAIL_CLUB_PATH } from './mailclub.js';
 import * as GU from './guides.js';
 import * as BL from './blog.js';
 import { activityPayload } from './activity.js';
@@ -315,6 +316,19 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
       if (isBot(req.headers['user-agent'])) return json(req, res, 201, { ok: true });
       D.addWatchParty(db, r.value);
       if (r.value.subscribe) D.addSubscriber(db, r.value.email, 'watch-party');
+      return json(req, res, 201, { ok: true, subscribed: r.value.subscribe });
+    }
+    // Monthly recap by mail: saves a home mailing address (private, admin-only). Optional email can join the daily list.
+    if (m === 'POST' && p === '/api/mail-club') {
+      if (limitedBy(joinHits, clientIp(req) + ':mail', 8, 3_600_000)) return json(req, res, 429, { error: 'Too many tries. Try again later.' });
+      const b = (await readJson(req)) || {};
+      if (clean(b.website)) return json(req, res, 201, { ok: true });   // hidden field only bots fill in
+      const r = cleanMailAddress(b);
+      if (r.error) return json(req, res, 400, { error: r.error });
+      if (isBot(req.headers['user-agent'])) return json(req, res, 201, { ok: true });
+      D.addMailAddress(db, r.value, visitorCampaign(req));
+      if (r.value.subscribe) D.addSubscriber(db, r.value.email, 'mail-club');
+      log('mailing address added');
       return json(req, res, 201, { ok: true, subscribed: r.value.subscribe });
     }
     if (m === 'POST' && (p === '/api/claims' || p === '/api/reports' || p === '/api/subscribe')) {
@@ -663,6 +677,13 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
         if (ok) log('subscriber removed by admin');
         return json(req, res, ok ? 200 : 404, ok ? { ok: true } : { error: 'That email is not on the list' });
       }
+      if (m === 'GET' && p === '/api/admin/mail-addresses') return json(req, res, 200, { addresses: D.listMailAddresses(db) }, { 'Cache-Control': 'no-store' });
+      if (m === 'POST' && p === '/api/admin/mail-addresses/remove') {
+        const b = (await readJson(req)) || {};
+        const ok = D.removeMailAddress(db, b.id);
+        if (ok) log('mailing address removed by admin');
+        return json(req, res, ok ? 200 : 404, ok ? { ok: true } : { error: 'That address is not on the list' });
+      }
       if (m === 'GET' && p === '/api/admin/newsletter') { SEO.ensureFooter(db); return json(req, res, 200, buildNewsletter(db, cfg), { 'Cache-Control': 'no-store' }); }
       if (m === 'GET' && p === '/api/admin/pending') return json(req, res, 200, { tournaments: D.listPending(db) });
       if (m === 'POST' && p === '/api/admin/sync') return json(req, res, 200, await syncNow());
@@ -909,7 +930,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     if (m === 'GET' && p === '/sitemap.xml') return send(req, res, 200, SEO.sitemapXml(db, cfg, (() => {
       const { upcoming, results } = MM.listPublic(db), all = [...upcoming, ...results];
       const players = new Set(all.flatMap(mm => [MM.playerSlug(mm.player1), MM.playerSlug(mm.player2)]).filter(Boolean));
-       return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/blog/', pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: '/gear/', pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: '/terms', pri: '0.3' },
+       return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/blog/', pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: '/gear/', pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: '/terms', pri: '0.3' },
         { path: '/money-matches/', pri: '0.8' }, ...upcoming.map(mm => ({ path: mm.path, lastmod: mm.updatedAt.slice(0, 10), pri: '0.7' })),   // past matches stay off the sitemap (same rule as tournaments)
         ...[...players].map(s => ({ path: `/money-matches/player/${s}`, pri: '0.4' }))];
     })()), { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
@@ -967,6 +988,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
       return html(200, out);
     }
     if ((m === 'GET' || m === 'HEAD') && (p === '/about' || p === '/about/')) { SEO.ensureFooter(db); trackVisit(req, 'about'); return html(200, GU.aboutPage(cfg)); }
+    if ((m === 'GET' || m === 'HEAD') && (p === MAIL_CLUB_PATH || p === MAIL_CLUB_PATH + '/')) { SEO.ensureFooter(db); trackVisit(req, 'mail-club'); return html(200, mailClubPage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (p === '/contact' || p === '/contact/')) { SEO.ensureFooter(db); trackVisit(req, 'contact'); return html(200, GU.contactPage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (p === '/terms' || p === '/terms/')) { SEO.ensureFooter(db); trackVisit(req, 'terms'); return html(200, SEO.termsPage(cfg)); }
     if (m === 'GET' && (p === '/privacy' || p === '/privacy/')) { SEO.ensureFooter(db); return send(req, res, 200, SEO.privacyPage(cfg), { 'Content-Type': 'text/html; charset=utf-8' }); }

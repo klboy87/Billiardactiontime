@@ -67,6 +67,12 @@ CREATE TABLE IF NOT EXISTS reports (
 CREATE TABLE IF NOT EXISTS subscribers (
   id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+-- Mailing list for the monthly recap letter (/mail-club). One row per name + street + ZIP; a repeat signup updates it.
+CREATE TABLE IF NOT EXISTS mail_addresses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, addr_key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, street TEXT NOT NULL, street2 TEXT,
+  city TEXT NOT NULL, state TEXT NOT NULL, zip TEXT NOT NULL, email TEXT, campaign TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 -- Mosconi Cup 2026 "Pick the winner": one pick per visitor (salted hash, never a raw IP); email is kept in subscribers.
 CREATE TABLE IF NOT EXISTS mosconi_picks (
   id INTEGER PRIMARY KEY AUTOINCREMENT, visitor TEXT NOT NULL UNIQUE, team TEXT NOT NULL, score TEXT,
@@ -371,6 +377,7 @@ export function summary(db) {
     venues: one('SELECT COUNT(*) n FROM venues'),
     venuesWithoutCoordinates: one('SELECT COUNT(*) n FROM venues WHERE lat IS NULL'),
     subscribers: one('SELECT COUNT(*) n FROM subscribers'),
+    mailAddresses: one('SELECT COUNT(*) n FROM mail_addresses'),
     recentRuns: db.prepare('SELECT * FROM sync_runs ORDER BY id DESC LIMIT 10').all(),
     claims: db.prepare(`SELECT c.id, c.email, c.name, c.created_at, c.tournament_id, t.name AS tournament FROM claims c JOIN tournaments t ON t.id=c.tournament_id
       WHERE c.status='new' ORDER BY c.id DESC LIMIT 20`).all(),
@@ -390,6 +397,20 @@ export function listSubscribers(db) {
 }
 export function removeSubscriber(db, email) {
   return db.prepare('DELETE FROM subscribers WHERE email = ?').run(String(email || '').trim().toLowerCase()).changes > 0;
+}
+// ---- monthly recap mailing list (home addresses) ----
+export function addMailAddress(db, a, campaign = null) {
+  const key = [a.name, a.street, a.street2 || '', a.zip.slice(0, 5)].map(x => String(x).toLowerCase().replace(/[^a-z0-9]/g, '')).join('|');
+  db.prepare(`INSERT INTO mail_addresses (addr_key, name, street, street2, city, state, zip, email, campaign) VALUES (?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(addr_key) DO UPDATE SET name=excluded.name, street=excluded.street, street2=excluded.street2, city=excluded.city, state=excluded.state,
+    zip=excluded.zip, email=COALESCE(excluded.email, mail_addresses.email)`)
+    .run(key, a.name, a.street, a.street2 || null, a.city, a.state, a.zip, a.email || null, campaign || null);
+}
+export function listMailAddresses(db) {
+  return db.prepare('SELECT id, name, street, street2, city, state, zip, email, created_at AS createdAt FROM mail_addresses ORDER BY id DESC').all();
+}
+export function removeMailAddress(db, id) {
+  return db.prepare('DELETE FROM mail_addresses WHERE id = ?').run(Number(id)).changes > 0;
 }
 export function addSubscriber(db, email, campaign = null) {
   db.prepare('INSERT OR IGNORE INTO subscribers (email, campaign) VALUES (?,?)').run(email, campaign || null);
