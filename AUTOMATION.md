@@ -38,6 +38,11 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 
 - Results by email: the hub has a "Get each day's Mosconi Cup result by email" box (shown until Nov 30). Signups join the normal daily list with campaign `mosconi` (see the admin Campaigns table). **Daily email task, Nov 28-Dec 1:** put the previous day's Mosconi score and one-line recap (from `content/mosconi-2026.json`) at the very top of the email, with a link to `/mosconi-cup-2026`.
 
+## Sevilla Open (Dec 5-7, 2026)
+- Confirmed results only go in the `#sevilla-results` section of `content/blog/pool-events-december-2026-sevilla-hanoi-jacksonville-how-to-watch.json` (with "Updated <date> ET"). Never guess scores.
+- Short link for Facebook score posts: `billiardactiontime.com/sevilla` (302 to that section, utm_campaign=sevilla).
+- **Daily email task, Dec 6, 7 and 8:** the first item links `https://billiardactiontime.com/blog/pool-events-december-2026-sevilla-hanoi-jacksonville-how-to-watch#sevilla-results` with the previous day's confirmed Sevilla results. On Dec 8, lead with the "Sevilla Open winner" article instead if it is live (200).
+
 ## Thanksgiving weekend page (Nov 2026)
 - `/tournaments/thanksgiving-weekend` (built by `thanksgivingPage` in `src/seo.js`) lists events dated Nov 26-29 grouped by state. Linked from home and /tonight Nov 23-29 only; in the sitemap until Nov 29; noindex afterwards. Nothing to update by hand.
 

@@ -820,6 +820,11 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
       res.writeHead(302, { Location: '/blog/efren-reyes-the-magician-pool-legend-beginners-guide?utm_source=facebook&utm_medium=social&utm_campaign=efren', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
       return res.end();
     }
+    // billiardactiontime.com/sevilla for nightly Facebook score posts about the Mezz Sevilla Open (Dec 5-7, 2026).
+    if ((m === 'GET' || m === 'HEAD') && (p === '/sevilla' || p === '/sevilla/')) {
+      res.writeHead(302, { Location: '/blog/pool-events-december-2026-sevilla-hanoi-jacksonville-how-to-watch?utm_source=facebook&utm_medium=social&utm_campaign=sevilla#sevilla-results', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+      return res.end();
+    }
     // Outbound "Subscribe on YouTube" buttons: count the click, then send to the channel's subscribe prompt.
     if ((m === 'GET' || m === 'HEAD') && (p === '/youtube' || p === '/youtube/')) {
       if (m === 'GET') trackVisit(req, 'out-youtube');
