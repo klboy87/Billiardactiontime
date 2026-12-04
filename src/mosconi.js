@@ -217,10 +217,17 @@ export function mosconiPage(cfg, db = null) {
   const faqHtml = `<section class="sec seo-sec" id="how-to-watch"><h2>How to watch the Mosconi Cup 2026: quick answers</h2>
     <table class="t" style="max-width:520px"><caption class="muted" style="text-align:left;padding-bottom:6px">Daily start time, Fri Nov 27 – Mon Nov 30</caption><thead><tr><th>Time zone</th><th>Play starts</th></tr></thead><tbody>${START_TIMES.map(([z, t]) => `<tr><td>${esc(z)}</td><td><b>${esc(t)}</b></td></tr>`).join('')}</tbody></table>
     ${faq.map(([q, a, html]) => `<h3 style="margin:16px 0 4px;font-size:1.05rem">${esc(q)}</h3><p style="margin:0">${html || esc(a)}</p>`).join('')}</section>`;
+  const post = today >= '2026-12-01';
+  const nextBox = !post ? '' : `<section class="card" style="margin:0 0 14px;padding:16px 20px;border:2px solid #c9a227" id="whats-next">
+    <p style="margin:0 0 8px;font-size:1.1em"><b>🏆 Final: Europe 11 – 8 USA.</b> Europe won their seventh Mosconi Cup in a row. <a href="/blog/mosconi-cup-2026-final-results-europe-win-11-8"><b>Full results →</b></a></p>
+    <h2 style="margin:10px 0 6px;font-size:1.15em">What's next in pro pool</h2>
+    <ul class="seo-list" style="margin:0 0 8px"><li><a href="/blog/pool-events-december-2026-sevilla-hanoi-jacksonville-how-to-watch#sevilla-results">Mezz Sevilla Open, Dec 5–7: results and how to watch →</a></li><li><a href="/blog/pool-events-december-2026-sevilla-hanoi-jacksonville-how-to-watch">All December events: Sevilla, Hanoi, Jacksonville →</a></li><li><a href="/pro-events">Full pro pool calendar →</a></li><li><a href="/blog/mosconi-cup-history-winners-records-streaks-usa-vs-europe">Mosconi Cup history: streaks and records →</a> · <a href="/blog/push-out-rule-9-ball-explained-beginners-guide">New to 9-ball? The push out rule explained →</a></li></ul>
+    <p style="margin:8px 0"><b>Watch pool near you:</b> <a href="/tournaments/">find a weekly tournament →</a></p>
+    <form class="sub-form" data-sub data-source="mosconi-after" action="/alerts" method="get"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-green btn-sm" type="submit">Get the daily pool email</button></form><p class="sub-msg" aria-live="polite"></p></section>`;
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> <span>/</span> <a href="/big-tournaments/">Big Events</a> <span>/</span> <span>Mosconi Cup 2026</span></nav>
-  ${liveTrackerHtml(today)}
+  ${liveTrackerHtml(today)}${nextBox}
   <article class="card">
-    <h1 class="dtitle">Mosconi Cup 2026: Team USA vs. Team Europe</h1>
+    <h1 class="dtitle">${post ? '2026 Mosconi Cup Results: Europe Win 11–8' : 'Mosconi Cup 2026: Team USA vs. Team Europe'}</h1>
     <p class="lead-muted"><b>November 27–30, 2026</b> at the <b>Caribe Royale Resort, Orlando, Florida</b>. Pool's version of the Ryder Cup: five American pros against five European pros over four days. Europe are the defending champions.</p>
     <table class="t"><tbody>
       <tr><th>Dates</th><td>Friday, Nov 27 – Monday, Nov 30, 2026</td></tr>
@@ -273,7 +280,7 @@ export function mosconiPage(cfg, db = null) {
       { '@type': 'SportsTeam', name: 'Team USA', athlete: USA.map(n => ({ '@type': 'Person', name: n })) },
       { '@type': 'SportsTeam', name: 'Team Europe', athlete: EUROPE.map(n => ({ '@type': 'Person', name: n })) }
     ] };
-  return layout(cfg, { title: 'Mosconi Cup 2026: Teams, Dates, How to Watch & Daily Results | Billiard Action Time',
-    description: 'Mosconi Cup 2026, Nov 27–30 at the Caribe Royale in Orlando: Team USA and Team Europe line-ups, how to watch on ESPN+ and WNT TV, and daily results.',
+  return layout(cfg, { title: post ? 'Mosconi Cup 2026 Results: Europe Win 11–8 | Billiard Action Time' : 'Mosconi Cup 2026: Teams, Dates, How to Watch & Daily Results | Billiard Action Time',
+    description: post ? 'Mosconi Cup 2026 results: Europe beat Team USA 11–8 in Orlando (Nov 27–30) for a seventh straight title. Day-by-day scores, teams and what\'s next in pro pool.' : 'Mosconi Cup 2026, Nov 27–30 at the Caribe Royale in Orlando: Team USA and Team Europe line-ups, how to watch on ESPN+ and WNT TV, and daily results.',
     path: MOSCONI_PATH, body, jsonld: [ld, { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] });
 }

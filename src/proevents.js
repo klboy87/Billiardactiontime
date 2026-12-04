@@ -80,6 +80,7 @@ export function proEventsPage(cfg) {
   <p class="lead-muted">Every big professional pool event from now through February 2027, with dates, venues, formats and where each one streams. All times ET. Updated as organizers confirm details.</p>
   ${today < '2026-12-01' ? '<p class="card" style="margin:12px 0;padding:10px 14px;border:2px solid #c9a227;font-weight:700"><a href="/mosconi-cup-2026#watch-parties">📺 Mosconi Cup watch parties: find one near you, or list your hall or bar →</a></p>' : ''}
   ${list.length ? list.map(card).join('') : '<p class="muted">No upcoming pro events listed right now. Check back soon.</p>'}
+  <section class="sec seo-sec"><h2>Read the full guides</h2><ul class="seo-list"><li><a href="/blog/pool-events-december-2026-sevilla-hanoi-jacksonville-how-to-watch">December 2026 pool events: Sevilla, Hanoi, Jacksonville and how to watch</a> (with <a href="/blog/pool-events-december-2026-sevilla-hanoi-jacksonville-how-to-watch#sevilla-results">Sevilla Open results</a>)</li><li><a href="/blog/pool-calendar-early-2027-taipei-world-grand-prix-barcelona-premier-league">Early 2027 pro pool calendar: Taipei, World Grand Prix, Premier League</a></li></ul></section>
   ${tbcHtml}
   ${signup}
   ${youtubeCtaHtml('Pro match recaps and highlights from the big events.')}

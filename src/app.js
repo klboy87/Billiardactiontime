@@ -815,6 +815,11 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
       res.writeHead(302, { Location: `${promo ? MOSCONI_PATH : '/'}?utm_source=social&utm_medium=social&utm_campaign=mosconi-watch${promo ? '#watch-parties' : ''}`, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
       return res.end();
     }
+    // billiardactiontime.com/efren for Facebook posts and first comments about Efren Reyes.
+    if ((m === 'GET' || m === 'HEAD') && (p === '/efren' || p === '/efren/')) {
+      res.writeHead(302, { Location: '/blog/efren-reyes-the-magician-pool-legend-beginners-guide?utm_source=facebook&utm_medium=social&utm_campaign=efren', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+      return res.end();
+    }
     // Outbound "Subscribe on YouTube" buttons: count the click, then send to the channel's subscribe prompt.
     if ((m === 'GET' || m === 'HEAD') && (p === '/youtube' || p === '/youtube/')) {
       if (m === 'GET') trackVisit(req, 'out-youtube');
