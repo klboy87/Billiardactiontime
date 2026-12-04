@@ -133,7 +133,9 @@
     "bank-pool-rules",
     "fargo-ratings-handicaps",
     "how-to-break-in-pool",
-    "8-ball-rules"
+    "8-ball-rules",
+    "how-to-draw-the-cue-ball",
+    "9-ball-rules"
   ],
   "log": [
     {
@@ -239,6 +241,13 @@
       "picks": [
         "how-to-break-in-pool",
         "8-ball-rules"
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "picks": [
+        "how-to-draw-the-cue-ball",
+        "9-ball-rules"
       ]
     }
   ]
