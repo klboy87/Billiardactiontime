@@ -1,6 +1,6 @@
 {
  "lastUpdated": "Dec 3, 2026, 7:40 PM ET",
- "checkedAt": "2026-12-04T01:10:00Z",
+ "checkedAt": "2026-12-04T06:15:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -12,11 +12,11 @@
   },
   {
    "title": "1 ESPN2 Sunday + international broadcasters on Mosconi pages",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "obsolete"
   },
   {
    "title": "2 Mosconi hub as 'live scores' page + /live short link",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "obsolete"
   },
   {
    "title": "3 Embed long-form video WnYQ5wsvvS8 (/blog featured + /pro-events)",
@@ -28,11 +28,11 @@
   },
   {
    "title": "5 Link league + bracket posts into tournament funnel",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "done Dec 4 (owner go to Dec 31): funnel box + cross-links"
   },
   {
    "title": "6 Mosconi c-e (Nov 24/26 rechecks, Nov 27-30 results, Dec 1 recap)",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "obsolete (Cup over)"
   },
   {
    "title": "7 Confirm Instagram stop",
@@ -52,15 +52,15 @@
   },
   {
    "title": "11 Held videos CVAxby8h7IA, hub youtubeId",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "obsolete (YouTube removed)"
   },
   {
    "title": "12 Link Fargo + jump-shot rules posts into tournament funnel",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "done Dec 4: funnel box + cross-links (Mosconi live-score links obsolete)"
   },
   {
    "title": "13 Efren Reyes: /efren short link, Mosconi box + slot for channel's Efren video on the Efren post",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "done Dec 4: /efren short link + funnel box; video slot skipped (YouTube removed)"
   },
   {
    "title": "14 Embed long-form video itMRBG0Tcno (Pool vs Snooker) in /blog featured + a beginner post",
@@ -72,7 +72,7 @@
   },
   {
    "title": "16 Monday finale home card: Europe 9-6 after Day 3, champion banner once won",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "obsolete"
   },
   {
    "title": "Mosconi Day 2 result row + recap (when WNT publishes)",
@@ -88,11 +88,11 @@
   },
   {
    "title": "18 Link Mosconi history + push out posts into hub and funnel",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "done Dec 4: hub links + funnel box"
   },
   {
    "title": "19 Keep Mosconi visitors after the Cup (results title, tournaments box, what's next strip, Dec 2 home card swap)",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "done Dec 4: results title, what's next, tournaments + email box"
   },
   {
    "title": "Mosconi Day 3 result post + home card (Grok marked done Nov 30)",
@@ -108,7 +108,7 @@
   },
   {
    "title": "20 Link 8-ball strategy + mechanical bridge posts into funnel",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "done Dec 4"
   },
   {
    "title": "21 Gift-guide links on /gear and cue posts",
@@ -120,27 +120,27 @@
   },
   {
    "title": "23 Post-Cup switch: home champion card + hub retitle/What's next",
-   "status": "waiting for owner's go (trial ended Nov 22; Dec 1 8:25 PM HOLD)"
+   "status": "hub part done Dec 4; home card dropped per Grok item 25"
   },
   {
    "title": "24 Link Dec events + pool games posts into funnel",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "done Dec 4"
   },
   {
    "title": "25 Trim item 23: hub retitle + What's next box only (skip home card)",
-   "status": "waiting for owner's go (trial ended Nov 22; Grok: hub part only, home card dropped)"
+   "status": "done Dec 4: hub retitle + What's next box"
   },
   {
    "title": "26 Sevilla Open results section on December events post + /pro-events link + winner article",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "section added Dec 4; nightly results Dec 5-7 still to do"
   },
   {
    "title": "27 Link speed-control + warm-up posts into funnel (tournament box, email signup, cross-links)",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "done Dec 4"
   },
   {
    "title": "28 '2027 pro pool calendar' post (confirmed early-2027 events, links from /pro-events and Dec events post)",
-   "status": "mostly covered by blog routine (post live); /pro-events links wait for owner's go"
+   "status": "done Dec 4: linked from /pro-events and Dec events post"
   },
   {
    "title": "29 TikTok links point to a handle that looks gone (decide: brand handle or hide links)",
@@ -148,7 +148,7 @@
   },
   {
    "title": "30 Link pressure post into funnel (cross-links + Sevilla Open line)",
-   "status": "waiting for owner's go (trial ended Nov 22)"
+   "status": "done Dec 4"
   }
  ]
 }
