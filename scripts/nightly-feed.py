@@ -134,9 +134,14 @@ for pre, name, wd, nth, venue, city, st, game, fee, notes in REC:
 # isn't documented, so read it as text: weekday names, ordinals (1st..4th, last), every other week.
 ORD = {'1st': 1, 'first': 1, '2nd': 2, 'second': 2, '3rd': 3, 'third': 3, '4th': 4, 'fourth': 4, 'last': -1}
 rr_unparsed, rr_unparsed_n = [], 0
-def next_dates(info_text, anchor):
+ABBR = [r'mon', r'tues?', r'wed', r'thu(?:rs?)?', r'fri', r'sat', r'sun']
+def weekdays_in(s):
+    return [i for i, d in enumerate(DAYS) if re.search(r'\b' + d + r's?\b', s) or re.search(r'\b' + ABBR[i] + r'\b\.?', s)
+            or re.search(r'"(?:day|dayofweek|weekday)"\s*:\s*"?' + d[:3], s)]
+def next_dates(info_text, anchor, name=''):
     s = info_text.lower()
-    wds = [i for i, d in enumerate(DAYS) if re.search(r'\b' + d + r's?\b', s) or re.search(r'"(?:day|dayofweek|weekday)"\s*:\s*"?' + d[:3], s)]
+    wds = weekdays_in(s)
+    if not wds and name: wds = [i for i, d in enumerate(DAYS) if re.search(r'\b' + d + r's?\b', name.lower())]  # "Weekly" + "Sunday Funday" -> Sunday
     if not wds:
         m = re.search(r'"(?:dayofweek|weekday|day)"\s*:\s*(\d)', s)  # numeric day: 0=Sunday (JS)
         if m: wds = [(int(m.group(1)) - 1) % 7]
@@ -162,7 +167,7 @@ for t in rr_recurring:
     raw = str(t.get('date') or '')[:10]
     anchor = dt.date.fromisoformat(raw) if re.match(r'\d{4}-\d\d-\d\d$', raw) else None
     info = t['recurringInfo']; info_text = info if isinstance(info, str) else json.dumps(info)
-    dates = next_dates(info_text, anchor)
+    dates = next_dates(info_text, anchor, name)
     if not dates:
         rr_unparsed_n += 1
         if len(rr_unparsed) < 3: rr_unparsed.append(info_text[:200])
