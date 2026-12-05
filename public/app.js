@@ -214,6 +214,7 @@
           <form class="email-pop-form"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-green" type="submit">Sign me up</button></form>
           <p class="email-pop-msg" aria-live="polite"></p>
           <button type="button" class="email-pop-no">No thanks</button>
+          <p class="email-pop-fine">Subscribe and this pop-up won't show again.</p>
         </div>`;
       document.body.appendChild(wrap);
       const close = () => {
@@ -234,7 +235,7 @@
           await api('/api/subscribe', { method: 'POST', body: { email } });
           recordAlert(email);
           try { localStorage.setItem('bat_subscribed', '1'); } catch {}
-          form.hidden = true; wrap.querySelector('.email-pop-no').textContent = 'Close';
+          form.hidden = true; wrap.querySelector('.email-pop-fine').hidden = true; wrap.querySelector('.email-pop-no').textContent = 'Close';
           msg.textContent = "✓ You're in! Watch for tomorrow's email.";
           const hs = document.getElementById('homeSub'); if (hs) hs.hidden = true;
         } catch (err) { msg.textContent = '⚠ ' + err.message; }
