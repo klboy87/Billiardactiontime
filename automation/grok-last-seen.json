@@ -1,6 +1,6 @@
 {
- "lastUpdated": "Dec 4, 2026, 7:45 PM ET",
- "checkedAt": "2026-12-05T02:20:00Z",
+ "lastUpdated": "Dec 5, 2026, 8:40 AM ET",
+ "checkedAt": "2026-12-05T14:30:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -152,7 +152,7 @@
   },
   {
    "title": "26 Sevilla Open results Dec 5-7",
-   "status": "setup done Dec 4; nightly results due Dec 5-7"
+   "status": "Dec 5 AM: no confirmed results reachable yet (WNT page shows none; live-score sites blocked); evening run to add"
   },
   {
    "title": "31 Sevilla 'what's at stake' line + /sevilla short link",
@@ -173,6 +173,14 @@
   {
    "title": "35 Check new directory URLs in sitemap aren't thin",
    "status": "checked Dec 4: no empty pages found; sitemap already lists only venues/events/city pages with upcoming events; no change needed"
+  },
+  {
+   "title": "36 Off-list email pop-up: keep off the site until Jory says yes",
+   "status": "done Dec 5 (commit 1028566): pop-up code kept but switched off by default; one-line change turns it on"
+  },
+  {
+   "title": "37 Jacksonville All Stars (Dec 14-20) section + /jacksonville link",
+   "status": "a+b done Dec 5 (commit 1028566); c (links from /pro-events + hub) due after Sevilla ends Dec 7"
   }
  ]
 }
