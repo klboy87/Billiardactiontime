@@ -135,7 +135,9 @@
     "how-to-break-in-pool",
     "8-ball-rules",
     "how-to-draw-the-cue-ball",
-    "9-ball-rules"
+    "9-ball-rules",
+    "how-to-kick-in-pool",
+    "10-ball-rules"
   ],
   "log": [
     {
@@ -248,6 +250,13 @@
       "picks": [
         "how-to-draw-the-cue-ball",
         "9-ball-rules"
+      ]
+    },
+    {
+      "date": "2026-12-05",
+      "picks": [
+        "how-to-kick-in-pool",
+        "10-ball-rules"
       ]
     }
   ]
