@@ -191,6 +191,57 @@
   // -------------------------------------------------------------- ROUTES
   const routes = {};
 
+  // Home page only: after 15 seconds, ask for an email in a pop-up. Never shown to people who
+  // already subscribed, and once closed it stays away for 7 days.
+  let popupTimer = null;
+  function homeEmailPopup() {
+    clearTimeout(popupTimer);
+    const KEY_CLOSED = 'bat_popup_closed', WEEK = 7 * 864e5;
+    try {
+      if (localStorage.getItem('bat_subscribed')) return;
+      if (Date.now() - Number(localStorage.getItem(KEY_CLOSED) || 0) < WEEK) return;
+    } catch {}
+    popupTimer = setTimeout(() => {
+      // Only if the visitor is still on the home page and nothing else is open.
+      if (!document.getElementById('homeSub') || document.querySelector('.email-pop')) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'email-pop';
+      wrap.innerHTML = `<div class="email-pop-box" role="dialog" aria-modal="true" aria-labelledby="emailPopTitle">
+          <button type="button" class="email-pop-x" aria-label="Close">×</button>
+          <div class="email-pop-ic">🎱</div>
+          <h2 id="emailPopTitle">Never miss a tournament</h2>
+          <p class="muted">Get a free daily pool tip plus the best tournaments near you. Unsubscribe any time.</p>
+          <form class="email-pop-form"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-green" type="submit">Sign me up</button></form>
+          <p class="email-pop-msg" aria-live="polite"></p>
+          <button type="button" class="email-pop-no">No thanks</button>
+        </div>`;
+      document.body.appendChild(wrap);
+      const close = () => {
+        try { if (!localStorage.getItem('bat_subscribed')) localStorage.setItem(KEY_CLOSED, String(Date.now())); } catch {}
+        document.removeEventListener('keydown', onKey);
+        wrap.remove();
+      };
+      const onKey = e => { if (e.key === 'Escape') close(); };
+      document.addEventListener('keydown', onKey);
+      wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
+      wrap.querySelector('.email-pop-x').addEventListener('click', close);
+      wrap.querySelector('.email-pop-no').addEventListener('click', close);
+      const form = wrap.querySelector('form'), msg = wrap.querySelector('.email-pop-msg');
+      form.addEventListener('submit', async e => {
+        e.preventDefault();
+        const email = new FormData(form).get('email');
+        try {
+          await api('/api/subscribe', { method: 'POST', body: { email } });
+          recordAlert(email);
+          try { localStorage.setItem('bat_subscribed', '1'); } catch {}
+          form.hidden = true; wrap.querySelector('.email-pop-no').textContent = 'Close';
+          msg.textContent = "✓ You're in! Watch for tomorrow's email.";
+          const hs = document.getElementById('homeSub'); if (hs) hs.hidden = true;
+        } catch (err) { msg.textContent = '⚠ ' + err.message; }
+      });
+    }, 15000);
+  }
+
   routes['/'] = async () => {
     app.innerHTML = `${Date.now() < Date.UTC(2026, 10, 27, 18) ? '<p class="card mosconi-pick-card" style="margin:12px 0;padding:10px 14px;border:2px solid #1f4fa3;font-weight:700"><a href="/mosconi-cup-2026#pick-the-winner">🏆 Pick the Mosconi Cup winner: Europe or USA? →</a></p>' : ''}
       <section class="hero">
@@ -274,6 +325,7 @@
         catch (err) { msg.textContent = '⚠ ' + err.message; }
       });
     })();
+    homeEmailPopup();
     document.getElementById('homeSearch').addEventListener('submit', e => {
       e.preventDefault();
       location.hash = '#/search?' + qs({ q: document.getElementById('homeQuery').value.trim() });

@@ -682,3 +682,16 @@ table.t tr.noline td{border-bottom:0}
 .social-links{display:flex;flex-wrap:wrap;gap:8px}
 .ftr .social-links a,.social-links a{display:inline-block;padding:4px 10px;border:1px solid currentColor;border-radius:999px;font-size:13px;text-decoration:none}
 .mnav-social{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+/* Home page email pop-up */
+.email-pop{position:fixed;inset:0;background:rgba(3,10,20,.65);display:grid;place-items:center;z-index:200;padding:16px;animation:emailPopIn .25s ease}
+.email-pop-box{position:relative;background:var(--surface);color:var(--text);border-radius:16px;max-width:420px;width:100%;padding:28px 22px 18px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.email-pop-box h2{margin:4px 0 8px;font-size:22px}
+.email-pop-box p{margin:0 0 14px;line-height:1.45}
+.email-pop-ic{font-size:34px}
+.email-pop-x{position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:28px;line-height:1;cursor:pointer}
+.email-pop-x:hover,.email-pop-x:focus-visible{background:rgba(127,127,127,.15);color:var(--text)}
+.email-pop-form{display:flex;flex-direction:column;gap:8px}
+.email-pop-form input{padding:11px 12px;font-size:16px;border:1px solid var(--line);border-radius:10px;width:100%;box-sizing:border-box}
+.email-pop-msg{font-weight:700}.email-pop-msg:empty{display:none}
+.email-pop-no{margin-top:4px;border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px;cursor:pointer;padding:8px}
+@keyframes emailPopIn{from{opacity:0}to{opacity:1}}
