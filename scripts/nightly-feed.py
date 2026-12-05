@@ -42,7 +42,17 @@ def weekday_ok(name, date):
     wd = dt.date.fromisoformat(date).weekday(); n = name.lower()
     return not any(d in n for i, d in enumerate(DAYS) if i != wd)
 
+# One spelling per city, and the right city for halls a source files under a neighbouring postal town
+# (checked against the US Census address lookup, Dec 2026).
+CITY_SPELLING = {('saint augustine', 'FL'): 'St. Augustine', ('port saint lucie', 'FL'): 'Port St. Lucie'}
+CITY_BY_VENUE = [(r'^ice breakers', 'OH', 'Austintown'), (r'^job billiards', 'TN', 'Madison')]
+def fix_city(venue, city, state):
+    for pat, st, c in CITY_BY_VENUE:
+        if st == state and re.search(pat, (venue or '').lower()): return c
+    return CITY_SPELLING.get(((city or '').strip().lower(), state), city)
+
 def entry(prefix, name, date, venue, city, state, address='', zip_='', game=None, fee=None, notes='', venue_in_id=True):
+    city = fix_city(venue, city, state)
     e = {'id': f'{prefix}{slug(name)}-{slug(venue) + "-" if venue_in_id else ""}{date}', 'name': name, 'date': date, 'venue': venue}
     if address: e['address'] = address
     e['city'] = city; e['state'] = state
