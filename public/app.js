@@ -192,14 +192,14 @@
   const routes = {};
 
   // Home page only: after 15 seconds, ask for an email in a pop-up. Never shown to people who
-  // already subscribed, and once closed it stays away for 7 days.
+  // already subscribed, and once closed it stays away for 3 days.
   let popupTimer = null;
   function homeEmailPopup() {
     clearTimeout(popupTimer);
-    const KEY_CLOSED = 'bat_popup_closed', WEEK = 7 * 864e5;
+    const KEY_CLOSED = 'bat_popup_closed', SNOOZE = 3 * 864e5;
     try {
       if (localStorage.getItem('bat_subscribed')) return;
-      if (Date.now() - Number(localStorage.getItem(KEY_CLOSED) || 0) < WEEK) return;
+      if (Date.now() - Number(localStorage.getItem(KEY_CLOSED) || 0) < SNOOZE) return;
     } catch {}
     popupTimer = setTimeout(() => {
       // Only if the visitor is still on the home page and nothing else is open.
