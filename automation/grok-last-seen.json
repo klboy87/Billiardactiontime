@@ -1,6 +1,6 @@
 {
- "lastUpdated": "Dec 4, 2026, 8:45 AM ET",
- "checkedAt": "2026-12-04T19:06:08Z",
+ "lastUpdated": "Dec 4, 2026, 7:45 PM ET",
+ "checkedAt": "2026-12-05T02:20:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -165,6 +165,14 @@
   {
    "title": "33 /mail-club needs Jory's confirmation",
    "status": "needs owner decision; nothing changed"
+  },
+  {
+   "title": "34 Home pool table guide: try-before-you-buy line + pool halls near you (top 5 states)",
+   "status": "done Dec 4 (commit 8e5e0fd)"
+  },
+  {
+   "title": "35 Check new directory URLs in sitemap aren't thin",
+   "status": "checked Dec 4: no empty pages found; sitemap already lists only venues/events/city pages with upcoming events; no change needed"
   }
  ]
 }
