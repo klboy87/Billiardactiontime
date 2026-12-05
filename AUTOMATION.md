@@ -61,19 +61,18 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 - Quick check: `node --check src/blog.js src/activity.js src/app.js`.
 
 ## Learnings
-(Review 2026-12-03. Facebook Nov 26-Dec 2 via Windsor, 33 posts on Billiard Action Time; Windsor lags ~1 day. Page 101659817843047 = Billiard Action Time; 849318714932168 = Billiardaction, returns no posts.)
-- BREAKOUT: long text "story" posts about pool history, with one credited photo, ending in a question. Efren vs Strickland 1996 comeback (Dec 1, 21:41 UTC): 167K reach, 1,067 reactions, 82 comments. Efren 2004 World 8-Ball comeback (Dec 2): 4,600 reach, 48 reactions. Bustamante 2002 story: 838. These are the first posts ever to get reactions. Make more.
-- Story recipe: hook line ending in "..." (a deficit, a stake, a loss), then date and place, 4-6 short paragraphs with real scores and a quote, one closing question ("What's the greatest comeback you've seen?"), photo credit and sources line, 4-5 hashtags. Comeback and emotional-win stories beat everything. Efren is the strongest name; also try Strickland, Bustamante, Reyes, Mosconi, Fats, Shaw, Filler.
-- The same format about plain news (Ouschan wins PBS San Antonio, Dec 1): 45 reach. A current result is not a story; use history, rivalries, comebacks, underdogs. A game-comparison story (one-pocket vs 9-ball): 216.
-- Efren clips (own-edited, credited Sharkstream, name plus the surprising result in line one) are the steady base: 230-1,311 reach, exactly 1-2 comments, 0 reactions. Keep 1-2 a day, at 00:00-03:00 UTC, link in first comment.
-- Never add the site link to the story posts; post the link in the first comment.
-- Article-share posts with a link: 15-22 reach, 0-1 click each, all week. Articles are search content, not Facebook content. Skip the share on days a story or clip post is going out; never more than one article share a day.
-- Text-only Mosconi posts, countdowns, polls, quizzes, tips, slideshows and "tell us below" questions: 14-47 reach. Do not post them. A lifestyle photo with "What would you choose?" got 445; a bare repost of another page's clip with no caption: 150-165.
-- Mosconi Cup is over (Europe won 11-8, Nov 30). No more Mosconi posts. December events (Sevilla Dec 5-7, Hanoi Dec 10-13) work as site articles only.
-- Best times: video 00:00-03:00 UTC; the story posts did well at 17:30-21:45 UTC (Dec 1-2), so test 1-2 stories a day at those hours.
-- Post 3-5 times a day total, not 10+.
-- Blog pace is about 2 articles a day (Dec 1-3: 5 published, all 200, all in the sitemap, 1,200 URLs). Evergreen beginner guides and calendar pieces; confirm the live URL returns 200 before sharing. Consider turning the top stories into blog articles too (search traffic).
-- Railway watch paths skip nearly every push (all 12 latest deploys SKIPPED, no failures). After pushing, check the URL after ~3 minutes and redeploy via the Railway connector (project spectacular-vitality, service 88b3806f...) if it is not 200. Owner needs to clear the watch paths.
-- YouTube channel was removed Nov 30: never link or embed YouTube; footage credit lines to Sharkstream as text are fine.
-- Always confirm image URLs return 200 on the live site before posting to Facebook.
-- The story posts are not in the activity log (some other process posts them). Whoever posts social content: log every post with its type and slug, or the review cannot link results to routines.
+(Review 2026-12-05. Facebook Nov 28-Dec 4 via Windsor, 33 posts, all on Billiard Action Time 101659817843047; Billiardaction 849318714932168 returns no posts. Windsor lags ~1 day.)
+- BREAKOUT: long text "story" posts about Efren Reyes pool history (one credited photo, closing question). Dec 1 Strickland comeback: 240K reach, 1,435 reactions, 109 comments. Dec 3 IPT Reno $500K: 48K reach, 359 reactions. Dec 2 World 8-Ball: 10K / 97 reactions. Bustamante Cardiff: 8.7K / 61.
+- Story hooks that won: a big deficit or stake in line one ("Down 0-4 in a world final", "$500,000 on the line", "Day three... $100,000"), ending in "...". Money and comebacks both work. Always end with a question.
+- Reach is uneven: same format on Dec 4 got only 380 (Tokyo $160K), 156 (Mohegan), 87 and 143 (PBS results). Lesson: stories about pros other than Efren's biggest wins, and PBS/current results, do not travel. Stick to Efren (also try Strickland, Bustamante, Reyes vs Sigel/Morris rivalries) and big-money or emotional moments.
+- Best story times so far: 17:36-21:45 UTC. Run at most 2 stories a day, spaced out; do not repeat the same Efren photo/format back to back with a weak topic.
+- Efren clips (own-edited, Sharkstream credit): 130-1,320 reach, 1-2 comments, 0 reactions. They are the steady base, not the growth driver. Keep 1 a day at 00:00-03:00 UTC.
+- Article-share posts with a link (bridge, warm-up, pressure, home pool table): 12-43 reach, 0 clicks. Facebook does not send traffic to articles; do not spend a post slot on them more than once a day, and never put the link in a story post (put it in the first comment).
+- Text-only quizzes, "tell us below" questions, ball-number cheat sheets, game-night lists: 12-37 reach. Stop.
+- Dec 4 posted a Mosconi recap (13 reach) and a PBS results story (87 reach) even though Mosconi is over and results stories flop. Stop both.
+- Post 3-5 times a day. Dec 4 had 8 posts; the low ones dilute reach.
+- Blog pace is on target: 2 a day (Dec 3-5: 6 articles, all 200, in sitemap, 1,468 URLs). Keep evergreen beginner guides; consider turning top stories into search articles ("Efren Reyes biggest wins").
+- Railway watch paths SKIP nearly every push (no failures). After every push, check the live URL after ~3 min and redeploy via Railway (project spectacular-vitality a2eaea26..., service 88b3806f-64a5-4e52-a3d8-a39e4867adcb) if not 200. The final log-only commit is also skipped, so redeploy after the last push or the activity log viewer lags. Owner needs to clear the watch paths.
+- Never link or embed YouTube (channel removed Nov 30); text credit to Sharkstream is fine. No Instagram posting (owner stop).
+- Confirm image URLs return 200 on the live site before posting to Facebook.
+- Log every social post with type and slug; story posts still are not logged, so the review cannot tie them to a routine.
