@@ -337,7 +337,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
       if (p === '/api/subscribe') {
         const email = clean(b.email).toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return json(req, res, 400, { error: 'Enter a valid email address' });
-        D.addSubscriber(db, email, isBot(req.headers['user-agent']) ? null : b.source === 'mosconi' ? 'mosconi' : visitorCampaign(req));
+        D.addSubscriber(db, email, isBot(req.headers['user-agent']) ? null : b.source === 'mosconi' || b.source === 'popup' ? b.source : visitorCampaign(req));
         return json(req, res, 200, { ok: true });
       }
       const tid = Number(b.tournamentId);
