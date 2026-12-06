@@ -1,6 +1,6 @@
 {
  "lastUpdated": "Dec 6, 2026, 8:35 AM ET",
- "checkedAt": "2026-12-06T14:20:00Z",
+ "checkedAt": "2026-12-06T19:15:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -152,7 +152,7 @@
   },
   {
    "title": "26 Sevilla Open results Dec 5-7",
-   "status": "Dec 6 ~9:20 AM ET: WNT/Inside Spin/Action Rack/propooltour fetches blocked again, web search showed no scores; nothing posted. Evening run to retry by ~6 PM ET"
+   "status": "Dec 6 ~2:10 PM ET: source pages still could not be opened (fetch blocked) and web search showed no scores; nothing posted. Evening run to retry by ~6 PM ET"
   },
   {
    "title": "31 Sevilla 'what's at stake' line + /sevilla short link",
@@ -200,7 +200,7 @@
   },
   {
    "title": "43 Confirm Railway watch-path fix holds through Dec 8, then drop manual redeploy step",
-   "status": "Dec 6 AM: all 4 pushes since the fix deployed on their own; keep watching to Dec 8"
+   "status": "Dec 6 ~2:10 PM ET: all 8 pushes since the fix (to f6b79c5) deployed on their own; keep watching to Dec 8"
   },
   {
    "title": "HOLD note: pop-up turned on site-wide (2c20f94/54074cc) - Jory asked to confirm",
