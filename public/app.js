@@ -194,8 +194,8 @@
   // Home page only: after 15 seconds, ask for an email in a pop-up. Never shown to people who
   // already subscribed, and once closed it stays away for 3 days.
   let popupTimer = null;
-  // Off until the owner says yes (Grok item 36, Dec 5 hold). Set to true to turn the pop-up on.
-  const EMAIL_POPUP_ON = false;
+  // Turned on Dec 6, 2026 at the owner's request. Set to false to switch the pop-up off.
+  const EMAIL_POPUP_ON = true;
   function homeEmailPopup() {
     clearTimeout(popupTimer);
     if (!EMAIL_POPUP_ON) return;
