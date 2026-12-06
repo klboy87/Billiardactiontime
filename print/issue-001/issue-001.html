@@ -1,0 +1,371 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>The Scratch, Issue 001</title>
+<style>
+@page { size: 5.5in 8.5in; margin: 0; }
+:root{--ink:#161412;--paper:#f4efe3;--red:#c2321f;--felt:#1f6b45;--mute:#5d564c;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#888;font-family:"DejaVu Serif",serif;color:var(--ink)}
+.page{width:5.5in;height:8.5in;background:var(--paper);padding:.45in .42in .5in;position:relative;overflow:hidden;page-break-after:always;margin:0 auto 10px}
+.folio{position:absolute;bottom:.22in;left:.42in;right:.42in;display:flex;justify-content:space-between;font:600 7.5pt Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);border-top:1px solid var(--ink);padding-top:4px}
+h1{font:900 30pt/0.95 Inter,sans-serif;letter-spacing:-.02em;text-transform:uppercase}
+h2{font:900 19pt/1 Inter,sans-serif;text-transform:uppercase;letter-spacing:-.01em;margin-bottom:6px}
+h3{font:800 10.5pt/1.15 Inter,sans-serif;text-transform:uppercase;margin:9px 0 2px}
+p,li{font-size:9pt;line-height:1.38}
+p+p{margin-top:5px}
+.kicker{font:700 7.5pt Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--red);margin-bottom:4px}
+.dek{font-style:italic;font-size:9.5pt;color:var(--mute);margin-bottom:8px;border-bottom:2px solid var(--ink);padding-bottom:7px}
+.red{color:var(--red)}
+.box{border:2px solid var(--ink);padding:7px 9px;margin-top:9px;background:#fffaf0}
+.box.useful{border-color:var(--felt)}
+.tag{display:inline-block;font:800 7pt Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;background:var(--felt);color:#fff;padding:2px 6px;margin-bottom:5px}
+.cols{column-count:2;column-gap:.22in}
+.cols h3:first-child{margin-top:0}
+ul,ol{padding-left:14px}
+li{margin-bottom:3px}
+.small{font-size:8pt}
+/* cover */
+.cover{background:var(--ink);color:var(--paper);padding:.4in}
+.mast{font:900 64pt/.85 Inter,sans-serif;letter-spacing:-.04em;text-transform:uppercase;color:var(--paper)}
+.mast span{color:var(--red)}
+.strap{display:flex;justify-content:space-between;font:700 8pt Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;border-top:2px solid var(--paper);border-bottom:2px solid var(--paper);padding:5px 0;margin:10px 0 14px}
+.headline{font:900 25pt/1 Inter,sans-serif;text-transform:uppercase;color:var(--paper)}
+.cover .ball{position:absolute;right:-.5in;bottom:1.1in;width:3.1in;height:3.1in;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 6%,#ffd23f 7% 100%);box-shadow:inset -18px -22px 0 rgba(0,0,0,.18)}
+.cover .ball::after{content:"8?";position:absolute;inset:0;margin:auto;width:1.3in;height:1.3in;border-radius:50%;background:#fff;color:#111;font:900 48pt/1.3in Inter,sans-serif;text-align:center}
+.teasers{position:absolute;left:.4in;bottom:.75in;width:2.6in}
+.teasers li{list-style:none;font:700 9.5pt/1.25 Inter,sans-serif;border-left:4px solid var(--red);padding-left:7px;margin-bottom:8px;color:var(--paper)}
+.price{position:absolute;right:.4in;top:2.25in;background:var(--red);color:#fff;width:.95in;height:.95in;border-radius:50%;font:900 9pt/1.05 Inter,sans-serif;text-align:center;display:flex;align-items:center;justify-content:center;transform:rotate(12deg);text-transform:uppercase}
+.cover .folio{color:#aaa;border-color:#aaa}
+/* species */
+.sp{border-top:1.5px solid var(--ink);padding-top:5px;margin-top:7px;break-inside:avoid}
+.sp h3{margin:0}
+.sp .hab{font:600 7.5pt Inter,sans-serif;color:var(--red);text-transform:uppercase;letter-spacing:.05em}
+/* bingo */
+.bingo{display:grid;grid-template-columns:repeat(5,1fr);border:2px solid var(--ink);margin-top:8px}
+.bingo div{border:1px solid var(--ink);height:.86in;display:flex;align-items:center;justify-content:center;text-align:center;font:600 7.3pt/1.15 Inter,sans-serif;padding:3px;background:#fffaf0}
+.bingo .free{background:var(--red);color:#fff;font-weight:900;font-size:9pt}
+.bh{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;font:900 22pt Inter,sans-serif;margin-top:8px}
+/* translate */
+table{width:100%;border-collapse:collapse;margin-top:6px}
+td,th{font-size:8.6pt;line-height:1.3;padding:5px 5px;border-bottom:1px solid #b9b09f;vertical-align:top;text-align:left}
+th{font:800 7.5pt Inter,sans-serif;text-transform:uppercase;letter-spacing:.08em;border-bottom:2px solid var(--ink)}
+td:first-child{font-style:italic;width:45%}
+/* classifieds */
+.ads{column-count:2;column-gap:.18in;margin-top:4px}
+.ad{border:1px solid var(--ink);padding:6px 7px;margin-bottom:.12in;break-inside:avoid;background:#fffaf0}
+.ad b{font:900 8.5pt Inter,sans-serif;text-transform:uppercase;display:block;margin-bottom:2px}
+.ad p{font-size:8pt;line-height:1.3}
+/* horoscopes */
+.hs{display:grid;grid-template-columns:.42in 1fr;gap:4px 8px;align-items:start;margin-top:4px}
+.bl{width:.38in;height:.38in;border-radius:50%;display:flex;align-items:center;justify-content:center;font:900 9pt Inter,sans-serif;color:#111;position:relative}
+.bl::before{content:"";position:absolute;width:.2in;height:.2in;background:#fff;border-radius:50%}
+.bl span{position:relative;color:#111}
+.hs p{font-size:8.3pt;line-height:1.3;padding-bottom:5px;border-bottom:1px dotted #a99}
+/* log */
+.log{width:100%;border-collapse:collapse;margin-top:6px}
+.log td,.log th{border:1px solid var(--ink);height:.3in;font-style:normal;width:auto}
+.back{background:var(--felt);color:#fff}
+.back h1{color:#fff;font-size:36pt}
+.back p,.back li{color:#eef}
+.back .folio{color:#cde;border-color:#cde}
+.stamp{border:3px dashed #fff;padding:12px;margin-top:16px;text-align:center}
+.stamp b{font:900 20pt Inter,sans-serif;display:block}
+</style></head><body>
+
+<!-- 1 COVER -->
+<section class="page cover">
+  <div class="mast">The<br>Scr<span>a</span>tch</div>
+  <div class="strap"><span>Issue 001</span><span>The pool paper nobody asked for</span><span>Winter 2026</span></div>
+  <div class="headline">Local man<br>blames<br>table.<br><span class="red">Again.</span></div>
+  <div class="price">$5<br>or 5 for<br>$20</div>
+  <div class="ball"></div>
+  <ul class="teasers">
+    <li>A field guide to the nine creatures of your pool hall</li>
+    <li>Excuse Bingo: play along on league night</li>
+    <li>Actually useful: aim like you meant it</li>
+  </ul>
+  <div class="folio"><span>billiardactiontime.com</span><span>Leave it on the rail when you're done</span></div>
+</section>
+
+<!-- 2 EDITOR -->
+<section class="page">
+  <div class="kicker">From the editor's chair (by the dartboard)</div>
+  <h2>Welcome to The Scratch</h2>
+  <p class="dek">A paper for people who have said "that was the plan" about a ball that went in by accident.</p>
+  <p>You are holding the first issue of a pool paper. Not a pool magazine with glossy photos of cues that cost more than your car. A paper. It was printed cheaply, on purpose, so you can leave it on the rail, fold it into a coaster, or roll it up and use it to point at the ball your opponent definitely double-hit.</p>
+  <p>Every issue has two kinds of pages. The jokey ones are about you and the people you shoot with. The ones marked <b class="red">ACTUALLY USEFUL</b> will make you a better player, which will give you fewer things to blame the table for. We think that's a fair trade.</p>
+  <p>One favour. When you're done, don't keep it. Hand it to your teammate. Leave it at the bar. Slip it into the cue case of the guy who takes nine minutes per shot. Papers like this only survive by getting passed around.</p>
+  <p>Chalk up.<br><i>— The Scratch</i></p>
+  <div class="box">
+    <h3 style="margin-top:0">In this issue</h3>
+    <table style="margin-top:2px"><tbody>
+      <tr><td style="font-style:normal;width:auto">Field Guide to Pool Hall Species</td><td style="text-align:right">3</td></tr>
+      <tr><td style="font-style:normal">Excuse Bingo</td><td style="text-align:right">5</td></tr>
+      <tr><td style="font-style:normal">The Translation Desk</td><td style="text-align:right">6</td></tr>
+      <tr><td style="font-style:normal">Actually Useful: The Ghost Ball</td><td style="text-align:right">7</td></tr>
+      <tr><td style="font-style:normal">Five Fights to Settle Before You Break</td><td style="text-align:right">9</td></tr>
+      <tr><td style="font-style:normal">Ways to Hand Over the Game</td><td style="text-align:right">10</td></tr>
+      <tr><td style="font-style:normal">The Unwritten Rules, Written Down</td><td style="text-align:right">11</td></tr>
+      <tr><td style="font-style:normal">Pool-oscopes</td><td style="text-align:right">12</td></tr>
+      <tr><td style="font-style:normal">Classifieds</td><td style="text-align:right">13</td></tr>
+      <tr><td style="font-style:normal">The Practice Page</td><td style="text-align:right">14</td></tr>
+    </tbody></table>
+  </div>
+  <div class="folio"><span>The Scratch · Issue 001</span><span>2</span></div>
+</section>
+
+<!-- 3 SPECIES 1 -->
+<section class="page">
+  <div class="kicker">Nature notes</div>
+  <h2>A Field Guide to Pool Hall Species</h2>
+  <p class="dek">Every pool room in America is a delicate ecosystem. Learn to spot these creatures in the wild. Do not feed them.</p>
+  <div class="sp"><h3>1. The $900 Cue, $9 Stroke</h3><div class="hab">Habitat: the case is out before the coat is off</div><p>Owns a custom cue with a name. Assembles it slowly so you can see the inlays. Then jacks up the butt, slaps at a straight-in shot and misses it by a diamond. Will tell you the cue "plays great, it's just not warmed up yet."</p></div>
+  <div class="sp"><h3>2. The Sandbagger</h3><div class="hab">Habitat: handicapped leagues, money games</div><p>"Oh, I barely play." Misses three easy balls for $5. The bet goes to $50. Runs the next four racks without looking up. Has a Fargo rating that is classified at the federal level.</p></div>
+  <div class="sp"><h3>3. The Coach Nobody Hired</h3><div class="hab">Habitat: directly behind you, always</div><p>Stands at your shoulder offering advice on a shot you're already down on. "You want low left there." Has not won a game since the Clinton administration but has opinions about your bridge.</p></div>
+  <div class="sp"><h3>4. The Chalk Hog</h3><div class="hab">Habitat: the rail, wherever the chalk was</div><p>Chalks before every shot, after every shot, and between practice strokes. Pockets the chalk without noticing. By the end of the night has all four cubes from the table and a blue thumb.</p></div>
+  <div class="sp"><h3>5. The Glacier</h3><div class="hab">Habitat: every single shot, for nine minutes</div><p>Walks around the table twice for a hanger. Squats. Sights. Chalks (see Species 4). Stands. Sights again. Your beer has gone warm. The jukebox has run out of songs. The shot was in the jaws of the pocket.</p></div>
+  <div class="folio"><span>The Scratch · Issue 001</span><span>3</span></div>
+</section>
+
+<!-- 4 SPECIES 2 -->
+<section class="page">
+  <div class="kicker">Nature notes, continued</div>
+  <div class="sp" style="margin-top:0"><h3>6. The Jump Cue Kid</h3><div class="hab">Habitat: anywhere a ball is slightly in the way</div><p>Just bought a jump cue. Every shot is now a jump shot, including the ones with a clear path. Has launched the cue ball into a basket of wings. Twice. Check your house rules: plenty of bars don't allow jumping at all, and the Kid hasn't asked.</p></div>
+  <div class="sp"><h3>7. The Bar Box Legend</h3><div class="hab">Habitat: one specific 7-foot table, near the bathroom</div><p>Unbeatable on this table. Knows which pocket spits out balls, which rail is dead, and the exact spot where the floor tilts. Put them on a 9-foot table and they look around like they've landed on the moon.</p></div>
+  <div class="sp"><h3>8. The Excuse Machine</h3><div class="hab">Habitat: right after a miss</div><p>Never missed a ball in their life. The table rolls off. Someone coughed. The light was in their eyes. The cue is warped. The cloth is new. The cloth is old. Mercury is in retrograde. (See Excuse Bingo, page 5.)</p></div>
+  <div class="sp"><h3>9. The Quiet Old-Timer</h3><div class="hab">Habitat: the corner table, Tuesdays, for 40 years</div><p>Brings a two-piece cue in a vinyl case from 1983. Says nothing. Nods at you once. Proceeds to run out using shots you didn't know were legal. Do not play this person for money. Do buy them a drink and ask how they did that.</p></div>
+  <div class="box">
+    <h3 style="margin-top:0">Spotter's checklist</h3>
+    <p class="small">Tick off each one you see this month. Spot all nine and you are officially a regular. Spot yourself in more than three and we're sorry, but you probably are #8.</p>
+    <p style="font:700 11pt Inter,sans-serif;letter-spacing:.3em;margin-top:6px">☐1 ☐2 ☐3 ☐4 ☐5 ☐6 ☐7 ☐8 ☐9</p>
+  </div>
+  <div class="folio"><span>The Scratch · Issue 001</span><span>4</span></div>
+</section>
+
+<!-- 5 BINGO -->
+<section class="page">
+  <div class="kicker">Games for the bench</div>
+  <h2>Excuse Bingo</h2>
+  <p class="dek">For league night. Every time someone misses and blames anything other than themselves, mark the square. Five in a row and you win. You win nothing. But you win.</p>
+  <div class="bh"><span>C</span><span>H</span><span>A</span><span>L</span><span>K</span></div>
+  <div class="bingo">
+    <div>"The table rolls off"</div><div>"I didn't chalk"</div><div>"Somebody bumped me"</div><div>"That pocket is tight"</div><div>"New cloth"</div>
+    <div>"I was playing shape"</div><div>"The light's in my eyes"</div><div>"My tip's too hard"</div><div>"Didn't warm up"</div><div>"The cue ball's heavy"</div>
+    <div>"Who's playing that song?"</div><div>"I meant to leave that"</div><div class="free">FREE<br>SPACE<br>(it's the table)</div><div>"That was a safety"</div><div>"I was distracted"</div>
+    <div>"Bar tables are different"</div><div>"Hand's cold"</div><div>"Rail's dead"</div><div>"I'm one beer short"</div><div>"Cue's warped"</div>
+    <div>"Did you see that bounce?"</div><div>"Too many people watching"</div><div>"My stance was off"</div><div>"I play better on 9-foot"</div><div>"Should've gone two rails"</div>
+  </div>
+  <p class="small" style="margin-top:8px"><b>House rule:</b> If you say any of these yourself, you have to mark your own card and buy the next round.</p>
+  <div class="folio"><span>The Scratch · Issue 001</span><span>5</span></div>
+</section>
+
+<!-- 6 TRANSLATE -->
+<section class="page">
+  <div class="kicker">Language lessons</div>
+  <h2>The Translation Desk</h2>
+  <p class="dek">Pool players speak in code. Here's what they actually mean.</p>
+  <table><thead><tr><th>What they say</th><th>What they mean</th></tr></thead><tbody>
+    <tr><td>"Nice shot."</td><td>I am filled with a quiet rage.</td></tr>
+    <tr><td>"That was the plan."</td><td>That was not the plan.</td></tr>
+    <tr><td>"I just play for fun."</td><td>I have a league jersey in my car.</td></tr>
+    <tr><td>"Want to play for a little something?"</td><td>I'm the Sandbagger (Species 2).</td></tr>
+    <tr><td>"You're on the hill."</td><td>You're one rack from winning, and I'm about to get nervous.</td></tr>
+    <tr><td>"I'll play safe."</td><td>I have no idea how to make this ball.</td></tr>
+    <tr><td>"Did that hit?"</td><td>It definitely hit. I'm stalling.</td></tr>
+    <tr><td>"Rack 'em."</td><td>I just beat you and I would like to hear you say nothing.</td></tr>
+    <tr><td>"Good game."</td><td>Usually means good game. Pool players are nicer than this page suggests.</td></tr>
+    <tr><td>"It's a bar box, it plays different."</td><td>I lost.</td></tr>
+    <tr><td>"Interesting choice."</td><td>The Coach Nobody Hired has entered the chat.</td></tr>
+    <tr><td>"One more."</td><td>Seven more. Minimum.</td></tr>
+  </tbody></table>
+  <div class="folio"><span>The Scratch · Issue 001</span><span>6</span></div>
+</section>
+
+<!-- 7 GHOST BALL -->
+<section class="page">
+  <span class="tag">Actually useful</span>
+  <h2>Stop Aiming at the Ball</h2>
+  <p class="dek">The number one reason you miss cut shots, explained in one picture.</p>
+  <p>Most missed cuts happen because the shooter aims the cue ball at the <i>middle</i> of the object ball. That makes a straight shot, not a cut. The ball goes the wrong way and you blame the table (see page 5).</p>
+  <p>Instead, picture a <b>ghost ball</b>: an invisible cue ball sitting exactly where your real one needs to be when it hits.</p>
+  <svg viewBox="0 0 400 300" width="100%" style="margin:8px 0;background:#1f6b45;border:6px solid #5a3a1f">
+    <circle cx="380" cy="20" r="26" fill="#111"/>
+    <line x1="380" y1="20" x2="232" y2="146" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"/>
+    <line x1="60" y1="250" x2="207" y2="168" stroke="#ffd23f" stroke-width="2"/>
+    <circle cx="232" cy="146" r="18" fill="#ffd23f"/>
+    <text x="232" y="151" font-family="Inter" font-weight="900" font-size="13" text-anchor="middle" fill="#111">1</text>
+    <circle cx="207" cy="168" r="18" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 3"/>
+    <circle cx="60" cy="250" r="18" fill="#fff"/>
+    <text x="250" y="200" fill="#fff" font-family="Inter" font-weight="700" font-size="13">ghost ball</text>
+    <text x="92" y="276" fill="#fff" font-family="Inter" font-weight="700" font-size="13">cue ball</text>
+    <text x="262" y="122" fill="#fff" font-family="Inter" font-weight="700" font-size="13">object ball</text>
+    <text x="300" y="60" fill="#fff" font-family="Inter" font-weight="700" font-size="12">line to pocket</text>
+  </svg>
+  <ol>
+    <li>Look from the <b>pocket</b> through the center of the object ball.</li>
+    <li>Carry that line <b>one ball-width</b> past the object ball. That spot is the center of the ghost ball.</li>
+    <li>Send the <b>center of your cue ball</b> at that spot. Not at the object ball.</li>
+  </ol>
+  <div class="folio"><span>The Scratch · Issue 001</span><span>7</span></div>
+</section>
+
+<!-- 8 CUT MISTAKES -->
+<section class="page">
+  <span class="tag">Actually useful</span>
+  <h2>Four Ways to Miss a Cut</h2>
+  <p class="dek">Fix these and you'll lose your seat at the Excuse Bingo table.</p>
+  <h3>1. Aiming at the center</h3><p>See the previous page. Aim at the ghost ball. Every time. Even when you're "sure."</p>
+  <h3>2. Hitting it like it owes you money</h3><p>Extra speed makes small errors bigger and sends the cue ball to the next county. Use smooth medium speed and let the angle do the work. A ball that crawls in counts exactly the same as one that rattles the light fixture.</p>
+  <h3>3. The sideways swing</h3><p>Perfect aim, crooked stroke, missed ball. Keep your elbow still, your head still, and follow straight through. Stay down until the ball drops. Jumping up to watch it go in is how it doesn't go in.</p>
+  <h3>4. Staring at the pocket</h3><p>The pocket isn't going anywhere. On your last look, your eyes should be on the object ball, the spot where contact happens.</p>
+  <div class="box">
+    <h3 style="margin-top:0">Thick, half, thin</h3>
+    <p class="small"><b>Easy cuts</b> cover most of the object ball and forgive small mistakes. <b>Half-ball cuts</b> are where most misses happen, so slow down. <b>Thin cuts</b> look scary, but the pocket is the same size as always. Keep the speed gentle and the stroke straight.</p>
+  </div>
+  <p class="small" style="margin-top:8px">More on this, with drills: <b>billiardactiontime.com/blog</b></p>
+  <div class="folio"><span>The Scratch · Issue 001</span><span>8</span></div>
+</section>
+
+<!-- 9 BAR RULES -->
+<section class="page">
+  <div class="kicker">Conflict resolution</div>
+  <h2>Five Fights to Settle Before You Break</h2>
+  <p class="dek">There's no official bar rulebook. Every bar has its own, and nobody wrote it down. Ask these five questions before the first shot and save yourself a parking lot argument.</p>
+  <h3>1. Call pocket or slop?</h3><p><b>Call pocket:</b> name the ball and pocket, or it doesn't count. <b>Slop:</b> anything that goes in legally counts, even by accident. Bar games are often slop. Leagues almost always call pocket.</p>
+  <h3>2. Ball in hand where?</h3><p>Standard rules give ball in hand <i>anywhere</i> after a foul. Some bars only allow behind the line, or only after a scratch. Find out before you need it.</p>
+  <h3>3. The 8 on the break?</h3><p>Some bars call it a win. Others spot the 8 and keep playing. You don't want to learn which while celebrating.</p>
+  <h3>4. Scratch on the 8?</h3><p>Most players say it's a loss. Some call it a plain foul. Agree in advance, because this one ends friendships.</p>
+  <h3>5. Who breaks and who racks?</h3><p>Winner breaks? Alternate breaks? Loser racks? Whatever you choose, it's the loser who racks. Spiritually, at least.</p>
+  <div class="box"><p class="small"><b>The golden rule of bar pool:</b> asking isn't rude. It's what experienced players do. Only the Bar Box Legend (Species 7) already knows the answers.</p></div>
+  <div class="folio"><span>The Scratch · Issue 001</span><span>9</span></div>
+</section>
+
+<!-- 10 FOULS -->
+<section class="page">
+  <span class="tag">Actually useful</span>
+  <h2>Ways to Hand Over the Game</h2>
+  <p class="dek">A foul ends your turn and usually gives your opponent ball in hand. Here's how people do it, ranked by how loudly the room groans.</p>
+  <h3>Scratching</h3><p>The cue ball goes in a pocket. Classic. Timeless. Usually happens with a lot of draw near a pocket.</p>
+  <h3>Hitting the wrong ball first</h3><p>In 8-ball you must hit one of your own group first. In 9-ball, the lowest-numbered ball on the table. Making a ball off the wrong ball first is still a foul, no matter how pretty it looked.</p>
+  <h3>Nothing hits a rail</h3><p>After the cue ball hits the object ball, something has to go in a pocket or touch a cushion. The gentle "kiss and stop" safety is a foul.</p>
+  <h3>Launching a ball off the table</h3><p>A foul in most rule sets. Do it with the 8 ball in 8-ball and it can cost you the whole game. Ask the Jump Cue Kid.</p>
+  <h3>The sleeve brush</h3><p>Touching any ball with your hand, sleeve, chalk or cue is a foul. Yes, even the tiny one. Yes, even if "it barely moved."</p>
+  <h3>Both feet in the air</h3><p>Under standard rules, at least one foot must touch the floor. Lying across the table like a starfish isn't a technique. Use the mechanical bridge.</p>
+  <h3>Double hits</h3><p>The tip touches the cue ball twice on one stroke. Most common when the cue ball is touching or very close to another ball. Shoot smooth.</p>
+  <div class="folio"><span>The Scratch · Issue 001</span><span>10</span></div>
+</section>
+
+<!-- 11 ETIQUETTE -->
+<section class="page">
+  <div class="kicker">Manners</div>
+  <h2>The Unwritten Rules, Written Down</h2>
+  <p class="dek">Nobody tells you these. Everyone notices when you break them.</p>
+  <ol>
+    <li><b>Stay still while they shoot.</b> Out of their line, out of their eyes, and quiet.</li>
+    <li><b>Don't coach unless asked.</b> Looking at you, Species 3.</li>
+    <li><b>Call your own fouls.</b> Nobody saw your sleeve touch it. You did.</li>
+    <li><b>Quarters on the rail means next.</b> Don't jump the line. In some bars this is a fistfight.</li>
+    <li><b>Don't put drinks on the rail.</b> Not on the table, not on the rail, not "just for a second."</li>
+    <li><b>Rack them tight.</b> A loose rack is a declaration of war.</li>
+    <li><b>Keep it moving.</b> Plan your shot while your opponent shoots. Species 5, we're begging.</li>
+    <li><b>Return the chalk.</b> Face up, on the rail. Species 4, empty your pockets.</li>
+    <li><b>Shake hands.</b> Before and after. Even when you lost on a slop shot. <i>Especially</i> then.</li>
+    <li><b>Say "nice shot" and mean it.</b> At least once a night. It's good for you.</li>
+  </ol>
+  <div class="folio"><span>The Scratch · Issue 001</span><span>11</span></div>
+</section>
+
+<!-- 12 HOROSCOPES -->
+<section class="page">
+  <div class="kicker">The stars have spoken</div>
+  <h2>Pool-oscopes</h2>
+  <p class="dek">Find your ball. Accept your fate. Our astrologer is a man named Dale who plays Wednesdays.</p>
+  <div class="hs">
+    <div class="bl" style="background:#ffd23f"><span>1</span></div><p><b>The 1 Ball.</b> You like to go first. This week, let someone else break. Growth is uncomfortable.</p>
+    <div class="bl" style="background:#2a52be;color:#fff"><span>2</span></div><p><b>The 2 Ball.</b> Always second. Never first. A stranger will hand you their chalk. Do not trust them.</p>
+    <div class="bl" style="background:#d22"><span>3</span></div><p><b>The 3 Ball.</b> Romance is on the rail. So is someone's beer. Move it before it spills.</p>
+    <div class="bl" style="background:#6b2fa0"><span>4</span></div><p><b>The 4 Ball.</b> You will draw your cue ball beautifully this week, straight into the corner pocket.</p>
+    <div class="bl" style="background:#f07a10"><span>5</span></div><p><b>The 5 Ball.</b> A tight pocket stands between you and glory. The pocket is the same size as always. It's you.</p>
+    <div class="bl" style="background:#1d7a3e"><span>6</span></div><p><b>The 6 Ball.</b> Friday brings a long cut shot. Use the ghost ball (page 7). Dale says it'll go.</p>
+    <div class="bl" style="background:#7a1f1f;color:#fff"><span>7</span></div><p><b>The 7 Ball.</b> Lucky number, unlucky leave. Play a safety and feel nothing.</p>
+    <div class="bl" style="background:#111;color:#111"><span>8</span></div><p><b>The 8 Ball.</b> Everybody wants you, nobody can handle you. Don't scratch on yourself this week.</p>
+    <div class="bl" style="background:linear-gradient(#fff 22%,#ffd23f 22% 78%,#fff 78%)"><span>9</span></div><p><b>The 9 Ball.</b> You'll be won on the break by somebody who didn't deserve it. That's 9-ball, baby.</p>
+  </div>
+  <div class="folio"><span>The Scratch · Issue 001</span><span>12</span></div>
+</section>
+
+<!-- 13 CLASSIFIEDS -->
+<section class="page">
+  <div class="kicker">Buy · Sell · Weep</div>
+  <h2>Classifieds</h2>
+  <p class="dek">These are made up. We think. Real ads welcome for Issue 002.</p>
+  <div class="ads">
+    <div class="ad"><b>Lost: my stroke</b><p>Last seen around the second rack on Thursday. Answers to "smooth." Reward: one (1) game on me.</p></div>
+    <div class="ad"><b>For sale: custom cue</b><p>Barely used. Owner never misses, so the cue must be the problem. Serious offers only. No Sandbaggers.</p></div>
+    <div class="ad"><b>Wanted: 5th player</b><p>League team needs a fifth. Must own a cue, a jersey and the ability to lose gracefully. We have the rest covered.</p></div>
+    <div class="ad"><b>Free to good home</b><p>Four cubes of blue chalk. Found in my coat pocket. I have a problem. Please come get them.</p></div>
+    <div class="ad"><b>Services: the coin flip</b><p>Can't decide who breaks? I flip coins for $1. Twenty years experience. Heads, mostly.</p></div>
+    <div class="ad"><b>Apology</b><p>To whoever was in the booth by table 3: the cue ball came off the table on a jump shot. I'm sorry about the wings. — J.C.K.</p></div>
+    <div class="ad"><b>Missing: the triangle</b><p>Last seen being used as a hat. If found, return to the counter. No questions asked.</p></div>
+    <div class="ad"><b>Seeking: table that doesn't roll off</b><p>Have tried every table in the county. All of them roll off. Will travel.</p></div>
+  </div>
+  <div class="folio"><span>The Scratch · Issue 001</span><span>13</span></div>
+</section>
+
+<!-- 14 PRACTICE -->
+<section class="page">
+  <span class="tag">Actually useful</span>
+  <h2>The Practice Page</h2>
+  <p class="dek">Two drills you can do alone, at an empty table, while pretending you're waiting for someone.</p>
+  <h3>The coin drill</h3>
+  <p>Set an object ball near a corner pocket. Put a coin on the table where the ghost ball should sit. Aim your cue ball right over the coin and shoot. Your eyes learn what good aim looks like. Ten shots, then move the cue ball and do ten more.</p>
+  <h3>The angle ladder</h3>
+  <p>Start with an easy cut. Make it three times in a row. Then make the angle a little bigger. Keep climbing until you miss twice in a row. Write down where you stopped. Next week, beat it.</p>
+  <table class="log"><thead><tr><th>Date</th><th>Drill</th><th>Made / 10</th><th>Excuse used</th></tr></thead>
+  <tbody><tr><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td></tr></tbody></table>
+  <div class="folio"><span>The Scratch · Issue 001</span><span>14</span></div>
+</section>
+
+<!-- 15 GLOSSARY -->
+<section class="page">
+  <div class="kicker">Talk the talk</div>
+  <h2>Words to Sound Like You Know What You're Doing</h2>
+  <div class="cols">
+    <h3>On the hill</h3><p>One rack from winning the match. Also: when hands start shaking.</p>
+    <h3>Hill-hill</h3><p>Both players need one rack. Everyone in the bar is suddenly watching.</p>
+    <h3>Break and run</h3><p>Breaking, then clearing the table without your opponent getting a turn. Ideal. Rare.</p>
+    <h3>Ball in hand</h3><p>After a foul, your opponent places the cue ball where they like.</p>
+    <h3>Slop</h3><p>Any ball that legally goes in counts, even the accidental ones.</p>
+    <h3>Safety</h3><p>A defensive shot that leaves your opponent nothing. Not the same as "I missed on purpose."</p>
+    <h3>Snookered</h3><p>Your cue ball is blocked from the ball you need to hit. Also: how you feel after playing the Sandbagger.</p>
+    <h3>Draw</h3><p>Hit below center and the cue ball comes back toward you.</p>
+    <h3>Follow</h3><p>Hit above center and the cue ball rolls forward after contact.</p>
+    <h3>English</h3><p>Side spin. Hit left or right of center. Use sparingly. Blame liberally.</p>
+    <h3>Race to 7</h3><p>First to win seven racks wins the match.</p>
+    <h3>Sandbag</h3><p>Playing worse than you can on purpose. Not sporting. See Species 2.</p>
+  </div>
+  <div class="folio"><span>The Scratch · Issue 001</span><span>15</span></div>
+</section>
+
+<!-- 16 BACK -->
+<section class="page back">
+  <div class="kicker" style="color:#ffd23f">Don't keep this</div>
+  <h1>Pass it on.</h1>
+  <p style="margin-top:10px;font-size:11pt">The Scratch only works if it moves. You read it. Now get rid of it.</p>
+  <ul style="margin-top:10px">
+    <li>Leave it on the rail for the next table.</li>
+    <li>Hand it to your league captain.</li>
+    <li>Give it to the Quiet Old-Timer (Species 9). They will not read it. It's a gesture.</li>
+    <li>Slip it into the Coach Nobody Hired's cue case.</li>
+  </ul>
+  <div class="stamp">
+    <b>TEAM PACK</b>
+    <p style="font-size:10.5pt">5 copies for $20, shipped free.<br>One for every player on the team.</p>
+  </div>
+  <div class="stamp" style="border-style:solid">
+    <b>STOCK THE SCRATCH</b>
+    <p style="font-size:10pt">Run a pool hall or bar? Put a stack by the register.</p>
+  </div>
+  <p style="margin-top:16px;font-size:10pt;text-align:center">Tournaments, rules, drills and more:<br><b style="font-size:13pt">billiardactiontime.com</b></p>
+  <div class="folio"><span>The Scratch · Issue 001</span><span>Issue 002 coming soon</span></div>
+</section>
+</body></html>
