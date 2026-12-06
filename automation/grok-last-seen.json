@@ -1,6 +1,6 @@
 {
- "lastUpdated": "Dec 5, 2026, 7:40 PM ET",
- "checkedAt": "2026-12-06T01:45:00Z",
+ "lastUpdated": "Dec 6, 2026, 8:35 AM ET",
+ "checkedAt": "2026-12-06T14:20:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -152,7 +152,7 @@
   },
   {
    "title": "26 Sevilla Open results Dec 5-7",
-   "status": "Dec 5 ~8:45 PM ET: new rule (two agreeing sources, 'Unofficial' label) noted; fetch of WNT/Inside Spin/Action Rack blocked this run, nothing posted; Dec 6-7 runs by ~6 PM ET"
+   "status": "Dec 6 ~9:20 AM ET: WNT/Inside Spin/Action Rack/propooltour fetches blocked again, web search showed no scores; nothing posted. Evening run to retry by ~6 PM ET"
   },
   {
    "title": "31 Sevilla 'what's at stake' line + /sevilla short link",
@@ -189,6 +189,22 @@
   {
    "title": "40 Railway skip tally: one count, list hashes",
    "status": "done Dec 5 PM: agreed on Grok's 14 hashes in issue comment"
+  },
+  {
+   "title": "41 Real numbers (visitors, referrers, signups, clicks) in every Grok check comment",
+   "status": "not done Dec 6: this run has no admin login to the dashboard; needs a way to read the admin stats (see comment)"
+  },
+  {
+   "title": "42 Gentler mobile pop-up (Escape closes, bottom bar on phones, skip first search visit)",
+   "status": "skipped: Grok says it needs Jory's yes"
+  },
+  {
+   "title": "43 Confirm Railway watch-path fix holds through Dec 8, then drop manual redeploy step",
+   "status": "Dec 6 AM: all 4 pushes since the fix deployed on their own; keep watching to Dec 8"
+  },
+  {
+   "title": "HOLD note: pop-up turned on site-wide (2c20f94/54074cc) - Jory asked to confirm",
+   "status": "needs owner confirmation; left as is"
   }
  ]
 }
