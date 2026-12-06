@@ -133,7 +133,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     list.push(now); hits.set(ip, list); return false;
   };
   // General-purpose limiter: at most `max` hits per `windowMs` for a key.
-  const joinHits = new Map(), fastHits = new Map();
+  const joinHits = new Map(), fastHits = new Map(), outHits = new Map();
   function limitedBy(store, key, max, windowMs) {
     const now = Date.now(), list = (store.get(key) || []).filter(t => now - t < windowMs);
     if (list.length >= max) { store.set(key, list); return true; }
@@ -262,6 +262,19 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
 
     // Beacon the browser app sends on each page it shows: {page, ref, utm}. Only whitelisted
     // page names are kept, and bots are ignored, so this can't be used to stuff the stats.
+    // Outbound clicks on Amazon gear links (sent by /track-out.js): counted with the sponsor ad clicks.
+    if (m === 'POST' && p === '/api/track-out') {
+      const b = await readJson(req, 2000).catch(() => null);
+      const kind = b?.kind === 'amazon' ? 'amazon' : null;
+      if (kind && !isBot(req.headers['user-agent']) && !limitedBy(outHits, clientIp(req), 60, 3_600_000)) {
+        try {
+          const day = D.todayIso();
+          const page = typeof b.page === 'string' && b.page.startsWith('/') ? b.page.replace(/[^\w\/#.:-]/g, '').slice(0, 120) || '/' : '(unknown page)';
+          D.recordSponsorClick(db, { day, visitor: visitorId(req, day), sponsor: kind, page });
+        } catch (e) { console.warn('outbound click not recorded:', e.message); }
+      }
+      return send(req, res, 204, '');
+    }
     if (m === 'POST' && p === '/api/track') {
       const b = await readJson(req, 4000).catch(() => null);
       const page = typeof b?.page === 'string' ? pageFromHash(b.page) : null;

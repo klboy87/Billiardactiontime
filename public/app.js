@@ -1060,19 +1060,19 @@
     };
     const dayLabel = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
     const sc = pv.sponsorClicks || { sponsors: [], days: 30, visitors: 0 };
-    const sponsorNames = { bridgemates: 'BridgeMates' };
+    const sponsorNames = { bridgemates: 'BridgeMates', amazon: 'Amazon gear links' };
     const pct = (a, b) => b ? (a / b * 100).toFixed(a / b < 0.01 ? 2 : 1) + '%' : '–';
     const sponsorHtml = `
-      <h2>Sponsor Ad Clicks <span class="muted" style="font-size:.7em;font-weight:400">people who clicked the banner and went to the sponsor's store</span></h2>
+      <h2>Sponsor Ad Clicks <span class="muted" style="font-size:.7em;font-weight:400">people who clicked through to a sponsor or to Amazon</span></h2>
       ${sc.sponsors.length ? sc.sponsors.map(x => `
         <h3 style="margin:10px 0 6px">${esc(sponsorNames[x.sponsor] || x.sponsor)}</h3>
         <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:10px">
           ${[['Today', x.today], ['Last 7 days', x.week], [`Last ${sc.days} days`, x.period], ['All time', x.allTime]].map(([l, v]) => `<div class="card" style="padding:10px 12px"><div class="muted" style="font-size:.8em">${l}</div><div style="font-size:1.6em;font-weight:800">${v.people}</div><div class="muted" style="font-size:.8em">${v.people === 1 ? 'person' : 'people'} · ${v.clicks} click${v.clicks === 1 ? '' : 's'}</div></div>`).join('')}
         </div>
-        <p class="muted" style="font-size:.85em">Click rate: ${pct(x.period.people, sc.visitors)} of the ${sc.visitors} site visitors in the last ${sc.days} days clicked the ${esc(sponsorNames[x.sponsor] || x.sponsor)} ad (the banner shows on every page). Counting started ${esc(x.allTime.since || 'today')}.</p>
+        <p class="muted" style="font-size:.85em">Click rate: ${pct(x.period.people, sc.visitors)} of the ${sc.visitors} site visitors in the last ${sc.days} days clicked ${x.sponsor === 'amazon' ? 'an Amazon gear link' : `the ${esc(sponsorNames[x.sponsor] || x.sponsor)} ad (the banner shows on every page)`}. Counting started ${esc(x.allTime.since || 'today')}.</p>
         <table class="t"><thead><tr><th>Day</th><th></th><th style="text-align:right">People</th></tr></thead><tbody>${barRows(x.daily.slice().reverse().map(d => ({ ...d, label: dayLabel(d.day) })), 'label', 'people')}</tbody></table>
         ${x.pages.length ? `<p class="muted" style="margin:8px 0 4px;font-size:.85em">Pages they clicked from (last ${sc.days} days):</p><table class="t"><tbody>${barRows(x.pages, 'page', 'people')}</tbody></table>` : ''}`).join('')
-        : `<p class="muted">No sponsor clicks yet. Every click on the BridgeMates banner is counted here from now on (one person counts once a day; bots are ignored).</p>`}`;
+        : `<p class="muted">No clicks yet. Every click on the BridgeMates banner and on Amazon gear links is counted here from now on (one person counts once a day; bots are ignored).</p>`}`;
     const trafficHtml = sponsorHtml + `
       <h2>Where Visitors Come From <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.days || 30} days · ${tr.visitors} visitors</span></h2>
       ${tr.sources.length ? `<table class="t"><thead><tr><th>Source</th><th></th><th style="text-align:right">Visitors</th></tr></thead><tbody>${barRows(tr.sources, 'source', 'visitors')}</tbody></table>`
