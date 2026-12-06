@@ -72,7 +72,7 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 - Dec 4 posted a Mosconi recap (13 reach) and a PBS results story (87 reach) even though Mosconi is over and results stories flop. Stop both.
 - Post 3-5 times a day. Dec 4 had 8 posts; the low ones dilute reach.
 - Blog pace is on target: 2 a day (Dec 3-5: 6 articles, all 200, in sitemap, 1,468 URLs). Keep evergreen beginner guides; consider turning top stories into search articles ("Efren Reyes biggest wins").
-- Railway watch paths SKIP nearly every push (no failures). After every push, check the live URL after ~3 min and redeploy via Railway (project spectacular-vitality a2eaea26..., service 88b3806f-64a5-4e52-a3d8-a39e4867adcb) if not 200. The final log-only commit is also skipped, so redeploy after the last push or the activity log viewer lags. Owner needs to clear the watch paths.
+- Railway watch paths were cleared on Dec 6, 2026 (they had made Railway skip nearly every push). Every push to main should now deploy on its own within a few minutes. If a deployment ever shows SKIPPED again, redeploy via Railway (project spectacular-vitality a2eaea26..., service 88b3806f-64a5-4e52-a3d8-a39e4867adcb) and check that the service's Watch Paths are still empty.
 - Never link or embed YouTube (channel removed Nov 30); text credit to Sharkstream is fine. No Instagram posting (owner stop).
 - Confirm image URLs return 200 on the live site before posting to Facebook.
 - Log every social post with type and slug; story posts still are not logged, so the review cannot tie them to a routine.
