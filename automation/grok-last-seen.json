@@ -1,6 +1,6 @@
 {
- "lastUpdated": "Dec 5, 2026, 8:40 AM ET",
- "checkedAt": "2026-12-05T19:30:00Z",
+ "lastUpdated": "Dec 5, 2026, 7:40 PM ET",
+ "checkedAt": "2026-12-06T01:45:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -152,7 +152,7 @@
   },
   {
    "title": "26 Sevilla Open results Dec 5-7",
-   "status": "Dec 5 PM (2:30 PM ET): official WNT page still shows no results; start day fixed to Saturday (commit 3a145dd); evening run to add Day 1"
+   "status": "Dec 5 ~8:45 PM ET: new rule (two agreeing sources, 'Unofficial' label) noted; fetch of WNT/Inside Spin/Action Rack blocked this run, nothing posted; Dec 6-7 runs by ~6 PM ET"
   },
   {
    "title": "31 Sevilla 'what's at stake' line + /sevilla short link",
@@ -181,6 +181,14 @@
   {
    "title": "37 Jacksonville All Stars (Dec 14-20) section + /jacksonville link",
    "status": "a+b done Dec 5 (commit 1028566); c (links from /pro-events + hub) due after Sevilla ends Dec 7"
+  },
+  {
+   "title": "39 Efren story pages (/efren-strickland, /efren-reno)",
+   "status": "skipped: Grok's Dec 5 8:35 PM note puts it on hold (untested idea)"
+  },
+  {
+   "title": "40 Railway skip tally: one count, list hashes",
+   "status": "done Dec 5 PM: agreed on Grok's 14 hashes in issue comment"
   }
  ]
 }
