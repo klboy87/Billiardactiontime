@@ -109,6 +109,13 @@ CREATE TABLE IF NOT EXISTS article_views (
   PRIMARY KEY (day, visitor, slug)
 );
 CREATE INDEX IF NOT EXISTS idx_article_views_day ON article_views(day);
+-- Clicks on sponsor ads (the banner links to /go/<sponsor>). One row per (day, visitor, sponsor, page the click came
+-- from), with a running click count. Visitor is the salted daily hash; no IPs stored.
+CREATE TABLE IF NOT EXISTS sponsor_clicks (
+  day TEXT NOT NULL, visitor TEXT NOT NULL, sponsor TEXT NOT NULL, page TEXT NOT NULL, clicks INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (day, visitor, sponsor, page)
+);
+CREATE INDEX IF NOT EXISTS idx_sponsor_clicks_day ON sponsor_clicks(day);
 -- Staking Board: players offer pieces of their action; backers claim pieces. The site only keeps
 -- the record -- money is held by the named stakeholder and paid between people off the site.
 CREATE TABLE IF NOT EXISTS stakes (
@@ -485,6 +492,35 @@ export function recordCampaignsBulk(db, entries) {
   });
 }
 // The most recent campaign this (daily, hashed) visitor arrived with today, or null.
+export function recordSponsorClick(db, { day, visitor, sponsor, page }) {
+  db.prepare(`INSERT INTO sponsor_clicks (day, visitor, sponsor, page) VALUES (?,?,?,?)
+    ON CONFLICT(day, visitor, sponsor, page) DO UPDATE SET clicks = clicks + 1`).run(day, visitor, sponsor, page);
+}
+// Sponsor ad clicks for the admin dashboard: per sponsor, people who clicked (one per day each) and total clicks,
+// today / last 7 days / last N days, clicks per day, and the pages people clicked from.
+export function sponsorClickStats(db, { days = 30, dailyDays = 14, todayStr = todayIso() } = {}) {
+  const daysAgo = n => { const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  const since = daysAgo(days - 1), week = daysAgo(6), dailySince = daysAgo(dailyDays - 1);
+  const sum = (sponsor, from) => {
+    const r = db.prepare(`SELECT COUNT(DISTINCT day || '|' || visitor) people, COALESCE(SUM(clicks), 0) clicks FROM sponsor_clicks WHERE sponsor = ? AND day >= ?`).get(sponsor, from);
+    return { people: Number(r.people), clicks: Number(r.clicks) };
+  };
+  const sponsors = db.prepare(`SELECT DISTINCT sponsor FROM sponsor_clicks`).all().map(r => r.sponsor);
+  const allTime = s => { const r = db.prepare(`SELECT COUNT(DISTINCT day || '|' || visitor) people, COALESCE(SUM(clicks), 0) clicks, MIN(day) first FROM sponsor_clicks WHERE sponsor = ?`).get(s); return { people: Number(r.people), clicks: Number(r.clicks), since: r.first }; };
+  const visitors = Number(db.prepare(`SELECT COUNT(*) n FROM (SELECT DISTINCT day, visitor FROM visits WHERE day >= ?)`).get(since).n);
+  return {
+    days, dailyDays, visitors,
+    sponsors: sponsors.map(s => {
+      const byDay = new Map(db.prepare(`SELECT day, COUNT(DISTINCT visitor) people, SUM(clicks) clicks FROM sponsor_clicks WHERE sponsor = ? AND day >= ? GROUP BY day`).all(s, dailySince).map(r => [r.day, { people: Number(r.people), clicks: Number(r.clicks) }]));
+      const daily = [];
+      for (let i = dailyDays - 1; i >= 0; i--) { const d = daysAgo(i); daily.push({ day: d, ...(byDay.get(d) || { people: 0, clicks: 0 }) }); }
+      const pages = db.prepare(`SELECT page, COUNT(DISTINCT day || '|' || visitor) people, SUM(clicks) clicks FROM sponsor_clicks WHERE sponsor = ? AND day >= ? GROUP BY page ORDER BY people DESC, clicks DESC LIMIT 15`).all(s, since)
+        .map(r => ({ page: r.page, people: Number(r.people), clicks: Number(r.clicks) }));
+      return { sponsor: s, today: sum(s, todayStr), week: sum(s, week), period: sum(s, since), allTime: allTime(s), daily, pages };
+    })
+  };
+}
+
 export function campaignForVisitor(db, day, visitor) {
   return db.prepare('SELECT campaign FROM campaign_visits WHERE day = ? AND visitor = ? ORDER BY rowid DESC LIMIT 1').get(day, visitor)?.campaign || null;
 }

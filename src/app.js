@@ -31,7 +31,7 @@ import * as SEO from './seo.js';
 import * as M from './matches.js';
 import * as MM from './moneymatches.js';
 import * as MP from './moneypages.js';
-import { sponsorBannerHtml } from './sponsor.js';
+import { sponsorBannerHtml, SPONSORS } from './sponsor.js';
 import { appPageFor, fillShell } from './apppages.js';
 import { FONT_LINKS, socialLinksHtml, youtubeShortsHtml } from './social.js';
 import { buildNewsletter } from './newsletter.js';
@@ -668,7 +668,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
         flushPageviews();
         const traffic = D.visitBreakdown(db);
         traffic.pages = traffic.pages.map(r => ({ ...r, label: PAGES[r.page] || r.page }));
-        return json(req, res, 200, { ...D.pageviewCounts(db), traffic });
+        return json(req, res, 200, { ...D.pageviewCounts(db), traffic, sponsorClicks: D.sponsorClickStats(db) });
       }
       if (m === 'GET' && p === '/api/admin/subscribers') return json(req, res, 200, { subscribers: D.listSubscribers(db) }, { 'Cache-Control': 'no-store' });
       if (m === 'POST' && p === '/api/admin/subscribers/remove') {
@@ -818,6 +818,19 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     // billiardactiontime.com/efren for Facebook posts and first comments about Efren Reyes.
     if ((m === 'GET' || m === 'HEAD') && (p === '/efren' || p === '/efren/')) {
       res.writeHead(302, { Location: '/blog/efren-reyes-the-magician-pool-legend-beginners-guide?utm_source=facebook&utm_medium=social&utm_campaign=efren', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+      return res.end();
+    }
+    // Sponsor ad clicks: count the click (people per day, the page it came from), then go to the sponsor's store.
+    if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/go\/([a-z0-9-]{2,40})\/?$/)) && SPONSORS[x[1]]) {
+      if (m === 'GET' && !isBot(req.headers['user-agent'])) {
+        try {
+          const day = D.todayIso();
+          let page = '(direct or other site)';
+          try { const r = new URL(req.headers.referer || ''); if (ownHosts.includes(r.hostname.replace(/^www\./, ''))) page = (r.pathname + (r.hash.startsWith('#/') ? r.hash.split('?')[0] : '')).slice(0, 120) || '/'; } catch {}
+          D.recordSponsorClick(db, { day, visitor: visitorId(req, day), sponsor: x[1], page });
+        } catch (e) { console.warn('sponsor click not recorded:', e.message); }
+      }
+      res.writeHead(302, { Location: SPONSORS[x[1]].url, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'origin' });
       return res.end();
     }
     // billiardactiontime.com/jacksonville for Facebook posts about the Pro Billiard Series All Stars (Dec 14-20, 2026).
@@ -1012,7 +1025,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     // Phones and browsers ask for these at the site root regardless of the page's link tags.
     if ((m === 'GET' || m === 'HEAD') && (p === '/apple-touch-icon.png' || p === '/apple-touch-icon-precomposed.png')) return moved('/icons/apple-touch-icon.png');
     if (m === 'GET' && p === `/${INDEXNOW_KEY}.txt`) return send(req, res, 200, INDEXNOW_KEY, { 'Content-Type': 'text/plain; charset=utf-8' });
-    if (m === 'GET' && p === '/robots.txt') return send(req, res, 200, `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${cfg.publicUrl}/sitemap.xml\n`, { 'Content-Type': 'text/plain; charset=utf-8' });
+    if (m === 'GET' && p === '/robots.txt') return send(req, res, 200, `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /go/\nSitemap: ${cfg.publicUrl}/sitemap.xml\n`, { 'Content-Type': 'text/plain; charset=utf-8' });
 
     const appPage = (m === 'GET' || m === 'HEAD') ? appPageFor(p) : null;
     if (appPage) {
