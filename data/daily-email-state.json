@@ -137,7 +137,9 @@
     "how-to-draw-the-cue-ball",
     "9-ball-rules",
     "how-to-kick-in-pool",
-    "10-ball-rules"
+    "10-ball-rules",
+    "how-to-bank-in-pool",
+    "scotch-doubles"
   ],
   "log": [
     {
@@ -257,6 +259,13 @@
       "picks": [
         "how-to-kick-in-pool",
         "10-ball-rules"
+      ]
+    },
+    {
+      "date": "2026-12-06",
+      "picks": [
+        "how-to-bank-in-pool",
+        "scotch-doubles"
       ]
     }
   ]
