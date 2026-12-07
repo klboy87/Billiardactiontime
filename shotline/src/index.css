@@ -131,11 +131,13 @@ a { color: var(--brass); }
 
 .session {
   height: 100dvh;
+  width: 100%;
   display: flex;
   flex-direction: column;
   background: #050607;
 }
-.stage { position: relative; flex: 1; min-height: 34dvh; }
+.session.stage-only .panel { display: none; }
+.stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; }
 .stage canvas {
   position: absolute;
   inset: 0;
@@ -167,6 +169,14 @@ a { color: var(--brass); }
   backdrop-filter: blur(8px);
 }
 .icon-btn svg { width: 22px; height: 22px; }
+.icon-btn.text {
+  width: auto;
+  min-width: 44px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
 .icon-btn.hot { color: var(--scratch); }
 .title-block { flex: 1; min-width: 0; pointer-events: none; }
 .title-block strong {
@@ -220,11 +230,61 @@ a { color: var(--brass); }
 .panel {
   background: rgba(10, 12, 16, 0.94);
   border-top: 1px solid var(--line);
-  padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
-  max-height: 58dvh;
+  padding: 6px 14px calc(10px + env(safe-area-inset-bottom));
+  max-height: 46dvh;
   overflow: auto;
   backdrop-filter: blur(18px);
+  z-index: 3;
 }
+.panel.compact { max-height: 268px; }
+.sheet-handle {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  margin: 0 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--brass);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.pocket-picker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 8px;
+}
+.mini-table {
+  position: relative;
+  flex: 0 0 auto;
+  border: 2px solid rgba(244, 239, 228, 0.4);
+  border-radius: 10px;
+  background: #0e6a4c;
+}
+.mini-table.tall { width: 78px; height: 112px; }
+.mini-table.wide { width: 128px; height: 74px; }
+.pocket-dot {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  border-radius: 50%;
+  border: 2px solid #f4efe4;
+  background: #07140f;
+  padding: 0;
+}
+.pocket-dot[aria-pressed="true"] { background: #5dffe0; border-color: #5dffe0; }
+.pocket-dot.near-left { left: 0; top: 100%; }
+.pocket-dot.near-right { left: 100%; top: 100%; }
+.pocket-dot.far-left { left: 0; top: 0; }
+.pocket-dot.far-right { left: 100%; top: 0; }
+.pocket-dot.left-side { left: 0; top: 50%; }
+.pocket-dot.right-side { left: 100%; top: 50%; }
+.pocket-dot.near-side { left: 50%; top: 100%; }
+.pocket-dot.far-side { left: 50%; top: 0; }
 .readout { display: grid; grid-template-columns: 92px 1fr; gap: 8px 12px; align-items: center; }
 .aim-wrap { text-align: center; }
 .aim-ring { width: 86px; height: 86px; display: block; margin: 0 auto; }
@@ -442,15 +502,49 @@ a { color: var(--brass); }
 .sheet-card .wide { width: 100%; text-align: left; margin-top: 8px; }
 .close-row { display: flex; justify-content: space-between; align-items: center; }
 
+@media (orientation: landscape) and (max-height: 520px) {
+  .session { display: block; }
+  .stage { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .panel {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: min(360px, 48vw);
+    max-height: none;
+    height: 100%;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    border-radius: 0;
+  }
+  .panel.compact {
+    width: 56px;
+    max-height: none;
+    overflow: hidden;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .panel.compact > :not(.sheet-handle) { display: none; }
+  .panel.compact .sheet-handle {
+    writing-mode: vertical-rl;
+    height: 100%;
+    width: 56px;
+    margin: 0;
+  }
+}
 @media (min-width: 960px) {
   .session { flex-direction: row; }
   .panel {
     width: 400px;
     max-height: none;
+    height: auto;
     border-top: 0;
     border-left: 1px solid var(--line);
     overflow: auto;
   }
+  .panel.compact { max-height: none; width: 400px; }
+  .panel.compact > :not(.sheet-handle) { display: revert; }
+  .panel.compact .sheet-handle { writing-mode: horizontal-tb; height: auto; width: 100%; }
   .sheet { align-items: center; }
   .sheet-card { border-radius: 22px; margin: 24px; }
 }

@@ -123,7 +123,7 @@ export function bankShotRead(path: BankPath): ShotRead {
     toleranceDeg: 0,
     difficulty: "Medium",
     enters: true,
-    makeable: hasCue && !path.wrongSide && !path.overlapping && !path.ghostOffTable && !path.scratches,
+    makeable: bankMakeable(path) && hasCue && !path.scratches,
     wrongSide: path.wrongSide,
     overlapping: path.overlapping,
     ghostOffTable: hasCue ? path.ghostOffTable : true,
@@ -142,12 +142,32 @@ export function bankShotRead(path: BankPath): ShotRead {
   };
 }
 
+/** A cut past 80°, or a cue ball that cannot reach the ghost, is not a shot. */
+export function bankMakeable(path: BankPath): boolean {
+  if (path.aimBlocked) return false;
+  if (path.ghost == null || path.cutDeg == null) return true;
+  if (path.wrongSide || path.overlapping || path.ghostOffTable) return false;
+  if (path.cutDeg > 80) return false;
+  return true;
+}
+
+/** One wording for the overlay and the panel. Degrees are measured from the cushion; 90° is square into the rail. */
+export function bankLabels(path: BankPath): { into: string; off: string; diamonds: string } {
+  const into = Math.round(path.intoRailDeg);
+  const off = Math.round(path.offRailDeg);
+  const rail = path.railName.replace(" rail", "");
+  return {
+    into: `Into rail ${into}°`,
+    off: `Off rail ${off}°`,
+    diamonds: `${rail} · ${path.diamondText}`,
+  };
+}
+
 export function bankPaths(input: BankInput): BankPath[] {
   const found: BankPath[] = [];
   for (const rail of rails(input.xIn, input.yIn, input.pockets)) {
     const hit = evaluateRail(input, rail);
-    // A ball on the cue's line to the ghost makes that rail unshootable.
-    if (hit.ok && !hit.path.aimBlocked) found.push(hit.path);
+    if (hit.ok && bankMakeable(hit.path)) found.push(hit.path);
   }
   found.sort((a, b) => scoreBank(b) - scoreBank(a) || RAIL_ORDER.indexOf(a.rail) - RAIL_ORDER.indexOf(b.rail));
   return found;

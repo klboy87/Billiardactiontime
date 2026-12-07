@@ -2,9 +2,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BALL_RADIUS_IN, buildPockets, viewSize, type Pocket } from "./table.ts";
 import { dist, normalize, sub } from "./vec.ts";
-import { ghostBall } from "./shot.ts";
+import { cutInfo, ghostBall } from "./shot.ts";
 import {
   angleFromRail,
+  bankLabels,
+  bankMakeable,
   bankPaths,
   banksForTarget,
   diamondCount,
@@ -30,6 +32,73 @@ function input(over: Partial<BankInput> & Pick<BankInput, "object" | "pocket">):
     ...over,
   };
 }
+
+describe("pockets and bank readouts", () => {
+  it("builds all 6 pockets, with side pockets on the long-rail midpoints", () => {
+    const fromEnd = buildPockets(50, 100, "standard");
+    expect(fromEnd).toHaveLength(6);
+    expect(fromEnd.map((pocket) => pocket.id).sort()).toEqual(
+      ["far-left", "far-right", "left-side", "near-left", "near-right", "right-side"].sort(),
+    );
+    expect(fromEnd.find((pocket) => pocket.id === "left-side")!.aim).toEqual({ x: 0, y: 50 });
+    expect(fromEnd.find((pocket) => pocket.id === "right-side")!.aim).toEqual({ x: 50, y: 50 });
+
+    const fromSide = buildPockets(100, 50, "standard");
+    expect(fromSide).toHaveLength(6);
+    expect(fromSide.find((pocket) => pocket.id === "near-side")!.aim).toEqual({ x: 50, y: 0 });
+    expect(fromSide.find((pocket) => pocket.id === "far-side")!.aim).toEqual({ x: 50, y: 50 });
+  });
+
+  it("treats a cut past 90° and a cue ball on the wrong side as not makeable", () => {
+    const object = { x: 0, y: 0 };
+    const aim = { x: 10, y: 0 };
+    const info = cutInfo({ x: 8, y: 0 }, object, aim);
+    expect(info.degrees).toBeGreaterThan(90);
+
+    const wrong = evaluateRail(input({ object: { x: 20, y: 50 }, cue: { x: 42, y: 50 }, pocket: farLeft }), "right");
+    expect(wrong.ok).toBe(true);
+    if (!wrong.ok) return;
+    expect(wrong.path.wrongSide || (wrong.path.cutDeg ?? 0) > 80).toBe(true);
+    expect(bankMakeable(wrong.path)).toBe(false);
+
+    const offered = bankPaths(input({ object: { x: 20, y: 50 }, cue: { x: 42, y: 50 }, pocket: farLeft }));
+    expect(offered.some((path) => path.rail === "right")).toBe(false);
+    for (const path of offered) {
+      expect(path.wrongSide).toBe(false);
+      expect(path.cutDeg ?? 0).toBeLessThanOrEqual(80);
+    }
+  });
+
+  it("uses one angle wording, measured from the cushion, on every label", () => {
+    const aim = { x: 20, y: 80 };
+    const pocket: Pocket = {
+      id: "fake",
+      name: "Fake",
+      short: "Fake",
+      kind: "corner",
+      jawA: { x: 18, y: 80 },
+      jawB: { x: 22, y: 80 },
+      aim,
+      hole: { x: 20, y: 83 },
+    };
+    const hit = evaluateRail(input({ object: { x: 20, y: 20 }, pocket, pockets: [pocket] }), "right");
+    expect(hit.ok).toBe(true);
+    if (!hit.ok) return;
+    expect(hit.path.intoRailDeg + hit.path.fromSquareDeg).toBeCloseTo(90, 5);
+    const labels = bankLabels(hit.path);
+    expect(labels.into).toBe(`Into rail ${Math.round(hit.path.intoRailDeg)}°`);
+    expect(labels.off).toBe(`Off rail ${Math.round(hit.path.offRailDeg)}°`);
+    expect(labels.into.replace("Into", "Off")).toBe(labels.off);
+    expect(`${labels.into} ${labels.off} ${labels.diamonds}`).not.toMatch(/square/i);
+  });
+
+  it("still offers a side pocket when the bank is geometrically possible", () => {
+    const side = pockets.find((pocket) => pocket.id === "right-side")!;
+    const paths = bankPaths(input({ object: { x: 20, y: 30 }, cue: { x: 12, y: 18 }, pocket: side }));
+    expect(paths.length).toBeGreaterThan(0);
+    expect(paths.every((path) => path.pocket.id === "right-side")).toBe(true);
+  });
+});
 
 describe("bank reflection", () => {
   it("finds a one-rail bank on the sample table", () => {

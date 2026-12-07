@@ -1,8 +1,8 @@
-import { useRef, type PointerEvent as ReactPointerEvent } from "react";
-import type { BankPath } from "./engine/bank.ts";
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { bankLabels, type BankPath } from "./engine/bank.ts";
 import { cutHeadline, difficultyLine, objectLegend, outcomeCopy } from "./engine/format.ts";
 import { SPEEDS, type ShotRead, type Speed, type Spin } from "./engine/shot.ts";
-import type { Filming, TableSizeId } from "./engine/table.ts";
+import type { Filming, Pocket, TableSizeId } from "./engine/table.ts";
 import { TABLE_SPECS } from "./engine/table.ts";
 
 export type ShotMode = "straight" | "bank";
@@ -35,6 +35,9 @@ export function Panel({
   bankIndex,
   bankCount,
   onNextRail,
+  pockets,
+  activePocketId,
+  onPocket,
   correction,
   onCorrection,
   autoPocket,
@@ -73,6 +76,9 @@ export function Panel({
   bankIndex: number;
   bankCount: number;
   onNextRail: () => void;
+  pockets: Pocket[];
+  activePocketId: string | null;
+  onPocket: (id: string) => void;
   correction: number;
   onCorrection: (degrees: number) => void;
   autoPocket: boolean;
@@ -93,6 +99,7 @@ export function Panel({
   onRecord: () => void;
   canRecord: boolean;
 }) {
+  const [controlsOpen, setControlsOpen] = useState(false);
   if (!calibrated) {
     const step = STEPS[Math.min(corners, 3)];
     return (
@@ -143,7 +150,16 @@ export function Panel({
     Math.abs(correction) < 0.2 ? "Even with the mirror" : correction > 0 ? `${trimDeg(correction)}° long` : `${trimDeg(Math.abs(correction))}° short`;
 
   return (
-    <section className="panel" aria-label="Shot">
+    <section className={`panel ${controlsOpen ? "open" : "compact"}`} aria-label="Shot">
+      <button
+        className="sheet-handle"
+        type="button"
+        aria-expanded={controlsOpen}
+        data-testid="controls-toggle"
+        onClick={() => setControlsOpen((open) => !open)}
+      >
+        {controlsOpen ? "Hide controls" : "Controls"}
+      </button>
       <div className="mode" role="radiogroup" aria-label="Straight shot or bank">
         <button type="button" aria-pressed={mode === "straight"} onClick={() => onMode("straight")}>
           Straight
@@ -152,6 +168,7 @@ export function Panel({
           Bank
         </button>
       </div>
+      <PocketPicker pockets={pockets} activeId={activePocketId} filming={filming} onPick={onPocket} onAuto={onAuto} auto={autoPocket} />
       <div className="readout" data-testid="shot-read">
         <div className="aim-wrap">
           {shot && (mode !== "bank" || bank?.cutDeg != null) ? <AimRing shot={shot} /> : <EmptyRing />}
@@ -184,11 +201,11 @@ export function Panel({
               </p>
               <p className="cut">
                 <span className="cut-num" data-testid="cut-angle">
-                  {shot.wrongSide || shot.cutDeg > 100 ? "—" : headline.deg}
+                  {shot.wrongSide || shot.cutDeg > 80 ? "—" : headline.deg}
                 </span>
-                <span className="cut-rest">{shot.wrongSide ? "wrong side" : headline.rest}</span>
+                <span className="cut-rest">{shot.wrongSide || shot.cutDeg > 80 ? "can't reach" : headline.rest}</span>
               </p>
-              <p className="frac">{shot.wrongSide ? "Move the cue ball behind" : headline.frac}</p>
+              <p className="frac">{shot.wrongSide || shot.cutDeg > 80 ? "Move the cue ball behind the object ball." : headline.frac}</p>
               <p className="diff" data-tone={tone}>
                 {difficultyLine(shot)}
               </p>
@@ -252,6 +269,7 @@ export function Panel({
         </>
       ) : null}
 
+      {controlsOpen ? <>
       <p className="speed-label">Speed</p>
       <div className="speed" role="radiogroup" aria-label="Speed">
         {SPEEDS.map((option) => (
@@ -297,6 +315,7 @@ export function Panel({
         ) : null}
       </div>
       <p className="note">{detectNote}</p>
+      </> : null}
     </section>
   );
 }
@@ -329,19 +348,17 @@ function BankReadout({
         <p className="cut">
           <span className="cut-num">—</span>
         </p>
-        <p className="frac">
+        <p className="frac" data-testid="bank-empty">
           {!hasObject
             ? "Tap the object ball, then a pocket."
-            : "No clear one-rail bank into that pocket. Try another pocket, or move a ball that is in the way."}
+            : "No makeable one-rail bank into that pocket. The cue ball has to reach the ghost with a cut under 80°. Move the cue ball or pick another pocket."}
         </p>
       </>
     );
   }
-  const into = Math.round(bank.intoRailDeg);
-  const off = Math.round(bank.offRailDeg);
-  const square = Math.round(bank.fromSquareDeg);
+  const labels = bankLabels(bank);
   const cue =
-    bank.cutDeg == null || !shot
+    bank.cutDeg == null || !shot || bank.cutDeg > 80 || bank.wrongSide
       ? hasCue
         ? "Cue ball can't aim this bank."
         : "Tap the cue ball for the ghost."
@@ -365,18 +382,56 @@ function BankReadout({
       </p>
       <p className="cut">
         <span className="cut-num" data-testid="into-rail">
-          {into}°
+          {labels.into.replace("Into rail ", "")}
         </span>
         <span className="cut-rest">into the rail</span>
       </p>
       <p className="bank-angles" data-testid="off-rail">
-        Off rail {off}° · {square}° from square
+        {labels.off}. Measured from the cushion. 90° is straight into the rail.
       </p>
       <p className="diff" data-tone="medium" data-testid="diamonds">
-        {bank.railName} · {bank.diamondText}
+        {labels.diamonds}
       </p>
       <p className="frac">{cue}</p>
     </>
+  );
+}
+
+function PocketPicker({
+  pockets,
+  activeId,
+  filming,
+  onPick,
+  onAuto,
+  auto,
+}: {
+  pockets: Pocket[];
+  activeId: string | null;
+  filming: Filming;
+  onPick: (id: string) => void;
+  onAuto: () => void;
+  auto: boolean;
+}) {
+  const wide = filming === "side";
+  return (
+    <div className="pocket-picker" data-testid="pocket-picker">
+      <div className={`mini-table ${wide ? "wide" : "tall"}`} role="group" aria-label="Pockets">
+        {pockets.map((pocket) => (
+          <button
+            key={pocket.id}
+            type="button"
+            className={`pocket-dot ${pocket.kind} ${pocket.id}`}
+            data-testid={`pocket-${pocket.id}`}
+            aria-pressed={activeId === pocket.id}
+            aria-label={pocket.name}
+            onClick={() => onPick(pocket.id)}
+          />
+        ))}
+      </div>
+      <button className="text-btn" type="button" aria-pressed={auto} onClick={onAuto}>
+        {auto ? "Auto pocket" : "Use auto"}
+      </button>
+    </div>
   );
 }
 

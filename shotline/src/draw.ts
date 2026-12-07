@@ -1,4 +1,4 @@
-import type { BankPath } from "./engine/bank.ts";
+import { bankLabels, type BankPath } from "./engine/bank.ts";
 import { BALL_RADIUS_IN } from "./engine/table.ts";
 import type { Pocket } from "./engine/table.ts";
 import type { ShotRead } from "./engine/shot.ts";
@@ -32,7 +32,19 @@ export type OverlayScene = {
 export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) {
   const { project } = scene;
   if (scene.cornersCss.length > 0) {
-    strokePoly(ctx, scene.cornersCss, "rgba(244, 239, 228, 0.72)", 1.6, false);
+    strokePoly(ctx, scene.cornersCss, "rgba(244, 239, 228, 0.72)", 1.6, scene.cornersCss.length === 4);
+  }
+  if (!scene.calibrating && scene.cornersCss.length === 4) {
+    for (const point of scene.cornersCss) {
+      if (!finite(point)) continue;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 11, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(8, 10, 12, 0.55)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#e4b56a";
+      ctx.stroke();
+    }
   }
   if (scene.calibrating) {
     scene.cornersCss.forEach((point, index) => {
@@ -45,10 +57,9 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
     const selected = pocket.id === scene.selectedId;
     const mouth = project(pocket.aim);
     if (!finite(mouth)) continue;
-    ring(ctx, project, pocket.aim, selected ? 1.85 : 1.15, selected ? POCKET : "rgba(93, 255, 224, 0.45)", selected ? 2.6 : 1.4);
-    if (selected) {
-      ring(ctx, project, pocket.aim, 2.7, "rgba(93, 255, 224, 0.45)", 1.4);
-    }
+    const radius = selected ? 2.6 : pocket.kind === "side" ? 1.85 : 1.25;
+    ring(ctx, project, pocket.aim, radius, selected ? POCKET : "rgba(93, 255, 224, 0.7)", selected ? 3 : 1.8);
+    if (selected) ring(ctx, project, pocket.aim, radius + 1.1, "rgba(93, 255, 224, 0.45)", 1.5);
   }
 
   for (const extra of scene.extras) {
@@ -128,17 +139,15 @@ function drawBank(
   ctx.lineJoin = "round";
   ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
   ctx.shadowBlur = 5;
-  strokeWorld(ctx, project, [bank.object, bank.contact, bank.hole], BANK, 3.6, []);
+  strokeWorld(ctx, project, [bank.object, bank.contact, bank.pocket.aim], BANK, 3.6, []);
   if (bank.correctedEnd) strokeWorld(ctx, project, [bank.contact, bank.correctedEnd], "#ffd2ee", 2.2, [1.5, 7]);
   ctx.restore();
 
   const at = project(bank.contact);
   if (!finite(at)) return;
   diamondMarker(ctx, at.x, at.y);
-  const into = Math.round(bank.intoRailDeg);
-  const off = Math.round(bank.offRailDeg);
-  const diamonds = bank.diamondText.split(" from ")[0];
-  const lines = [`Into rail ${into}°`, `Off rail ${off}°`, `${bank.railName.replace(" rail", "")} · ${diamonds}`];
+  const labels = bankLabels(bank);
+  const lines = [labels.into, labels.off, labels.diamonds];
   const spot = labelSpot(at, viewW, viewH);
   labelStack(ctx, spot.x, spot.y, lines, BANK);
   // A short tick along the cushion normal, so the angle has a visible square.
