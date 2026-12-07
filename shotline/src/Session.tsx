@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { drawOverlay } from "./draw.ts";
+import { bankShotRead, banksForTarget, type BankPath, type RailId } from "./engine/bank.ts";
 import { detectBalls, type Raster } from "./engine/detect.ts";
 import { cutHeadline, outcomeCopy } from "./engine/format.ts";
 import { applyH, calibrationHomography, isConvexQuad, type Mat3 } from "./engine/homography.ts";
@@ -15,7 +16,7 @@ import {
 } from "./engine/table.ts";
 import { dist, type Vec2 } from "./engine/vec.ts";
 import { IconBack, IconSave, IconSliders } from "./icons.tsx";
-import { Panel, type Tool } from "./Panel.tsx";
+import { Panel, type ShotMode, type Tool } from "./Panel.tsx";
 
 export type Source =
   | { kind: "camera"; stream: MediaStream }
@@ -56,6 +57,9 @@ export function Session({
   const [objectBall, setObjectBall] = useState<Vec2 | null>(null);
   const [extras, setExtras] = useState<Vec2[]>([]);
   const [pocketId, setPocketId] = useState<string | "auto">("auto");
+  const [mode, setMode] = useState<ShotMode>("straight");
+  const [railId, setRailId] = useState<RailId | "auto">("auto");
+  const [correction, setCorrection] = useState(0);
   const [speed, setSpeed] = useState<Speed>("medium");
   const [spin, setSpin] = useState<Spin>({ x: 0, y: 0 });
   const [throwOn, setThrowOn] = useState(false);
@@ -118,7 +122,7 @@ export function Session({
   }, [corners, view.xIn, view.yIn]);
   const calibrated = mapping !== null;
 
-  const shot = useMemo<ShotRead | null>(() => {
+  const straightShot = useMemo<ShotRead | null>(() => {
     if (!cue || !objectBall || !calibrated) return null;
     const shared = {
       cue,
@@ -135,6 +139,25 @@ export function Session({
     const pocket = pockets.find((item) => item.id === pocketId) ?? pockets[0];
     return solveShot({ ...shared, pocket });
   }, [cue, objectBall, extras, view.xIn, view.yIn, pockets, speed, spin, throwOn, pocketId, calibrated]);
+
+  const bankOptions = useMemo<BankPath[]>(() => {
+    if (mode !== "bank" || !objectBall || !calibrated) return [];
+    const pocket = pocketId === "auto" ? "auto" : (pockets.find((item) => item.id === pocketId) ?? pockets[0]);
+    return banksForTarget({
+      object: objectBall,
+      cue,
+      extras,
+      pocket,
+      pockets,
+      xIn: view.xIn,
+      yIn: view.yIn,
+      correctionDeg: correction,
+      speed,
+      spin,
+    });
+  }, [mode, objectBall, cue, extras, pocketId, pockets, view.xIn, view.yIn, correction, speed, spin, calibrated]);
+  const bank = bankOptions.find((path) => path.rail === railId) ?? bankOptions[0] ?? null;
+  const shot = mode === "bank" ? (bank ? bankShotRead(bank) : null) : straightShot;
 
   frameRef.current.toImage = mapping?.toImage ?? null;
   frameRef.current.toTable = mapping?.toTable ?? null;
@@ -201,6 +224,7 @@ export function Session({
           setObjectBall({ x: data.object[0], y: data.object[1] });
           setExtras(data.extras.map(([x, y]) => ({ x, y })));
           setPocketId("auto");
+          setRailId("auto");
           setTool("pocket");
           image.src = `${import.meta.env.BASE_URL}sample/${data.image}`;
         })
@@ -267,11 +291,14 @@ export function Session({
       xIn: frameRef.current.xIn,
       yIn: frameRef.current.yIn,
       pockets,
-      selectedId: shot?.pocket.id ?? null,
+      selectedId: shot?.pocket.id ?? bank?.pocket.id ?? null,
       cue,
       objectBall,
       extras,
       shot,
+      bank: mode === "bank" ? bank : null,
+      viewW: cssW,
+      viewH: cssH,
     });
   }
   paintRef.current = paint;
@@ -415,7 +442,10 @@ export function Session({
     const ball = hitBall(point.x, point.y);
     const pocket = hitPocket(point.x, point.y);
     if (toolRef.current === "pocket" || (pocket && !ball)) {
-      if (pocket) setPocketId(pocket);
+      if (pocket) {
+        setPocketId(pocket);
+        setRailId("auto");
+      }
       return;
     }
     if (ball?.kind === "extra" && toolRef.current === "extra") {
@@ -504,6 +534,7 @@ export function Session({
       setObjectBall(placed[1] ?? null);
       setExtras(placed.slice(2, 6));
       setPocketId("auto");
+      setRailId("auto");
       setTool(placed[1] ? "pocket" : "object");
       setDetectNote(
         placed.length === 1
@@ -521,7 +552,7 @@ export function Session({
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) return;
     const file = new File([blob], "shot-line.png", { type: "image/png" });
-    const text = shareText(shot);
+    const text = shareText(shot, mode === "bank" ? bank : null);
     if (navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: "Shot Line", text });
@@ -557,7 +588,7 @@ export function Session({
       const ext = mime.includes("mp4") ? "mp4" : "webm";
       const file = new File([blob], `shot-line.${ext}`, { type: mime });
       if (navigator.canShare?.({ files: [file] })) {
-        navigator.share({ files: [file], title: "Shot Line", text: shareText(shot) }).catch(() => {
+        navigator.share({ files: [file], title: "Shot Line", text: shareText(shot, mode === "bank" ? bank : null) }).catch(() => {
           downloadBlob(blob, file.name);
         });
       } else {
@@ -618,9 +649,12 @@ export function Session({
           ? "Tap the object ball."
           : (shot?.coaching ?? "");
 
-  const sentence = shot
-    ? `${shot.pocket.name}. ${cutHeadline(shot).deg} ${cutHeadline(shot).rest}, ${cutHeadline(shot).frac}. ${outcomeCopy(shot).text}.`
-    : coach;
+  const bankIndex = bank ? bankOptions.findIndex((path) => path.rail === bank.rail) + 1 : 0;
+  const sentence = bank
+    ? `${bank.pocket.name}. Bank off the ${bank.railName.toLowerCase()}. Into rail ${Math.round(bank.intoRailDeg)} degrees. Off rail ${Math.round(bank.offRailDeg)} degrees. ${bank.diamondText}.`
+    : shot
+      ? `${shot.pocket.name}. ${cutHeadline(shot).deg} ${cutHeadline(shot).rest}, ${cutHeadline(shot).frac}. ${outcomeCopy(shot).text}.`
+      : coach;
 
   return (
     <div className="session" data-ready={shot && mediaReady ? "yes" : "no"} data-testid="session">
@@ -665,8 +699,27 @@ export function Session({
         onTableSize={setTableSize}
         shot={shot}
         hasCue={cue !== null}
+        hasObject={objectBall !== null}
+        mode={mode}
+        onMode={(next) => {
+          setMode(next);
+          if (next === "bank") setRailId("auto");
+        }}
+        bank={bank}
+        bankIndex={bankIndex}
+        bankCount={bankOptions.length}
+        onNextRail={() => {
+          if (!bank || bankOptions.length < 2) return;
+          const index = bankOptions.findIndex((path) => path.rail === bank.rail);
+          setRailId(bankOptions[(index + 1) % bankOptions.length].rail);
+        }}
+        correction={correction}
+        onCorrection={setCorrection}
         autoPocket={pocketId === "auto"}
-        onAuto={() => setPocketId("auto")}
+        onAuto={() => {
+          setPocketId("auto");
+          setRailId("auto");
+        }}
         tool={tool}
         onTool={setTool}
         speed={speed}
@@ -751,6 +804,7 @@ export function Session({
                 setObjectBall(null);
                 setExtras([]);
                 setPocketId("auto");
+                setRailId("auto");
                 setTool("cue");
               }}
             >
@@ -790,7 +844,12 @@ function ballRadiusPx(toImage: Mat3, xIn: number, yIn: number) {
   return Math.max(6, sum / 4);
 }
 
-function shareText(shot: ShotRead | null) {
+function shareText(shot: ShotRead | null, bank: BankPath | null) {
+  if (bank) {
+    const into = Math.round(bank.intoRailDeg);
+    const off = Math.round(bank.offRailDeg);
+    return `${bank.pocket.name} · ${bank.railName} · into rail ${into}° · off rail ${off}° · ${bank.diamondText}`;
+  }
   if (!shot) return "Shot Line · Billiard Action Time";
   const head = cutHeadline(shot);
   return `${shot.pocket.name} · ${head.deg} ${head.rest} · ${head.frac}. ${outcomeCopy(shot).text}`;

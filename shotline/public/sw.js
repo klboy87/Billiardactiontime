@@ -1,5 +1,5 @@
 const BASE = "/admin/shotline";
-const CACHE = "shot-line-v1";
+const CACHE = "shot-line-v2";
 
 // HTTP responses are private and no-store so a shared or logged-out cache cannot replay them.
 // This worker keeps a copy only after the server accepted the admin session. A 401 or 403

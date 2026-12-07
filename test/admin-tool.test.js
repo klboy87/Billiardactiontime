@@ -127,7 +127,7 @@ test('admin tool is closed without the admin session and open with it', async ()
     assert.match(cookie, /^bat_shotline=/);
     const withCookie = await fetch(base + '/admin/shotline/sw.js', { headers: { cookie } });
     assert.equal(withCookie.status, 200);
-    assert.match(await withCookie.text(), /shot-line-v1/);
+    assert.match(await withCookie.text(), /shot-line-v2/);
 
     const loggedOut = await fetch(base + '/api/admin/logout', { method: 'POST', headers: { cookie } });
     assert.equal(loggedOut.status, 200);

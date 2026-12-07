@@ -1,8 +1,11 @@
 import { useRef, type PointerEvent as ReactPointerEvent } from "react";
+import type { BankPath } from "./engine/bank.ts";
 import { cutHeadline, difficultyLine, objectLegend, outcomeCopy } from "./engine/format.ts";
 import { SPEEDS, type ShotRead, type Speed, type Spin } from "./engine/shot.ts";
 import type { Filming, TableSizeId } from "./engine/table.ts";
 import { TABLE_SPECS } from "./engine/table.ts";
+
+export type ShotMode = "straight" | "bank";
 
 export type Tool = "cue" | "object" | "extra" | "pocket";
 
@@ -25,6 +28,15 @@ export function Panel({
   onTableSize,
   shot,
   hasCue,
+  hasObject,
+  mode,
+  onMode,
+  bank,
+  bankIndex,
+  bankCount,
+  onNextRail,
+  correction,
+  onCorrection,
   autoPocket,
   onAuto,
   tool,
@@ -54,6 +66,15 @@ export function Panel({
   onTableSize: (size: TableSizeId) => void;
   shot: ShotRead | null;
   hasCue: boolean;
+  hasObject: boolean;
+  mode: ShotMode;
+  onMode: (mode: ShotMode) => void;
+  bank: BankPath | null;
+  bankIndex: number;
+  bankCount: number;
+  onNextRail: () => void;
+  correction: number;
+  onCorrection: (degrees: number) => void;
   autoPocket: boolean;
   onAuto: () => void;
   tool: Tool;
@@ -118,15 +139,38 @@ export function Panel({
   const tone = shot ? diffTone(shot) : "bad";
   const spinName = spinNameOf(spin);
 
+  const correctionLabel =
+    Math.abs(correction) < 0.2 ? "Even with the mirror" : correction > 0 ? `${trimDeg(correction)}° long` : `${trimDeg(Math.abs(correction))}° short`;
+
   return (
     <section className="panel" aria-label="Shot">
+      <div className="mode" role="radiogroup" aria-label="Straight shot or bank">
+        <button type="button" aria-pressed={mode === "straight"} onClick={() => onMode("straight")}>
+          Straight
+        </button>
+        <button type="button" data-testid="mode-bank" aria-pressed={mode === "bank"} onClick={() => onMode("bank")}>
+          Bank
+        </button>
+      </div>
       <div className="readout" data-testid="shot-read">
         <div className="aim-wrap">
-          {shot ? <AimRing shot={shot} /> : <EmptyRing />}
-          <p className="aim-caption">Your view · aim at the ring</p>
+          {shot && (mode !== "bank" || bank?.cutDeg != null) ? <AimRing shot={shot} /> : <EmptyRing />}
+          <p className="aim-caption">{mode === "bank" ? "Cue aim · at the ghost" : "Your view · aim at the ring"}</p>
         </div>
         <div>
-          {shot && headline ? (
+          {mode === "bank" ? (
+            <BankReadout
+              bank={bank}
+              hasObject={hasObject}
+              hasCue={hasCue}
+              shot={shot}
+              autoPocket={autoPocket}
+              onAuto={onAuto}
+              bankIndex={bankIndex}
+              bankCount={bankCount}
+              onNextRail={onNextRail}
+            />
+          ) : shot && headline ? (
             <>
               <p className="pocket-name">
                 {shot.pocket.name}
@@ -160,7 +204,20 @@ export function Panel({
           )}
         </div>
       </div>
-      {shot && outcome ? (
+      {mode === "bank" && bank ? (
+        <div className="legend">
+          <span>
+            <i className="swatch bank" />
+            Object ball to the rail, then the pocket
+          </span>
+          {shot && outcome ? (
+            <span className={outcome.tone === "ok" ? "" : outcome.tone === "warn" ? "warn" : "bad"}>
+              <i className={outcome.tone === "bad" ? "swatch red" : "swatch dot"} />
+              {outcome.text}
+            </span>
+          ) : null}
+        </div>
+      ) : shot && outcome ? (
         <div className="legend">
           <span>
             <i className={shot.enters && !shot.blocked ? "swatch gold" : "swatch red"} />
@@ -171,6 +228,28 @@ export function Panel({
             {outcome.text}
           </span>
         </div>
+      ) : null}
+      {mode === "bank" && bank ? (
+        <>
+          <label className="bank-slider">
+            <span>Short</span>
+            <input
+              type="range"
+              min={-6}
+              max={6}
+              step={0.5}
+              value={correction}
+              data-testid="bank-correction"
+              aria-label="How much shorter or longer the bank comes off the rail, in degrees"
+              aria-valuetext={correctionLabel}
+              onChange={(event) => onCorrection(Number(event.target.value))}
+            />
+            <span>Long</span>
+          </label>
+          <p className="note" data-testid="bank-note">
+            {correctionLabel}. Mirror line. A real bank comes off a little shorter or longer with speed, spin, and cloth.
+          </p>
+        </>
       ) : null}
 
       <p className="speed-label">Speed</p>
@@ -220,6 +299,90 @@ export function Panel({
       <p className="note">{detectNote}</p>
     </section>
   );
+}
+
+function BankReadout({
+  bank,
+  hasObject,
+  hasCue,
+  shot,
+  autoPocket,
+  onAuto,
+  bankIndex,
+  bankCount,
+  onNextRail,
+}: {
+  bank: BankPath | null;
+  hasObject: boolean;
+  hasCue: boolean;
+  shot: ShotRead | null;
+  autoPocket: boolean;
+  onAuto: () => void;
+  bankIndex: number;
+  bankCount: number;
+  onNextRail: () => void;
+}) {
+  if (!bank) {
+    return (
+      <>
+        <p className="pocket-name">Bank</p>
+        <p className="cut">
+          <span className="cut-num">—</span>
+        </p>
+        <p className="frac">
+          {!hasObject
+            ? "Tap the object ball, then a pocket."
+            : "No clear one-rail bank into that pocket. Try another pocket, or move a ball that is in the way."}
+        </p>
+      </>
+    );
+  }
+  const into = Math.round(bank.intoRailDeg);
+  const off = Math.round(bank.offRailDeg);
+  const square = Math.round(bank.fromSquareDeg);
+  const cue =
+    bank.cutDeg == null || !shot
+      ? hasCue
+        ? "Cue ball can't aim this bank."
+        : "Tap the cue ball for the ghost."
+      : `Cue ${cutHeadline(shot).deg} ${cutHeadline(shot).rest}, ${cutHeadline(shot).frac}.`;
+  return (
+    <>
+      <p className="pocket-name">
+        {bank.pocket.name}
+        {autoPocket ? (
+          <span className="auto-chip">Auto</span>
+        ) : (
+          <button className="text-btn" type="button" onClick={onAuto}>
+            Auto
+          </button>
+        )}
+        {bankCount > 1 ? (
+          <button className="text-btn" type="button" data-testid="next-rail" onClick={onNextRail}>
+            Rail {bankIndex} of {bankCount}
+          </button>
+        ) : null}
+      </p>
+      <p className="cut">
+        <span className="cut-num" data-testid="into-rail">
+          {into}°
+        </span>
+        <span className="cut-rest">into the rail</span>
+      </p>
+      <p className="bank-angles" data-testid="off-rail">
+        Off rail {off}° · {square}° from square
+      </p>
+      <p className="diff" data-tone="medium" data-testid="diamonds">
+        {bank.railName} · {bank.diamondText}
+      </p>
+      <p className="frac">{cue}</p>
+    </>
+  );
+}
+
+function trimDeg(value: number): string {
+  const shown = Math.round(value * 2) / 2;
+  return Number.isInteger(shown) ? String(shown) : shown.toFixed(1);
 }
 
 function ToolButton({
