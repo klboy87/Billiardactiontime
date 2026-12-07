@@ -1,6 +1,6 @@
 {
  "lastUpdated": "Dec 7, 2026, 8:40 AM ET",
- "checkedAt": "2026-12-07T14:20:00Z",
+ "checkedAt": "2026-12-07T19:15:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -152,7 +152,7 @@
   },
   {
    "title": "26 Sevilla Open results Dec 5-7",
-   "status": "Dec 7 ~9:20 AM ET: result pages still could not be opened from this run, so no names posted; box now says the final is today (commit 5734b73). Later runs: champion once two sources agree"
+   "status": "Dec 7 ~2:15 PM ET: final not yet reported anywhere this run could read (live-site and Inside Spin fetches blocked, search shows no result). Nothing posted. Later runs: champion once two sources agree, marked unofficial"
   },
   {
    "title": "31 Sevilla 'what's at stake' line + /sevilla short link",
@@ -180,7 +180,7 @@
   },
   {
    "title": "37 Jacksonville All Stars (Dec 14-20) section + /jacksonville link",
-   "status": "a+b done Dec 5 (commit 1028566); c (links from /pro-events + hub) due after Sevilla ends Dec 7"
+   "status": "a+b done Dec 5; c held: Grok note Dec 7 9:35 AM ET says no new links without Jory's direct OK"
   },
   {
    "title": "39 Efren story pages (/efren-strickland, /efren-reno)",
@@ -217,6 +217,10 @@
   {
    "title": "26a Sevilla box: fresh line saying the final is today",
    "status": "done Dec 7 AM (commit 5734b73); says Monday Dec 7 (Grok wrote Sunday, but Dec 7 is a Monday)"
+  },
+  {
+   "title": "Grok note Dec 7 9:35 AM ET: publish nothing new without Jory's direct OK; no home link to /learn-pool/",
+   "status": "followed: nothing new shipped. Conflict: home link (item 45, 5734b73) was already live before the note; left as is, Jory to decide keep or remove"
   }
  ]
 }
