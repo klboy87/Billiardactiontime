@@ -61,17 +61,18 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 - Quick check: `node --check src/blog.js src/activity.js src/app.js`.
 
 ## Learnings
-(Review 2026-12-05. Facebook Nov 28-Dec 4 via Windsor, 33 posts, all on Billiard Action Time 101659817843047; Billiardaction 849318714932168 returns no posts. Windsor lags ~1 day.)
-- BREAKOUT: long text "story" posts about Efren Reyes pool history (one credited photo, closing question). Dec 1 Strickland comeback: 240K reach, 1,435 reactions, 109 comments. Dec 3 IPT Reno $500K: 48K reach, 359 reactions. Dec 2 World 8-Ball: 10K / 97 reactions. Bustamante Cardiff: 8.7K / 61.
-- Story hooks that won: a big deficit or stake in line one ("Down 0-4 in a world final", "$500,000 on the line", "Day three... $100,000"), ending in "...". Money and comebacks both work. Always end with a question.
-- Reach is uneven: same format on Dec 4 got only 380 (Tokyo $160K), 156 (Mohegan), 87 and 143 (PBS results). Lesson: stories about pros other than Efren's biggest wins, and PBS/current results, do not travel. Stick to Efren (also try Strickland, Bustamante, Reyes vs Sigel/Morris rivalries) and big-money or emotional moments.
-- Best story times so far: 17:36-21:45 UTC. Run at most 2 stories a day, spaced out; do not repeat the same Efren photo/format back to back with a weak topic.
-- Efren clips (own-edited, Sharkstream credit): 130-1,320 reach, 1-2 comments, 0 reactions. They are the steady base, not the growth driver. Keep 1 a day at 00:00-03:00 UTC.
-- Article-share posts with a link (bridge, warm-up, pressure, home pool table): 12-43 reach, 0 clicks. Facebook does not send traffic to articles; do not spend a post slot on them more than once a day, and never put the link in a story post (put it in the first comment).
-- Text-only quizzes, "tell us below" questions, ball-number cheat sheets, game-night lists: 12-37 reach. Stop.
-- Dec 4 posted a Mosconi recap (13 reach) and a PBS results story (87 reach) even though Mosconi is over and results stories flop. Stop both.
-- Post 3-5 times a day. Dec 4 had 8 posts; the low ones dilute reach.
-- Blog pace is on target: 2 a day (Dec 3-5: 6 articles, all 200, in sitemap, 1,468 URLs). Keep evergreen beginner guides; consider turning top stories into search articles ("Efren Reyes biggest wins").
+(Review 2026-12-07. Facebook Nov 30-Dec 7 via Windsor, ~39 posts, all on Billiard Action Time 101659817843047; Billiardaction 849318714932168 returns no posts. Windsor lags ~1 day.)
+- BREAKOUTS were all Dec 1-3: long Efren/Strickland/Bustamante comeback or money "story" posts (Dec 1 Strickland 240K reach, 1,446 reactions, 109 comments; Dec 2 Bustamante Cardiff 85K / 319; Dec 3 IPT Reno $500K 49K / 371; Dec 2 World 8-Ball 13K / 116).
+- Since Dec 3 the same format has NOT repeated it: Dec 3 IPT King of the Hill 1.5K, Dec 4 Tokyo 909, Derby City 211-238, Hohmann $350K 354. Treat Dec 1-3 as a one-off viral spike. Do not assume every Efren story will travel; stop re-posting the same Efren comeback template daily.
+- What the breakouts shared: emotional human stakes (a dead daughter, a 4-0 deficit, a rival's meltdown) plus a big number in line one, not just a prize amount. Try new people/emotional arcs (Bustamante, Strickland, Sigel, Hohmann childhood or underdog stories) rather than another Efren tournament recap.
+- Short Efren shot clips: 200-650 reach, 1-2 comments, 0 reactions. Steady base, keep 1-2 a day (00:00-03:00 UTC).
+- Text-hook how-to clips (Dec 6 "Stop Missing Cut Shots" 234, "Bank Shots" 117): comparable to Efren clips; fine as filler but not growth.
+- Article-share posts with a link (cut shots 18, history 20, nerves 27, home table 19, bridge 29): 0 clicks every time. Facebook does not send traffic to articles. Max 1 a day, never the main post; put link in first comment.
+- Pro Billiard Series / current-results stories flop (55-148 reach, 0 reactions). Mosconi posts are dead (Mosconi ended; 24-66 reach). Stop both.
+- FIX NEEDED IN POSTING ROUTINE: the Dec 7 14:04 post went out with the literal words "Caption:" and "Hashtags:" and unhashed tags in the text (reach 5). Post only the final caption text, with # on every hashtag.
+- Quizzes, "tell us below" posts, product/tip-tool posts (Dec 1 07:33): 12-49 reach. Stop.
+- Best times so far: stories 17:36-21:45 UTC. Post 4-6 times a day, not more; weak posts dilute reach.
+- Blog pace is on target: 2 a day (Dec 5-7: 6 articles, all 200, in sitemap, 1,486 URLs, /learn-pool/ hub live). Keep evergreen beginner guides; add search-style titles ("Efren Reyes biggest wins").
 - Railway watch paths were cleared on Dec 6, 2026 (they had made Railway skip nearly every push). Every push to main should now deploy on its own within a few minutes. If a deployment ever shows SKIPPED again, redeploy via Railway (project spectacular-vitality a2eaea26..., service 88b3806f-64a5-4e52-a3d8-a39e4867adcb) and check that the service's Watch Paths are still empty.
 - Never link or embed YouTube (channel removed Nov 30); text credit to Sharkstream is fine. No Instagram posting (owner stop).
 - Confirm image URLs return 200 on the live site before posting to Facebook.
