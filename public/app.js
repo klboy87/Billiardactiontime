@@ -208,6 +208,7 @@
           <p style="margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center">${new Date() < new Date('2026-12-01T08:00:00Z') ? '<a class="btn btn-gold" href="/mosconi-cup-2026">🏆 Mosconi Cup Nov 27–30: Teams &amp; How to Watch</a>' : ''}<a class="btn btn-gold" href="/tonight/" id="tonightBtn">🌙 Tournaments Tonight</a><a class="btn btn-gold" href="/this-weekend/">🔥 This Weekend →</a></p>
         </div>
       </section>
+      <p class="muted" style="text-align:center;margin:10px 0 0">🎱 New to pool? <a href="/learn-pool/"><b>Start here → Learn Pool</b></a></p>
       <section class="subtop home-sub" id="homeSub"><div class="subtop-in"><p class="subtop-txt"><b>📬 Never miss a tournament.</b> <span>Get a daily pool tip and the best tournaments near you by email. Free, unsubscribe any time.</span></p>
         <form class="sub-form subtop-form" id="homeSubForm"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-green btn-sm" type="submit">Sign up</button></form><p class="sub-msg" id="homeSubMsg" aria-live="polite"></p></div></section>
       <p class="muted" style="text-align:center;margin:10px 0 0">📬 Want real mail? <a href="/mail-club"><b>Get our monthly recap letter in your mailbox →</b></a></p>
