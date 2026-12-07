@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { slugify, zip5 } from './normalize.js';
 import { SCHEMA as MATCH_SCHEMA } from './matches.js';
 import { SCHEMA as MONEY_SCHEMA } from './moneymatches.js';
+import { SCHEMA as RESULTS_SCHEMA } from './tresults.js';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS venues (
@@ -199,6 +200,7 @@ export function openDb(file) {
   db.exec(SCHEMA);
   db.exec(MATCH_SCHEMA);
   db.exec(MONEY_SCHEMA);
+  db.exec(RESULTS_SCHEMA);
   // Columns added after launch: add them to databases created before they existed.
   for (const sql of ['ALTER TABLE auctions ADD COLUMN ends_ms INTEGER', 'ALTER TABLE auctions ADD COLUMN starts_ms INTEGER',
     'ALTER TABLE stakes ADD COLUMN prev_status TEXT',

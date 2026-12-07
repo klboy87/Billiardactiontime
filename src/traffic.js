@@ -16,6 +16,7 @@ export const PAGES = {
   scan: 'Flyer Scanner', claim: 'Claim a Tournament', report: 'Report a Problem', alerts: 'Alerts',
   newsletter: 'Newsletter', account: 'My Account', games: 'Games', results: 'Results', scout: 'Scout',
   stakes: 'Staking Board', stake: 'Staking Match', 'stake-post': 'Post Your Action',
+  'tournament-results': 'Tournament Results', 'tournament-results-post': 'Post Tournament Results',
   matches: 'Match Finder', 'match-post': 'Match Finder: Post', 'match-view': 'Match Finder: Post Details',
   auctions: 'Calcutta Auctions', 'auction-new': 'Create an Auction', 'auction-room': 'Auction Room',
   // server-rendered pages (what Google and shared links open first)
@@ -31,6 +32,7 @@ export function pageFromHash(route) {
   const parts = String(route || '').replace(/^#?\/?/, '').split('?')[0].split('/');
   const first = parts[0].toLowerCase();
   if (first === 'stakes' && parts[1]) return parts[1] === 'new' ? 'stake-post' : 'stake';
+  if (first === 'tournament-results' && parts[1] === 'new') return 'tournament-results-post';
   if (first === 'matches' && parts[1]) return parts[1] === 'new' ? 'match-post' : 'match-view';
   if (first === 'money' && parts[1]) return 'money-post';
   if (first === 'auctions' && parts[1] === 'new') return 'auction-new';

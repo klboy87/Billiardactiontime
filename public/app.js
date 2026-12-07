@@ -219,7 +219,7 @@
         <a class="tile t-pink" href="/tournaments/"><div class="ic">🗺️</div><h3>Browse by State</h3></a>
         <button class="tile t-purple" id="homeFlyerBtn" type="button"><div class="ic">📷</div><h3>Scan a Flyer</h3></button>
         <a class="tile t-green" href="#/post"><span class="free">FREE</span><div class="ic">➕</div><h3>Post a Tournament</h3></a>
-        <a class="tile t-gold" href="#/stakes"><span class="free">NEW</span><div class="ic">🐎</div><h3>Stake Horse Board</h3></a>
+        <a class="tile t-gold" href="/tournament-results"><span class="free">NEW</span><div class="ic">🏆</div><h3>Tournament Results</h3></a>
         <a class="tile t-red" href="#/auctions"><span class="free">NEW</span><div class="ic">🔨</div><h3>Calcutta Auctions</h3></a>
         <a class="tile t-teal" href="#/matches"><span class="free">NEW</span><div class="ic">🎯</div><h3>Match Finder</h3></a>
         <a class="tile t-money" href="#/money"><span class="free">NEW</span><div class="ic">💰</div><h3>Money Matches</h3></a>
@@ -1042,10 +1042,8 @@
     let goingTop = []; try { goingTop = (await api('/api/admin/going')).top; } catch {}
     let promos = []; try { promos = (await api('/api/admin/promotions')).promotions; } catch {}
     let wps = []; try { wps = (await api('/api/admin/watch-parties')).parties; } catch {}
-    let pendingStakes;
-    try { pendingStakes = (await api('/api/admin/stakes/pending')).stakes; } catch { pendingStakes = []; }
-    let stakeAdmin;
-    try { stakeAdmin = await api('/api/admin/stakes/all'); } catch { stakeAdmin = { posts: [], archived: [] }; }
+    let tres;
+    try { tres = await api('/api/admin/tournament-results'); } catch { tres = { pending: [], approved: [], hidden: [] }; }
     let allAuctions;
     try { allAuctions = (await api('/api/admin/auctions')).auctions; } catch { allAuctions = []; }
     let moneyAdmin;
@@ -1169,28 +1167,13 @@
             </div>
           </div>`; }).join('') : '<p class="muted">Nothing waiting on review.</p>'}
       </div>
-      <h2>Staking Board: Needs Review (${pendingStakes.length})</h2>
-      <div id="pendingStakes" class="review">
-        ${pendingStakes.length ? pendingStakes.map(s => `
-          <div class="card" data-sid="${s.id}">
-            <h3>${esc(s.player)}${s.opponent ? ' vs ' + esc(s.opponent) : ''}</h3>
-            <p class="muted">${esc(fmtDate(s.date))} · ${esc(s.game)} · ${cash(s.bet)} a side · selling ${pct(s.offered)} at ${s.markup}x · held by ${esc(s.stakeholder)}${s.contact ? ' · ' + esc(s.contact) : ''}</p>
-            ${s.notes ? `<p>${esc(s.notes)}</p>` : ''}
-            <div class="actbar">
-              <button class="btn btn-blue btn-sm act-approve">Approve</button>
-              <button class="btn btn-out btn-sm act-reject">Reject</button>
-              <a class="btn btn-out btn-sm" href="#/stakes/${s.id}">View</a>
-            </div>
-          </div>`).join('') : '<p class="muted">No staking posts waiting.</p>'}
+      <h2>Tournament Results: Needs Review (${tres.pending.length})</h2>
+      <div id="tresAdmin">
+        ${tres.pending.length ? tres.pending.map(r => adminResultCard(r, ['approve', 'delete'])).join('') : '<p class="muted">No results waiting.</p>'}
+        <h2>Tournament Results: Live on the Site (${tres.approved.length})</h2>
+        ${tres.approved.length ? tres.approved.map(r => adminResultCard(r, ['hide'])).join('') : '<p class="muted">No approved results yet.</p>'}
+        ${tres.hidden.length ? `<h2>Tournament Results: Hidden (${tres.hidden.length})</h2>${tres.hidden.map(r => adminResultCard(r, ['approve', 'delete'])).join('')}` : ''}
       </div>
-      <h2>Staking Board: All Approved Posts (${stakeAdmin.posts.length})</h2>
-      ${stakeAdmin.posts.length ? `<div class="card" style="overflow-x:auto"><table class="t stakes-t" id="adminStakes"><thead><tr><th>Match</th><th>Status</th><th>Sold</th><th>Backers</th></tr></thead><tbody>
-        ${stakeAdmin.posts.map(p => adminStakeRow(p, `<a class="btn btn-out btn-sm" href="#/stakes/${p.id}">View</a> <button type="button" class="btn btn-out btn-sm" data-sact="archive" data-sid="${p.id}">Delete</button>`)).join('')}
-      </tbody></table></div>` : '<p class="muted">No approved posts yet.</p>'}
-      <h2>Staking Board: Archived (${stakeAdmin.archived.length})</h2>
-      ${stakeAdmin.archived.length ? `<div class="card" style="overflow-x:auto"><table class="t stakes-t" id="adminStakesArch"><thead><tr><th>Match</th><th>Was</th><th>Sold</th><th>Backers</th></tr></thead><tbody>
-        ${stakeAdmin.archived.map(p => adminStakeRow(p, `<button type="button" class="btn btn-green btn-sm" data-sact="repost" data-sid="${p.id}">Repost</button> <a class="btn btn-out btn-sm" href="#/stakes/${p.id}">View</a> <button type="button" class="btn btn-out btn-sm" data-sact="purge" data-sid="${p.id}">Delete Forever</button>`, true)).join('')}
-      </tbody></table></div>` : '<p class="muted">Nothing archived. Deleted posts land here so you can repost them.</p>'}
       ${(() => {
         const live = allAuctions.filter(a => a.status !== 'archived'), gone = allAuctions.filter(a => a.status === 'archived');
         const row = (a, buttons, st) => `<tr class="noline"><td><a href="#/a/${esc(a.code)}">${esc(a.title)}</a><br><small class="muted">${esc(a.code)} · ${a.mode === 'silent' ? 'Silent' : 'Live'}${a.listed ? ' · Public' : ''}</small></td>
@@ -1282,15 +1265,15 @@
       else return;
       card.remove();
     });
-    for (const tid of ['adminStakes', 'adminStakesArch']) {
-      const tbl = document.getElementById(tid);
-      if (tbl) tbl.addEventListener('click', async e => {
-        const b = e.target.closest('[data-sact]'); if (!b) return;
-        const act = b.dataset.sact;
-        if (act !== 'repost' && !tapTwice(b, act + b.dataset.sid, act === 'purge' ? 'Tap again: gone for good' : 'Tap again to delete')) return;
-        try { await api(`/api/admin/stakes/${b.dataset.sid}/${act}`, { method: 'POST' }); render(); } catch (err) { b.textContent = err.message; }
-      });
-    }
+    document.querySelectorAll('img[data-trphoto]').forEach(async img => {
+      try { const r = await api(`/api/admin/tournament-results/${img.dataset.trphoto}/photo`); if (r.photo) { img.src = r.photo; img.style.cursor = 'zoom-in'; img.onclick = () => window.open().document.write(`<img src="${r.photo}" style="max-width:100%">`); } } catch {}
+    });
+    document.getElementById('tresAdmin').addEventListener('click', async e => {
+      const b = e.target.closest('[data-tract]'); if (!b) return;
+      const act = b.dataset.tract;
+      if (act === 'delete' && !tapTwice(b, 'tr' + b.dataset.trid, 'Tap again: gone for good')) return;
+      try { await api(`/api/admin/tournament-results/${b.dataset.trid}/${act}`, { method: 'POST' }); render(); } catch (err) { b.textContent = err.message; }
+    });
     document.querySelectorAll('.aadmin').forEach(tbl => tbl.addEventListener('click', async e => {
       const b = e.target.closest('[data-aact]'); if (!b) return;
       const act = b.dataset.aact;
@@ -1304,12 +1287,6 @@
       try { await api(`/api/admin/matches/${b.dataset.mid}/${act}`, { method: 'POST' }); render(); } catch (err) { b.textContent = err.message; }
     }));
     wireMoneyAdmin();
-    document.getElementById('pendingStakes').addEventListener('click', async e => {
-      const card = e.target.closest('[data-sid]'); if (!card) return;
-      const act = e.target.classList.contains('act-approve') ? 'approve' : e.target.classList.contains('act-reject') ? 'reject' : null;
-      if (!act) return;
-      try { await api(`/api/admin/stakes/${card.dataset.sid}/${act}`, { method: 'POST' }); card.remove(); } catch (err) { alert(err.message); }
-    });
   };
 
   // Two-tap confirm for risky buttons. Browser confirm() popups are silently blocked in some
@@ -1595,12 +1572,118 @@
     });
   }
 
-  routes['/stakes'] = async (params, id) => {
-    if (id === 'new') return stakePostForm(params);
-    if (id && /^\d+$/.test(id)) return stakeDetail(params, id);
-    return stakesBoard(params);
-  };
+  // The Staking Board was replaced by Tournament Results (Dec 2026); old links land on the new page.
+  routes['/stakes'] = async () => { history.replaceState(null, '', '/tournament-results'); return resultsBoard(new URLSearchParams()); };
 
+  // ------------------------------------------------------- TOURNAMENT RESULTS
+  // People send in results (winners, payouts); they show here once the admin approves them.
+  const placeLabel = n => ['1st', '2nd', '3rd'][n - 1] || n + 'th';
+  const medal = n => ['🥇', '🥈', '🥉'][n - 1] || '';
+  function resultCard(r, { admin = false } = {}) {
+    const where = [r.venue, [r.city, r.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+    return `<div class="card result-card" style="margin-bottom:12px">
+      <div style="display:flex;gap:12px;align-items:flex-start">
+        ${r.hasPhoto ? (admin
+          ? `<img data-trphoto="${r.id}" alt="Photo sent with this result" style="width:92px;height:92px;object-fit:cover;border-radius:10px;flex:none;background:#ddd">`
+          : `<a href="/tournament-results/photo/${r.id}.img" target="_blank" rel="noopener"><img src="/tournament-results/photo/${r.id}.img" alt="Photo from ${esc(r.name)}" loading="lazy" style="width:92px;height:92px;object-fit:cover;border-radius:10px;flex:none"></a>`) : ''}
+        <div style="min-width:0">
+          <h3 style="margin:0 0 2px">${esc(r.name)}</h3>
+          <p class="muted" style="margin:0 0 6px;font-size:14px">${esc(fmtDate(r.date))} · ${esc(r.game)}${r.players ? ` · ${r.players} players` : ''}<br>${esc(where)}</p>
+          <ul style="list-style:none;padding:0;margin:0">${r.places.map(p => `<li style="margin:2px 0">${medal(p.place)} <b>${placeLabel(p.place)}:</b> ${esc(p.name)}${p.payout ? ` <span class="muted">(${esc(p.payout)})</span>` : ''}</li>`).join('')}</ul>
+        </div>
+      </div>
+    </div>`;
+  }
+  async function resultsBoard(params) {
+    const state = (params.get('state') || '').toUpperCase();
+    app.innerHTML = `
+      <div class="pagehead"><h1>Tournament Results</h1>
+        <p>Winners and payouts from pool tournaments around the country, sent in by players and directors.</p>
+        <div class="actbar" style="margin-top:14px"><a class="btn btn-green" href="/tournament-results/new">Post Tournament Results</a></div></div>
+      <div class="fg" style="max-width:320px"><label class="f" for="trState">State</label><select id="trState"><option value="">All states</option></select></div>
+      <div id="trList">${loading()}</div>`;
+    const sel = document.getElementById('trState');
+    let data;
+    try { data = await api('/api/tournament-results' + (state ? '?state=' + encodeURIComponent(state) : '')); }
+    catch (e) { document.getElementById('trList').innerHTML = errorBox(e.message); return; }
+    const names = {};
+    try { (await loadPlaces()).states.forEach(s => { names[s.code] = s.name; }); } catch {}
+    for (const s of data.states) sel.insertAdjacentHTML('beforeend', `<option value="${esc(s.state)}">${esc(names[s.state] || s.state)} (${s.count})</option>`);
+    if (state && !data.states.some(s => s.state === state)) sel.insertAdjacentHTML('beforeend', `<option value="${esc(state)}">${esc(names[state] || state)}</option>`);
+    sel.value = state;
+    sel.addEventListener('change', () => { const v = sel.value; history.pushState(null, '', '/tournament-results' + (v ? '?state=' + v : '')); resultsBoard(new URLSearchParams(v ? { state: v } : {})); });
+    document.getElementById('trList').innerHTML = data.results.length ? data.results.map(resultCard).join('')
+      : `<div class="card"><p style="margin:0">No results posted${state ? ' for ' + esc(names[state] || state) : ''} yet. Ran or played in a tournament? <a href="/tournament-results/new">Post the results</a>.</p></div>`;
+  }
+  function resultsForm() {
+    const today = new Date().toISOString().slice(0, 10);
+    app.innerHTML = `
+      <div class="crumbs"><a href="/tournament-results">Tournament Results</a> / Post Results</div>
+      <div class="pagehead"><h1>Post Tournament Results</h1><p>Send in the results of a tournament. We check every result before it goes on the site.</p></div>
+      <form class="card" id="trForm" novalidate>
+        <div class="fg"><label class="f" for="trfState">State *</label><select name="state" id="trfState" required><option value="">Select a state</option></select></div>
+        <div class="fg"><label class="f" for="trfVenue">Name of venue *</label><input name="venue" id="trfVenue" required maxlength="120" placeholder="e.g. Eastside Billiards"></div>
+        <div class="fg"><label class="f" for="trfCity">City *</label><input name="city" id="trfCity" required maxlength="80"></div>
+        <div class="fg"><label class="f" for="trfName">Tournament name *</label><input name="name" id="trfName" required maxlength="150" placeholder="e.g. Saturday Night 9-Ball"></div>
+        <div class="two" style="margin-top:0">
+          <div class="fg"><label class="f" for="trfDate">Date played *</label><input name="date" id="trfDate" type="date" required max="${today}"></div>
+          <div class="fg"><label class="f" for="trfGame">Game *</label><select name="game" id="trfGame" required><option value="">Select</option>${GAMES.map(g => `<option>${esc(g)}</option>`).join('')}</select></div>
+        </div>
+        <div class="fg"><label class="f" for="trfPlayers">Number of players</label><input name="players" id="trfPlayers" type="number" min="2" max="5000" step="1" inputmode="numeric"></div>
+        ${[1, 2, 3].map(n => `<div class="two" style="margin-top:0">
+          <div class="fg"><label class="f" for="trf${n}n">${medal(n)} ${placeLabel(n)} place name${n === 1 ? ' *' : ''}</label><input name="${['first', 'second', 'third'][n - 1]}Name" id="trf${n}n" maxlength="80" ${n === 1 ? 'required' : ''}></div>
+          <div class="fg"><label class="f" for="trf${n}p">${placeLabel(n)} place payout</label><input name="${['first', 'second', 'third'][n - 1]}Pay" id="trf${n}p" maxlength="30" placeholder="e.g. $500"></div>
+        </div>`).join('')}
+        <div class="fg"><label class="f" for="trfPhoto">Photo of the winner or the payout board (optional)</label><input type="file" id="trfPhoto" accept="image/png,image/jpeg,image/webp">
+          <img id="trfPreview" alt="" hidden style="max-width:160px;margin-top:8px;border-radius:8px"></div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+        <p class="muted" style="font-size:14px;margin:0 0 8px">Your name and email stay private. We only use them if we have a question about the results.</p>
+        <div class="two" style="margin-top:0">
+          <div class="fg"><label class="f" for="trfSub">Your name *</label><input name="submitterName" id="trfSub" required maxlength="80" autocomplete="name"></div>
+          <div class="fg"><label class="f" for="trfEmail">Your email *</label><input name="submitterEmail" id="trfEmail" type="email" required maxlength="200" autocomplete="email"></div>
+        </div>
+        <div id="trMsg" role="alert" style="margin:8px 0"></div>
+        <button class="btn btn-green" type="submit">Submit Results</button>
+      </form>`;
+    loadPlaces().then(p => {
+      const sel = document.getElementById('trfState');
+      if (sel) for (const s of p.states) sel.insertAdjacentHTML('beforeend', `<option value="${esc(s.code)}">${esc(s.name)}</option>`);
+    }).catch(() => {});
+    const form = document.getElementById('trForm'), msg = document.getElementById('trMsg');
+    let photo = null;
+    document.getElementById('trfPhoto').addEventListener('change', async e => {
+      const f = e.target.files[0], pv = document.getElementById('trfPreview');
+      photo = null; pv.hidden = true;
+      if (!f) return;
+      try { photo = await shrinkImage(f, 1400); pv.src = photo; pv.hidden = false; msg.textContent = ''; }
+      catch (err) { msg.textContent = '⚠ ' + err.message; e.target.value = ''; }
+    });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const bad = [...form.elements].find(el => el.required && !String(el.value).trim());
+      if (bad) { msg.textContent = '⚠ Please fill in: ' + (form.querySelector(`label[for="${bad.id}"]`)?.textContent || 'the required fields').replace(/[*🥇]/g, '').trim(); bad.focus(); return; }
+      const body = Object.fromEntries(new FormData(form));
+      if (photo) body.photo = photo;
+      const btn = form.querySelector('button[type=submit]'); btn.disabled = true; msg.textContent = 'Sending…';
+      try {
+        await api('/api/tournament-results', { method: 'POST', body });
+        app.innerHTML = `<div class="pagehead"><h1>Thanks, results received!</h1>
+          <p>We'll check them and post them on the Tournament Results page, usually within a day.</p></div>
+          <div class="actbar"><a class="btn btn-green" href="/tournament-results/new">Post Another</a> <a class="btn btn-out" href="/tournament-results">See Tournament Results</a></div>`;
+        window.scrollTo(0, 0);
+      } catch (err) { msg.textContent = '⚠ ' + err.message; btn.disabled = false; }
+    });
+  }
+  routes['/tournament-results'] = async (params, id) => (id === 'new' ? resultsForm() : resultsBoard(params));
+
+  function adminResultCard(r, actions) {
+    const label = { approve: 'Approve', hide: 'Hide', delete: 'Delete' };
+    return `<div class="card" style="margin-bottom:10px">
+      ${resultCard(r, { admin: true }).replace(/^<div class="card result-card"[^>]*>|<\/div>\s*$/g, '')}
+      <p class="muted" style="font-size:13px;margin:8px 0">Sent by ${esc(r.submitterName)} · <a href="mailto:${esc(r.submitterEmail)}">${esc(r.submitterEmail)}</a> · ${esc(r.createdAt)} UTC</p>
+      <div class="actbar">${actions.map(a => `<button type="button" class="btn ${a === 'approve' ? 'btn-green' : 'btn-out'} btn-sm" data-tract="${a}" data-trid="${r.id}">${label[a]}</button>`).join(' ')}</div>
+    </div>`;
+  }
   function adminStakeRow(p, buttons, archived = false) {
     const st = archived ? (p.prevStatus || '') : p.status;
     const today = new Date().toISOString().slice(0, 10);
@@ -2819,7 +2902,7 @@
   // -------------------------------------------------------------- router
   // Sections also live at real addresses (/calendar, /matches, …) so search engines can list them.
   // A "#/…" link still wins when present; otherwise the address itself picks the page.
-  const APP_PATHS = new Set(['search', 'calendar', 'games', 'venues', 'near', 'results', 'matches', 'stakes', 'auctions', 'post', 'scan', 'alerts', 'newsletter', 'scout', 'account', 'claim', 'report']);
+  const APP_PATHS = new Set(['search', 'calendar', 'games', 'venues', 'near', 'results', 'matches', 'stakes', 'tournament-results', 'auctions', 'post', 'scan', 'alerts', 'newsletter', 'scout', 'account', 'claim', 'report']);
   function pathRoute() {
     const seg = location.pathname.split('/')[1] || '';
     return APP_PATHS.has(seg) ? location.pathname.replace(/\/+$/, '') + location.search : '/';
@@ -2899,7 +2982,7 @@
     const url = new URL(a.href, location.href);
     if (url.origin !== location.origin || url.hash) return;
     const seg = url.pathname.split('/')[1] || '';
-    if (url.pathname !== '/' && !(APP_PATHS.has(seg) && url.pathname.split('/').filter(Boolean).length === 1)) return;
+    if (url.pathname !== '/' && !(APP_PATHS.has(seg) && (url.pathname.split('/').filter(Boolean).length === 1 || /^\/tournament-results\/new\/?$/.test(url.pathname)))) return;
     e.preventDefault();
     history.pushState(null, '', url.pathname + url.search);
     render();

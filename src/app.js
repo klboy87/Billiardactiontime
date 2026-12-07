@@ -45,6 +45,7 @@ import * as TS from './trickshots.js';
 import * as PL from './play.js';
 import * as GR from './gear.js';
 import * as SL from './shotline.js';
+import * as TR from './tresults.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4', '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
@@ -587,8 +588,25 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     }
 
     // ---- Staking Board ----
+    // ---- Tournament Results: public list + submission form (results show after admin approval) ----
+    if (m === 'GET' && p === '/api/tournament-results') return json(req, res, 200, TR.listPublic(db, { state: url.searchParams.get('state') }), { 'Cache-Control': 'no-cache' });
+    if (m === 'POST' && p === '/api/tournament-results') {
+      if (limitedBy(fastHits, clientIp(req) + ':tres', 10, 3_600_000)) return json(req, res, 429, { error: 'Too many submissions. Try again in an hour.' });
+      const v = TR.validateResult(await readJson(req, 3_000_000));
+      if (v.error) return json(req, res, 400, { error: v.error });
+      const id = TR.createResult(db, v.value);
+      log(`tournament result ${id} submitted for review`);
+      return json(req, res, 201, { id, status: 'pending' });
+    }
+    if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/tournament-results\/photo\/(\d+)\.img$/))) {
+      const ph = String(TR.getPhoto(db, Number(x[1]), { admin: tokenOk(req, cfg.adminToken) }) || '').match(/^data:(image\/[a-z]+);base64,(.+)$/);
+      if (!ph) return send(req, res, 404, 'No photo', { 'Content-Type': 'text/plain' });
+      return send(req, res, 200, Buffer.from(ph[2], 'base64'), { 'Content-Type': ph[1], 'Cache-Control': 'private, max-age=3600' });
+    }
+    // The Staking Board was replaced by Tournament Results (Dec 2026): no new staking posts.
     if (m === 'GET' && p === '/api/stakes') return json(req, res, 200, S.listBoard(db), { 'Cache-Control': 'no-cache' });
     if (m === 'POST' && p === '/api/stakes') {
+      return json(req, res, 410, { error: 'The Staking Board has closed. Post tournament results instead.' });
       if (limited(clientIp(req) + ':stake')) return json(req, res, 429, { error: 'Too many posts. Try again in an hour.' });
       const v = S.validateStake(await readJson(req, 20_000));
       if (v.error) return json(req, res, 400, { error: v.error });
@@ -669,6 +687,12 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
         const ok = x[2] === 'archive' ? S.archiveStake(db, sid) : x[2] === 'repost' ? S.repostStake(db, sid) : S.purgeStake(db, sid);
         log(`stake ${sid} ${x[2]} by admin: ${ok ? 'ok' : 'not found'}`);
         return json(req, res, ok ? 200 : 404, ok ? { ok: true } : { error: 'Post not found' });
+      }
+      if (m === 'GET' && p === '/api/admin/tournament-results') return json(req, res, 200, TR.adminList(db), { 'Cache-Control': 'no-store' });
+      if (m === 'GET' && (x = p.match(/^\/api\/admin\/tournament-results\/(\d+)\/photo$/))) return json(req, res, 200, { photo: TR.getPhoto(db, Number(x[1]), { admin: true }) }, { 'Cache-Control': 'no-store' });
+      if (m === 'POST' && (x = p.match(/^\/api\/admin\/tournament-results\/(\d+)\/(approve|hide|delete)$/))) {
+        if (!TR.adminAction(db, Number(x[1]), x[2])) return json(req, res, 404, { error: 'Result not found' });
+        return json(req, res, 200, { ok: true });
       }
       if (m === 'GET' && p === '/api/admin/stakes/pending') return json(req, res, 200, { stakes: S.listPendingStakes(db) });
       if ((x = p.match(/^\/api\/admin\/stakes\/(\d+)\/(approve|reject)$/)) && m === 'POST') {
@@ -815,6 +839,8 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     if ((m === 'GET' || m === 'HEAD') && (p === '/gear' || p === '/gear/')) { if (p === '/gear') return moved('/gear/'); SEO.ensureFooter(db); trackVisit(req, 'gear'); return html(200, GR.gearPage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (p === '/link-to-us' || p === '/link-to-us/')) { SEO.ensureFooter(db); trackVisit(req, 'link-to-us'); return html(200, TL.linkToUsPage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (p === '/sponsor' || p === '/sponsor/' || p === '/advertise/')) return moved('/advertise');
+    // The Staking Board was replaced by Tournament Results (Dec 2026).
+    if ((m === 'GET' || m === 'HEAD') && (p === '/stakes' || p === '/stakes/')) return moved('/tournament-results');
     if ((m === 'GET' || m === 'HEAD') && p === '/advertise') {
       SEO.ensureFooter(db); trackVisit(req, 'advertise');
       const all = SEO.listedTournaments(db), up = all.filter(t => t.date >= D.todayIso());
@@ -993,7 +1019,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     if (m === 'GET' && p === '/sitemap.xml') return send(req, res, 200, SEO.sitemapXml(db, cfg, (() => {
       const { upcoming, results } = MM.listPublic(db), all = [...upcoming, ...results];
       const players = new Set(all.flatMap(mm => [MM.playerSlug(mm.player1), MM.playerSlug(mm.player2)]).filter(Boolean));
-       return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: '/gear/', pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: '/terms', pri: '0.3' },
+       return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: '/gear/', pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: '/terms', pri: '0.3' },
         { path: '/money-matches/', pri: '0.8' }, ...upcoming.map(mm => ({ path: mm.path, lastmod: mm.updatedAt.slice(0, 10), pri: '0.7' })),   // past matches stay off the sitemap (same rule as tournaments)
         ...[...players].map(s => ({ path: `/money-matches/player/${s}`, pri: '0.4' }))];
     })()), { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
