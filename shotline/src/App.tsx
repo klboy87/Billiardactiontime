@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { openRearCamera } from "./camera.ts";
 import { Home } from "./Home.tsx";
 import { Session, type Source } from "./Session.tsx";
 import type { TableSizeId } from "./engine/table.ts";
@@ -22,14 +23,7 @@ export default function App() {
     }
     setBusy(true);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: {
-          facingMode: { ideal: "environment" },
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-        },
-      });
+      const stream = await openRearCamera("environment");
       setScreen({ name: "session", source: { kind: "camera", stream } });
     } catch (error) {
       setCameraError(cameraMessage(error));

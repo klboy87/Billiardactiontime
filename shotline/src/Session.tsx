@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { openRearCamera } from "./camera.ts";
 import { drawOverlay } from "./draw.ts";
 import { bankShotRead, banksForTarget, type BankPath, type RailId } from "./engine/bank.ts";
 import { detectBalls, type Raster } from "./engine/detect.ts";
@@ -34,7 +35,7 @@ type SampleFile = {
   extras: [number, number][];
 };
 
-type Drag = { kind: "cue" } | { kind: "object" } | { kind: "extra"; index: number };
+type Drag = { kind: "cue" } | { kind: "object" } | { kind: "extra"; index: number } | { kind: "corner"; index: number };
 type PointerDrag = { id: number; x: number; y: number; moved: boolean; drag: Drag | null };
 
 const POCKET_FITS: PocketFit[] = ["tight", "standard", "easy"];
@@ -71,6 +72,7 @@ export function Session({
   const [detecting, setDetecting] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [stageOnly, setStageOnly] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const canRecord =
     typeof MediaRecorder !== "undefined" &&
@@ -102,6 +104,9 @@ export function Session({
     xIn: 50,
     yIn: 100,
   });
+  const zoomRef = useRef(1);
+  const panRef = useRef({ x: 0, y: 0 });
+  const pinchRef = useRef<{ pointers: Map<number, Vec2>; dist: number; zoom: number; pan: Vec2; mid: Vec2 } | null>(null);
   const toolRef = useRef(tool);
   toolRef.current = tool;
   const cornersRef = useRef(corners);
@@ -316,7 +321,15 @@ export function Session({
     const { cssW, cssH } = sizeRef.current;
     const { srcW, srcH } = mediaSize();
     if (!srcW || !srcH || cssW < 2 || cssH < 2) return null;
-    const rect = fitContain(srcW, srcH, cssW, cssH);
+    const base = fitContain(srcW, srcH, cssW, cssH);
+    const z = zoomRef.current;
+    const pan = panRef.current;
+    const rect = {
+      x: (cssW - base.w * z) / 2 + pan.x,
+      y: (cssH - base.h * z) / 2 + pan.y,
+      w: base.w * z,
+      h: base.h * z,
+    };
     frameRef.current.rect = rect;
     frameRef.current.srcW = srcW;
     frameRef.current.srcH = srcH;
@@ -333,15 +346,22 @@ export function Session({
     };
   }
 
-  function cssToImage(x: number, y: number): Vec2 | null {
+  function cssToImage(x: number, y: number, clampEdge = false): Vec2 | null {
     const laid = layoutFrame();
     if (!laid) return null;
     const { rect, srcW, srcH } = laid;
-    if (x < rect.x - 4 || y < rect.y - 4 || x > rect.x + rect.w + 4 || y > rect.y + rect.h + 4) return null;
-    return {
-      x: ((x - rect.x) / rect.w) * srcW,
-      y: ((y - rect.y) / rect.h) * srcH,
-    };
+    let ix = ((x - rect.x) / rect.w) * srcW;
+    let iy = ((y - rect.y) / rect.h) * srcH;
+    if (clampEdge) {
+      return {
+        x: Math.max(0, Math.min(srcW - 1, ix)),
+        y: Math.max(0, Math.min(srcH - 1, iy)),
+      };
+    }
+    if (x < rect.x - 12 || y < rect.y - 12 || x > rect.x + rect.w + 12 || y > rect.y + rect.h + 12) return null;
+    ix = Math.max(0, Math.min(srcW - 1, ix));
+    iy = Math.max(0, Math.min(srcH - 1, iy));
+    return { x: ix, y: iy };
   }
 
   function cssToTable(x: number, y: number): Vec2 | null {
@@ -385,69 +405,132 @@ export function Session({
     return best?.drag ?? null;
   }
 
+  function hitCorner(x: number, y: number): number | null {
+    let bestIndex: number | null = null;
+    let bestDistance = 44;
+    cornersRef.current.forEach((corner, index) => {
+      const at = imageToCss(corner);
+      if (!Number.isFinite(at.x)) return;
+      const distance = Math.hypot(at.x - x, at.y - y);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = index;
+      }
+    });
+    return bestIndex;
+  }
+
   function hitPocket(x: number, y: number): string | null {
     let best: { id: string; distance: number } | null = null;
     for (const pocket of pockets) {
       const at = projectTable(pocket.aim);
       if (!at) continue;
       const distance = Math.hypot(at.x - x, at.y - y);
-      const limit = toolRef.current === "pocket" ? 72 : 34;
+      const limit = pocket.kind === "side" || toolRef.current === "pocket" ? 72 : 56;
       if (distance < limit && (!best || distance < best.distance)) best = { id: pocket.id, distance };
     }
     return best?.id ?? null;
   }
 
+  function beginPinch(point: Vec2, pointerId: number) {
+    const pinch = pinchRef.current;
+    if (!pinch) return;
+    pinch.pointers.set(pointerId, point);
+    if (pinch.pointers.size < 2) return;
+    const [a, b] = [...pinch.pointers.values()];
+    pinch.dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+    pinch.zoom = zoomRef.current;
+    pinch.pan = { ...panRef.current };
+    pinch.mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    pointerRef.current = null;
+  }
+
+  function movePinch() {
+    const pinch = pinchRef.current;
+    if (!pinch || pinch.pointers.size < 2) return;
+    const [a, b] = [...pinch.pointers.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    zoomRef.current = Math.max(1, Math.min(4, pinch.zoom * (dist / pinch.dist)));
+    panRef.current = {
+      x: pinch.pan.x + (mid.x - pinch.mid.x),
+      y: pinch.pan.y + (mid.y - pinch.mid.y),
+    };
+  }
+
   function onPointerDown(event: ReactPointerEvent<HTMLCanvasElement>) {
     event.currentTarget.setPointerCapture(event.pointerId);
     const point = localPoint(event);
+    if (!pinchRef.current) pinchRef.current = { pointers: new Map(), dist: 1, zoom: 1, pan: { x: 0, y: 0 }, mid: point };
+    beginPinch(point, event.pointerId);
+    if ((pinchRef.current?.pointers.size ?? 0) >= 2) return;
+    const corner = hitCorner(point.x, point.y);
     pointerRef.current = {
       id: event.pointerId,
       x: point.x,
       y: point.y,
       moved: false,
-      drag: calibrated ? hitBall(point.x, point.y) : null,
+      drag: corner != null ? { kind: "corner", index: corner } : calibrated ? hitBall(point.x, point.y) : null,
     };
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
+    const point = localPoint(event);
+    const pinch = pinchRef.current;
+    if (pinch?.pointers.has(event.pointerId)) {
+      pinch.pointers.set(event.pointerId, point);
+      if (pinch.pointers.size >= 2) {
+        movePinch();
+        return;
+      }
+    }
     const pointer = pointerRef.current;
     if (!pointer || pointer.id !== event.pointerId || !pointer.drag) return;
-    const point = localPoint(event);
     if (Math.hypot(point.x - pointer.x, point.y - pointer.y) > 6) pointer.moved = true;
     if (!pointer.moved) return;
+    if (pointer.drag.kind === "corner") {
+      const image = cssToImage(point.x, point.y, true);
+      if (!image) return;
+      const index = pointer.drag.index;
+      setCorners((list) => list.map((corner, i) => (i === index ? image : corner)));
+      return;
+    }
     const offset = event.pointerType === "touch" ? 46 : 0;
     const table = cssToTable(point.x, point.y - offset);
     if (!table) return;
     const next = clampToTable(table, frameRef.current.xIn, frameRef.current.yIn);
     if (pointer.drag.kind === "cue") setCue(next);
     else if (pointer.drag.kind === "object") setObjectBall(next);
-    else {
+    else if (pointer.drag.kind === "extra") {
       const index = pointer.drag.index;
       setExtras((list) => list.map((ball, i) => (i === index ? next : ball)));
     }
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLCanvasElement>) {
+    const pinch = pinchRef.current;
+    const wasPinch = (pinch?.pointers.size ?? 0) >= 2;
+    pinch?.pointers.delete(event.pointerId);
+    if (pinch && pinch.pointers.size === 0) pinchRef.current = null;
     const pointer = pointerRef.current;
-    pointerRef.current = null;
-    if (!pointer) return;
+    if (pointer?.id === event.pointerId) pointerRef.current = null;
+    if (wasPinch || !pointer || pointer.id !== event.pointerId) return;
     const point = localPoint(event);
     if (pointer.moved && pointer.drag) return;
     if (!calibrated) {
+      if (pointer.drag?.kind === "corner") return;
       const image = cssToImage(point.x, point.y);
       if (!image || cornersRef.current.length >= 4) return;
       setCorners((list) => (list.length >= 4 ? list : [...list, image]));
       return;
     }
-    const ball = hitBall(point.x, point.y);
     const pocket = hitPocket(point.x, point.y);
-    if (toolRef.current === "pocket" || (pocket && !ball)) {
-      if (pocket) {
-        setPocketId(pocket);
-        setRailId("auto");
-      }
+    if (pocket) {
+      setPocketId(pocket);
+      setRailId("auto");
       return;
     }
+    const ball = hitBall(point.x, point.y);
     if (ball?.kind === "extra" && toolRef.current === "extra") {
       setExtras((list) => list.filter((_, index) => index !== ball.index));
       return;
@@ -612,10 +695,7 @@ export function Session({
     const current = streamRef.current?.getVideoTracks()[0]?.getSettings().facingMode;
     const next = current === "user" ? "environment" : "user";
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: next }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-      });
+      const stream = await openRearCamera(next === "user" ? "user" : "environment");
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = stream;
       if (videoRef.current) {
@@ -657,8 +737,8 @@ export function Session({
       : coach;
 
   return (
-    <div className="session" data-ready={shot && mediaReady ? "yes" : "no"} data-testid="session">
-      <div className="stage" ref={stageRef}>
+    <div className={`session ${stageOnly ? "stage-only" : ""}`} data-ready={shot && mediaReady ? "yes" : "no"} data-testid="session">
+      <div className="stage" ref={stageRef} data-testid="stage">
         <canvas
           ref={canvasRef}
           onPointerDown={onPointerDown}
@@ -675,6 +755,12 @@ export function Session({
             <strong>Shot Line</strong>
             <span>Billiard Action Time</span>
           </div>
+          <button className="icon-btn text" type="button" data-testid="fit-view" onClick={() => { zoomRef.current = 1; panRef.current = { x: 0, y: 0 }; }} aria-label="Fit the picture">
+            Fit
+          </button>
+          <button className="icon-btn text" type="button" data-testid="stage-only" aria-pressed={stageOnly} onClick={() => setStageOnly((value) => !value)} aria-label="Hide or show the controls">
+            {stageOnly ? "Show" : "Full"}
+          </button>
           <button className="icon-btn" type="button" onClick={saveFrame} aria-label="Save or share this frame">
             <IconSave />
           </button>
@@ -694,9 +780,9 @@ export function Session({
         onUndo={() => setCorners((list) => list.slice(0, -1))}
         onResetCorners={() => setCorners([])}
         filming={filming}
-        onFilming={setFilming}
+        onFilming={(value) => { setFilming(value); setRailId("auto"); }}
         tableSize={tableSize}
-        onTableSize={setTableSize}
+        onTableSize={(value) => { setTableSize(value); setRailId("auto"); }}
         shot={shot}
         hasCue={cue !== null}
         hasObject={objectBall !== null}
@@ -713,6 +799,9 @@ export function Session({
           const index = bankOptions.findIndex((path) => path.rail === bank.rail);
           setRailId(bankOptions[(index + 1) % bankOptions.length].rail);
         }}
+        pockets={pockets}
+        activePocketId={shot?.pocket.id ?? bank?.pocket.id ?? (pocketId === "auto" ? null : pocketId)}
+        onPocket={(id) => { setPocketId(id); setRailId("auto"); }}
         correction={correction}
         onCorrection={setCorrection}
         autoPocket={pocketId === "auto"}
@@ -793,7 +882,7 @@ export function Session({
               shifts a few degrees thinner to allow for cut-induced throw. The stun line is still the 90°
               tangent. Pocket widths, spin, and distance are coaching estimates.
             </p>
-            <button className="wide" type="button" onClick={() => setCorners([])}>
+            <button className="wide" type="button" onClick={() => { setCorners([]); setCue(null); setObjectBall(null); setExtras([]); setPocketId("auto"); setRailId("auto"); setTool("cue"); }}>
               Redo the four corners
             </button>
             <button
