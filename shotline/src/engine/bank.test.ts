@@ -1,0 +1,274 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { BALL_RADIUS_IN, buildPockets, viewSize, type Pocket } from "./table.ts";
+import { dist, normalize, sub } from "./vec.ts";
+import { ghostBall } from "./shot.ts";
+import {
+  angleFromRail,
+  bankPaths,
+  banksForTarget,
+  diamondCount,
+  evaluateRail,
+  leaveDirection,
+  reflectAcross,
+  type BankInput,
+} from "./bank.ts";
+
+const xIn = 50;
+const yIn = 100;
+const pockets = buildPockets(xIn, yIn, "standard");
+const farLeft = pockets.find((pocket) => pocket.id === "far-left")!;
+
+function input(over: Partial<BankInput> & Pick<BankInput, "object" | "pocket">): BankInput {
+  return {
+    cue: null,
+    extras: [],
+    pockets,
+    xIn,
+    yIn,
+    correctionDeg: 0,
+    ...over,
+  };
+}
+
+describe("bank reflection", () => {
+  it("finds a one-rail bank on the sample table", () => {
+    const scene = JSON.parse(readFileSync("public/sample/table.json", "utf8")) as {
+      tableSize: "7" | "8" | "9";
+      filming: "end" | "side";
+      pocketFit: "tight" | "standard" | "easy";
+      cue: [number, number];
+      object: [number, number];
+      extras: [number, number][];
+    };
+    const view = viewSize(scene.tableSize, scene.filming);
+    const tablePockets = buildPockets(view.xIn, view.yIn, scene.pocketFit);
+    const banks = banksForTarget({
+      object: { x: scene.object[0], y: scene.object[1] },
+      cue: { x: scene.cue[0], y: scene.cue[1] },
+      extras: scene.extras.map(([x, y]) => ({ x, y })),
+      pocket: "auto",
+      pockets: tablePockets,
+      xIn: view.xIn,
+      yIn: view.yIn,
+    });
+    expect(banks.length).toBeGreaterThan(0);
+    expect(banks[0].offRailDeg).toBeCloseTo(banks[0].intoRailDeg, 4);
+    expect(banks[0].ghost).not.toBeNull();
+  });
+
+  it("puts the contact where the object-to-mirror line meets the cushion", () => {
+    const railX = xIn - BALL_RADIUS_IN;
+    const object = { x: 20, y: 20 };
+    const aim = { x: 20, y: 80 };
+    const pocket: Pocket = {
+      id: "fake",
+      name: "Fake",
+      short: "Fake",
+      kind: "corner",
+      jawA: { x: aim.x - 2, y: aim.y },
+      jawB: { x: aim.x + 2, y: aim.y },
+      aim,
+      hole: { x: aim.x, y: aim.y + 3 },
+    };
+    const hit = evaluateRail(
+      input({
+        object,
+        pocket,
+        pockets: [pocket],
+      }),
+      "right",
+    );
+    expect(hit.ok).toBe(true);
+    if (!hit.ok) return;
+    const mirror = { x: 2 * railX - aim.x, y: aim.y };
+    const t = (railX - object.x) / (mirror.x - object.x);
+    const expected = { x: railX, y: object.y + t * (mirror.y - object.y) };
+    expect(hit.path.contact.x).toBeCloseTo(expected.x, 6);
+    expect(hit.path.contact.y).toBeCloseTo(expected.y, 6);
+    expect(hit.path.contact.y).toBeCloseTo(50, 6);
+    expect(reflectAcross(aim, { origin: { x: railX, y: 0 }, normal: { x: -1, y: 0 } }).x).toBeCloseTo(mirror.x, 6);
+  });
+
+  it("keeps the angle into the rail equal to the angle off it", () => {
+    const aim = { x: 20, y: 80 };
+    const pocket: Pocket = {
+      id: "fake",
+      name: "Fake",
+      short: "Fake",
+      kind: "corner",
+      jawA: { x: 18, y: 80 },
+      jawB: { x: 22, y: 80 },
+      aim,
+      hole: { x: 20, y: 83 },
+    };
+    const hit = evaluateRail(input({ object: { x: 20, y: 20 }, pocket, pockets: [pocket] }), "right");
+    expect(hit.ok).toBe(true);
+    if (!hit.ok) return;
+    const inDir = normalize(sub(hit.path.contact, { x: 20, y: 20 }));
+    const outDir = normalize(sub(aim, hit.path.contact));
+    const into = angleFromRail(inDir, hit.path.normal);
+    const off = angleFromRail(outDir, hit.path.normal);
+    expect(off).toBeCloseTo(into, 5);
+    expect(hit.path.intoRailDeg).toBeCloseTo(into, 5);
+    expect(hit.path.offRailDeg).toBeCloseTo(off, 5);
+    expect(hit.path.fromSquareDeg).toBeCloseTo(90 - into, 5);
+    const back = leaveDirection(outDir, hit.path.normal, into);
+    expect(back.x).toBeCloseTo(outDir.x, 5);
+    expect(back.y).toBeCloseTo(outDir.y, 5);
+  });
+
+  it("numbers diamonds from the near end of a side rail, 4 at the side pocket", () => {
+    expect(diamondCount("right", { x: xIn - BALL_RADIUS_IN, y: 50 }, xIn, yIn)).toBeCloseTo(4, 8);
+    expect(diamondCount("left", { x: BALL_RADIUS_IN, y: 0 }, xIn, yIn)).toBeCloseTo(0, 8);
+    expect(diamondCount("near", { x: 25, y: BALL_RADIUS_IN }, xIn, yIn)).toBeCloseTo(2, 8);
+    const aim = { x: 20, y: 80 };
+    const pocket: Pocket = {
+      id: "fake",
+      name: "Fake",
+      short: "Fake",
+      kind: "corner",
+      jawA: { x: 18, y: 80 },
+      jawB: { x: 22, y: 80 },
+      aim,
+      hole: { x: 20, y: 83 },
+    };
+    const hit = evaluateRail(input({ object: { x: 20, y: 20 }, pocket, pockets: [pocket] }), "right");
+    expect(hit.ok).toBe(true);
+    if (!hit.ok) return;
+    expect(hit.path.diamonds).toBeCloseTo(4, 5);
+    expect(hit.path.diamondText).toBe("4 diamonds from the near end");
+  });
+
+  it("rejects a contact that falls in a pocket mouth", () => {
+    const pocket: Pocket = {
+      id: "fake",
+      name: "Fake",
+      short: "Fake",
+      kind: "corner",
+      jawA: { x: 10, y: 48 },
+      jawB: { x: 10, y: 52 },
+      aim: { x: 10, y: 50 },
+      hole: { x: 6, y: 50 },
+    };
+    const hit = evaluateRail(
+      input({ object: { x: 30, y: 50 }, pocket, pockets: [...pockets, pocket] }),
+      "left",
+    );
+    expect(hit.ok).toBe(false);
+    if (hit.ok) return;
+    expect(hit.reason).toBe("off-segment");
+  });
+
+  it("rejects a path that falls into a different pocket on the way", () => {
+    // Object is in the near-left mouth. The mirror contact on the right rail is
+    // on the cushion, so the ball would have to cross that jaw to get there.
+    const aim = { x: 1.2, y: 58.8 };
+    const pocket: Pocket = {
+      id: "fake",
+      name: "Fake",
+      short: "Fake",
+      kind: "corner",
+      jawA: { x: aim.x - 2, y: aim.y },
+      jawB: { x: aim.x + 2, y: aim.y },
+      aim,
+      hole: { x: aim.x, y: aim.y + 2 },
+    };
+    const hit = evaluateRail(
+      input({ object: { x: 1.2, y: 1.2 }, pocket, pockets: [...pockets, pocket] }),
+      "right",
+    );
+    expect(hit.ok).toBe(false);
+    if (hit.ok) return;
+    expect(hit.reason).toBe("pocket");
+  });
+
+  it("rejects a path that runs through another ball", () => {
+    const aim = { x: 20, y: 80 };
+    const pocket: Pocket = {
+      id: "fake",
+      name: "Fake",
+      short: "Fake",
+      kind: "corner",
+      jawA: { x: 18, y: 80 },
+      jawB: { x: 22, y: 80 },
+      aim,
+      hole: { x: 20, y: 83 },
+    };
+    const clear = evaluateRail(input({ object: { x: 20, y: 20 }, pocket, pockets: [pocket] }), "right");
+    expect(clear.ok).toBe(true);
+    if (!clear.ok) return;
+    const mid = {
+      x: (20 + clear.path.contact.x) / 2,
+      y: (20 + clear.path.contact.y) / 2,
+    };
+    const blocked = evaluateRail(
+      input({ object: { x: 20, y: 20 }, pocket, pockets: [pocket], extras: [mid] }),
+      "right",
+    );
+    expect(blocked.ok).toBe(false);
+    if (blocked.ok) return;
+    expect(blocked.reason).toBe("blocked");
+  });
+
+  it("drops a rail whose line into the ghost crosses another ball, and still offers the open rails", () => {
+    const paths = bankPaths(
+      input({
+        object: { x: 25, y: 40 },
+        cue: { x: 25, y: 20 },
+        pocket: farLeft,
+      }),
+    );
+    expect(paths.length).toBeGreaterThan(0);
+    for (const path of paths) {
+      expect(path.offRailDeg).toBeCloseTo(path.intoRailDeg, 4);
+      expect(path.diamonds).toBeGreaterThan(0);
+      expect(path.diamonds).toBeLessThan(8);
+      expect(path.aimBlocked).toBe(false);
+    }
+    const open = paths[0];
+    expect(open.ghost).not.toBeNull();
+    expect(dist(open.ghost!, open.object)).toBeCloseTo(2.25, 5);
+    expect(dist(open.ghost!, ghostBall(open.object, open.contact))).toBeLessThan(1e-6);
+
+    const onTheGhost = {
+      x: (open.ghost!.x + 25) / 2,
+      y: (open.ghost!.y + 20) / 2,
+    };
+    const again = bankPaths(
+      input({
+        object: { x: 25, y: 40 },
+        cue: { x: 25, y: 20 },
+        pocket: farLeft,
+        extras: [onTheGhost],
+      }),
+    );
+    expect(again.some((path) => path.rail === open.rail)).toBe(false);
+  });
+
+  it("bends only the leave when the short/long correction is on", () => {
+    const aim = { x: 20, y: 80 };
+    const pocket: Pocket = {
+      id: "fake",
+      name: "Fake",
+      short: "Fake",
+      kind: "corner",
+      jawA: { x: 18, y: 80 },
+      jawB: { x: 22, y: 80 },
+      aim,
+      hole: { x: 20, y: 83 },
+    };
+    const even = evaluateRail(input({ object: { x: 20, y: 20 }, pocket, pockets: [pocket] }), "right");
+    const long = evaluateRail(
+      input({ object: { x: 20, y: 20 }, pocket, pockets: [pocket], correctionDeg: 3 }),
+      "right",
+    );
+    expect(even.ok && long.ok).toBe(true);
+    if (!even.ok || !long.ok) return;
+    expect(long.path.contact).toEqual(even.path.contact);
+    expect(long.path.intoRailDeg).toBeCloseTo(even.path.intoRailDeg, 6);
+    expect(long.path.offRailDeg).toBeCloseTo(even.path.intoRailDeg - 3, 5);
+    expect(long.path.correctedEnd).not.toBeNull();
+    expect(even.path.correctedEnd).toBeNull();
+  });
+});

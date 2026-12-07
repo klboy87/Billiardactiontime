@@ -269,11 +269,46 @@ a { color: var(--brass); }
 .swatch.gold { background: var(--gold); }
 .swatch.sky { background: var(--sky); }
 .swatch.red { background: var(--scratch); }
+.swatch.bank { background: #ff8bd2; }
 .swatch.dot {
   width: 18px;
   height: 0;
   border-top: 3px dotted var(--sky);
   background: none;
+}
+.mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.mode button {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 239, 228, 0.16);
+  background: #171a1f;
+  font-weight: 700;
+}
+.mode button[aria-pressed="true"] {
+  background: var(--ivory);
+  color: #16130e;
+  border-color: transparent;
+}
+.bank-angles { margin: 2px 0 0; font-size: 15px; line-height: 1.35; }
+.bank-slider {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.bank-slider input {
+  width: 100%;
+  min-height: 44px;
+  accent-color: #ff8bd2;
 }
 .legend .bad { color: var(--scratch); }
 .legend .warn { color: #ffd0a8; }

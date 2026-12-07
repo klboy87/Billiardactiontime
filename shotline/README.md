@@ -36,6 +36,7 @@ npm run preview   # serve dist/ on port 8734
 5. Tap the **cue ball**, then the **object ball**. **Ball** drops extra balls that can block a shot. Drag any ball to move it. **Find** runs a best-effort circle detector inside the calibrated table and lets you correct it.
 6. Tap a **pocket**, or leave **Auto** on and Shot Line picks the easiest makeable one.
 7. Read the panel: pocket, cut and direction, ball fraction, difficulty, aim window, and whether the object ball goes in.
+8. **Bank** switches to a one-rail bank. The pink line runs from the object ball to the cushion to the pocket. Into-rail and off-rail angles match on the mirror line, and the contact is numbered in diamonds from the near end of a side rail or the left end of an end rail. The short/long slider is only a guess for speed, spin, and cloth. The mirror line is the starting aim.
 8. **Speed** (Soft, Medium, Firm, Hard) and the **tip pad** change the cue ball after contact. Up is follow, down is draw, left and right are english. Center is a stun: the 90° tangent line.
 9. **Hold** freezes the camera and keeps the overlay. The download button saves or shares a PNG of the frame with the lines on it, for a post. **Rec** records the canvas when the browser supports it (about 20 seconds, WebM or MP4).
 

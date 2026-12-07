@@ -247,9 +247,33 @@ export function directionEntersPocket(object: Vec2, dir: Vec2, pocket: Pocket): 
 }
 
 /**
- * True when the ray crosses the jaw opening far enough inside both tips
- * for the ball's center (inset by one radius).
+ * Distance along the ray to the jaw opening, if the ball's center clears both
+ * tips. Null when the ray misses the mouth or hits a jaw.
  */
+export function rayWindowT(
+  origin: Vec2,
+  dirIn: Vec2,
+  jawA: Vec2,
+  jawB: Vec2,
+  inset: number,
+): number | null {
+  const ab = sub(jawB, jawA);
+  const abLen = len(ab);
+  const d = normalize(dirIn);
+  if (abLen < 1e-6 || len(d) < 0.5) return null;
+  const detC = cross(ab, d);
+  if (Math.abs(detC) < 1e-9) return null;
+  const rhs = sub(jawA, origin);
+  const t = cross(ab, rhs) / detC;
+  const s = cross(d, rhs) / detC;
+  if (t < 0.02) return null;
+  const insetS = inset / abLen;
+  if (insetS * 2 >= 0.98) return null;
+  if (s < insetS || s > 1 - insetS) return null;
+  return t;
+}
+
+/** True when the ray crosses the jaw opening inside both tips. */
 export function rayHitsWindow(
   origin: Vec2,
   dirIn: Vec2,
@@ -257,19 +281,13 @@ export function rayHitsWindow(
   jawB: Vec2,
   inset: number,
 ): boolean {
-  const ab = sub(jawB, jawA);
-  const abLen = len(ab);
-  const d = normalize(dirIn);
-  if (abLen < 1e-6 || len(d) < 0.5) return false;
-  const detC = cross(ab, d);
-  if (Math.abs(detC) < 1e-9) return false;
-  const rhs = sub(jawA, origin);
-  const t = cross(ab, rhs) / detC;
-  const s = cross(d, rhs) / detC;
-  if (t < 0.02) return false;
-  const insetS = inset / abLen;
-  if (insetS * 2 >= 0.98) return false;
-  return s >= insetS && s <= 1 - insetS;
+  return rayWindowT(origin, dirIn, jawA, jawB, inset) != null;
+}
+
+/** How far a rolling cue ball travels after contact, in inches. */
+export function cueRollIn(v: Vec2, u: Vec2, follow: number, speed: Speed): number {
+  const outSpeed = cueSpeedAfter(v, u, follow, SPEED_MPS[speed]);
+  return (outSpeed * outSpeed) / (2 * DECEL_MPS2) / 0.0254;
 }
 
 export type Block = { at: Vec2; phase: "aim" | "object" | "cue" };
@@ -352,9 +370,7 @@ export function solveShot(input: ShotInput): ShotRead {
 
   const depart = departureDirection(info.v, info.u, spin.y, spin.x, speed);
   const stopsAtContact = !depart;
-  const incoming = SPEED_MPS[speed];
-  const outSpeed = depart ? cueSpeedAfter(info.v, info.u, spin.y, incoming) : 0;
-  const budgetIn = outSpeed * outSpeed / (2 * DECEL_MPS2) / 0.0254;
+  const budgetIn = depart ? cueRollIn(info.v, info.u, spin.y, speed) : 0;
 
   let cuePath: Vec2[] = [ghost];
   let cueDistanceIn = 0;
