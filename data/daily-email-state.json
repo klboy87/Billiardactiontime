@@ -139,7 +139,9 @@
     "how-to-kick-in-pool",
     "10-ball-rules",
     "how-to-bank-in-pool",
-    "scotch-doubles"
+    "scotch-doubles",
+    "30-day-pool-training-plan",
+    "one-pocket"
   ],
   "log": [
     {
@@ -266,6 +268,13 @@
       "picks": [
         "how-to-bank-in-pool",
         "scotch-doubles"
+      ]
+    },
+    {
+      "date": "2026-12-07",
+      "picks": [
+        "30-day-pool-training-plan",
+        "one-pocket"
       ]
     }
   ]
