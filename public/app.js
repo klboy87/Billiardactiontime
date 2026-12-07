@@ -1096,7 +1096,7 @@
       <p class="muted" style="font-size:.85em">Short links for bios (they keep the tags; until Dec 1 they open the Mosconi Cup page): <code>billiardactiontime.com/tt</code> (TikTok), <code>/ig</code> (Instagram), <code>/yt</code> (YouTube), <code>/fb</code> (Facebook).</p>`;
     app.innerHTML = `
       <div class="pagehead"><h1>Admin Dashboard</h1>
-        <span><a class="btn btn-out btn-sm" href="#/admin/activity">Automation Activity</a> <button class="btn btn-out btn-sm" id="logoutBtn">Log Out</button></span></div>
+        <span><a class="btn btn-out btn-sm" href="/admin/shotline/">Shot Line</a> <a class="btn btn-out btn-sm" href="#/admin/activity">Automation Activity</a> <button class="btn btn-out btn-sm" id="logoutBtn">Log Out</button></span></div>
       <h2 style="margin-top:0">Site Visitors</h2>
       <div class="stats">
         <div class="stat"><strong>${pv.daily}</strong><span>Today</span></div>
@@ -1227,7 +1227,22 @@
       <table class="t"><thead><tr><th>Started</th><th>Status</th><th>Fetched</th><th>Inserted</th><th>Updated</th><th>Removed</th></tr></thead>
       <tbody>${(summary.recentRuns || []).map(r => `<tr><td>${esc((r.started_at || '').replace('T', ' ').slice(0, 19))}</td><td>${esc(r.status)}</td><td>${r.fetched ?? 0}</td><td>${r.inserted ?? 0}</td><td>${r.updated ?? 0}</td><td>${r.removed ?? 0}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No sync runs yet.</td></tr>'}</tbody></table>`;
 
-    document.getElementById('logoutBtn').addEventListener('click', () => { localStorage.removeItem('bat_admin_token'); render(); });
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      const finish = () => { localStorage.removeItem('bat_admin_token'); render(); };
+      (async () => {
+        try { await fetch('/api/admin/logout', { method: 'POST', signal: AbortSignal.timeout(4000) }); } catch { /* still drop the local token */ }
+        try {
+          if (window.caches) {
+            const keys = await caches.keys();
+            await Promise.all(keys.filter(k => k.startsWith('shot-line')).map(k => caches.delete(k)));
+          }
+          if (navigator.serviceWorker) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.filter(r => r.scope.includes('/admin/shotline')).map(r => r.unregister()));
+          }
+        } catch { /* the server already rejected the cookie */ }
+      })().finally(finish);
+    });
     newsletterAdmin();
     mailAdmin();
     document.getElementById('syncBtn').addEventListener('click', async () => {

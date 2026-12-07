@@ -1,0 +1,53 @@
+{
+  "image": "table.jpg",
+  "width": 1080,
+  "height": 1440,
+  "tableSize": "9",
+  "filming": "end",
+  "pocketFit": "standard",
+  "corners": [
+    [
+      78.0,
+      1310.0
+    ],
+    [
+      1002.0,
+      1336.0
+    ],
+    [
+      848.0,
+      268.0
+    ],
+    [
+      236.0,
+      246.0
+    ]
+  ],
+  "cue": [
+    37.0,
+    24.0
+  ],
+  "object": [
+    26.0,
+    66.0
+  ],
+  "extras": [
+    [
+      11.0,
+      42.0
+    ],
+    [
+      44.0,
+      80.0
+    ],
+    [
+      16.0,
+      92.0
+    ],
+    [
+      42.0,
+      48.0
+    ]
+  ],
+  "note": "Original rendered table. Corners are the playing-surface pockets, in tap order."
+}

@@ -1,0 +1,329 @@
+import { useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { cutHeadline, difficultyLine, objectLegend, outcomeCopy } from "./engine/format.ts";
+import { SPEEDS, type ShotRead, type Speed, type Spin } from "./engine/shot.ts";
+import type { Filming, TableSizeId } from "./engine/table.ts";
+import { TABLE_SPECS } from "./engine/table.ts";
+
+export type Tool = "cue" | "object" | "extra" | "pocket";
+
+const STEPS = [
+  { title: "Near-left pocket", body: "Tap the corner closest to you, on your left." },
+  { title: "Near-right pocket", body: "Now the other near corner, on your right." },
+  { title: "Far-right pocket", body: "The far corner on your right." },
+  { title: "Far-left pocket", body: "The last corner. Far, and on your left." },
+];
+
+export function Panel({
+  calibrated,
+  corners,
+  calError,
+  onUndo,
+  onResetCorners,
+  filming,
+  onFilming,
+  tableSize,
+  onTableSize,
+  shot,
+  hasCue,
+  autoPocket,
+  onAuto,
+  tool,
+  onTool,
+  speed,
+  onSpeed,
+  spin,
+  onSpin,
+  frozen,
+  onFreeze,
+  onDetect,
+  detecting,
+  detectNote,
+  recording,
+  recordSeconds,
+  onRecord,
+  canRecord,
+}: {
+  calibrated: boolean;
+  corners: number;
+  calError: string;
+  onUndo: () => void;
+  onResetCorners: () => void;
+  filming: Filming;
+  onFilming: (filming: Filming) => void;
+  tableSize: TableSizeId;
+  onTableSize: (size: TableSizeId) => void;
+  shot: ShotRead | null;
+  hasCue: boolean;
+  autoPocket: boolean;
+  onAuto: () => void;
+  tool: Tool;
+  onTool: (tool: Tool) => void;
+  speed: Speed;
+  onSpeed: (speed: Speed) => void;
+  spin: Spin;
+  onSpin: (spin: Spin) => void;
+  frozen: boolean;
+  onFreeze: () => void;
+  onDetect: () => void;
+  detecting: boolean;
+  detectNote: string;
+  recording: boolean;
+  recordSeconds: number;
+  onRecord: () => void;
+  canRecord: boolean;
+}) {
+  if (!calibrated) {
+    const step = STEPS[Math.min(corners, 3)];
+    return (
+      <section className="panel cal" aria-label="Calibrate the table">
+        <p className="step">Corner {Math.min(corners + 1, 4)} of 4</p>
+        <h2>{corners >= 4 ? "Check the frame" : step.title}</h2>
+        <p>
+          {calError ||
+            (corners >= 4
+              ? "The white frame should sit on the cushions."
+              : step.body)}
+        </p>
+        <p>Go around the cloth in order. Near rail first.</p>
+        <div className="dots" aria-hidden="true">
+          {STEPS.map((_, index) => (
+            <i key={index} className={index < corners ? "on" : ""} />
+          ))}
+        </div>
+        <div className="choice-row" role="radiogroup" aria-label="Where you are standing" style={{ marginTop: 12 }}>
+          <button type="button" aria-pressed={filming === "end"} onClick={() => onFilming("end")}>
+            From the end
+          </button>
+          <button type="button" aria-pressed={filming === "side"} onClick={() => onFilming("side")}>
+            From the side
+          </button>
+          <button type="button" onClick={() => onTableSize(tableSize === "9" ? "8" : tableSize === "8" ? "7" : "9")}>
+            {TABLE_SPECS[tableSize].label} table
+          </button>
+        </div>
+        <div className="cal-actions">
+          <button className="text-btn" type="button" onClick={onUndo} disabled={corners === 0}>
+            Undo
+          </button>
+          <button className="text-btn" type="button" onClick={onResetCorners} disabled={corners === 0}>
+            Start over
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const headline = shot ? cutHeadline(shot) : null;
+  const outcome = shot ? outcomeCopy(shot) : null;
+  const tone = shot ? diffTone(shot) : "bad";
+  const spinName = spinNameOf(spin);
+
+  return (
+    <section className="panel" aria-label="Shot">
+      <div className="readout" data-testid="shot-read">
+        <div className="aim-wrap">
+          {shot ? <AimRing shot={shot} /> : <EmptyRing />}
+          <p className="aim-caption">Your view · aim at the ring</p>
+        </div>
+        <div>
+          {shot && headline ? (
+            <>
+              <p className="pocket-name">
+                {shot.pocket.name}
+                {autoPocket ? (
+                  <span className="auto-chip">Auto</span>
+                ) : (
+                  <button className="text-btn" type="button" onClick={onAuto}>
+                    Auto
+                  </button>
+                )}
+              </p>
+              <p className="cut">
+                <span className="cut-num" data-testid="cut-angle">
+                  {shot.wrongSide || shot.cutDeg > 100 ? "—" : headline.deg}
+                </span>
+                <span className="cut-rest">{shot.wrongSide ? "wrong side" : headline.rest}</span>
+              </p>
+              <p className="frac">{shot.wrongSide ? "Move the cue ball behind" : headline.frac}</p>
+              <p className="diff" data-tone={tone}>
+                {difficultyLine(shot)}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="pocket-name">No shot yet</p>
+              <p className="cut">
+                <span className="cut-num">{!hasCue ? "Cue" : "Ball"}</span>
+              </p>
+              <p className="frac">{!hasCue ? "Tap the cue ball." : "Tap the object ball."}</p>
+            </>
+          )}
+        </div>
+      </div>
+      {shot && outcome ? (
+        <div className="legend">
+          <span>
+            <i className={shot.enters && !shot.blocked ? "swatch gold" : "swatch red"} />
+            {objectLegend(shot)}
+          </span>
+          <span className={outcome.tone === "ok" ? "" : outcome.tone === "warn" ? "warn" : "bad"}>
+            <i className={outcome.tone === "bad" ? "swatch red" : "swatch dot"} />
+            {outcome.text}
+          </span>
+        </div>
+      ) : null}
+
+      <p className="speed-label">Speed</p>
+      <div className="speed" role="radiogroup" aria-label="Speed">
+        {SPEEDS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            data-testid={`speed-${option}`}
+            aria-pressed={speed === option}
+            onClick={() => onSpeed(option)}
+          >
+            {option[0].toUpperCase() + option.slice(1)}
+          </button>
+        ))}
+      </div>
+
+      <p className="spin-label">Tip</p>
+      <div className="spin-row">
+        <SpinPad spin={spin} onChange={onSpin} />
+        <div className="spin-meta">
+          <strong>{spinName.title}</strong>
+          <p>{spinName.detail}</p>
+          <button className="text-btn" type="button" onClick={() => onSpin({ x: 0, y: 0 })}>
+            Center · stun
+          </button>
+        </div>
+      </div>
+
+      <div className="tools" role="toolbar" aria-label="Place balls">
+        <ToolButton tool="cue" current={tool} onTool={onTool} label="Cue" />
+        <ToolButton tool="object" current={tool} onTool={onTool} label="Object" />
+        <ToolButton tool="extra" current={tool} onTool={onTool} label="Ball" />
+        <ToolButton tool="pocket" current={tool} onTool={onTool} label="Pocket" />
+        <button type="button" onClick={onDetect} disabled={detecting}>
+          {detecting ? "Looking" : "Find"}
+        </button>
+        <button type="button" onClick={onFreeze} aria-pressed={frozen}>
+          {frozen ? "Live" : "Hold"}
+        </button>
+        {canRecord ? (
+          <button type="button" onClick={onRecord} aria-pressed={recording}>
+            {recording ? `${recordSeconds}s` : "Rec"}
+          </button>
+        ) : null}
+      </div>
+      <p className="note">{detectNote}</p>
+    </section>
+  );
+}
+
+function ToolButton({
+  tool,
+  current,
+  onTool,
+  label,
+}: {
+  tool: Tool;
+  current: Tool;
+  onTool: (tool: Tool) => void;
+  label: string;
+}) {
+  return (
+    <button type="button" aria-pressed={current === tool} onClick={() => onTool(tool)}>
+      {label}
+    </button>
+  );
+}
+
+function AimRing({ shot }: { shot: ShotRead }) {
+  const bad = !shot.enters || shot.scratches || Boolean(shot.blocked) || shot.wrongSide;
+  const theta = (Math.min(shot.cutDeg, 80) * Math.PI) / 180;
+  const offset = Math.sin(theta) * 2;
+  const side = shot.direction === "left" ? -1 : shot.direction === "right" ? 1 : 0;
+  const radius = 28;
+  const cx = 46;
+  const cy = 46;
+  const mx = cx + side * Math.min(offset, 1.45) * radius;
+  const tone = bad ? "#ff5d6c" : "#f0c14d";
+  return (
+    <svg className="aim-ring" viewBox="0 0 92 92" aria-hidden="true">
+      <circle cx={cx} cy={cy} r={radius} fill={bad ? "rgba(255,93,108,0.16)" : "rgba(240,193,77,0.16)"} stroke={tone} strokeWidth="2" />
+      <circle cx={mx} cy={cy} r="11" fill="none" stroke={tone} strokeWidth="1.6" strokeDasharray="2 2.5" />
+      <path d={`M ${mx - 5} ${cy} H ${mx + 5} M ${mx} ${cy - 5} V ${cy + 5}`} stroke={tone} strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function EmptyRing() {
+  return (
+    <svg className="aim-ring" viewBox="0 0 92 92" aria-hidden="true">
+      <circle cx="46" cy="46" r="28" fill="none" stroke="rgba(244,239,228,0.35)" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function SpinPad({ spin, onChange }: { spin: Spin; onChange: (spin: Spin) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  function update(event: ReactPointerEvent<HTMLDivElement>) {
+    const el = ref.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const radius = rect.width / 2 - 10;
+    let x = (event.clientX - (rect.left + rect.width / 2)) / radius;
+    let y = -(event.clientY - (rect.top + rect.height / 2)) / radius;
+    const mag = Math.hypot(x, y);
+    if (mag > 1) {
+      x /= mag;
+      y /= mag;
+    }
+    onChange({ x, y });
+  }
+  return (
+    <div
+      className="spin-pad"
+      ref={ref}
+      data-testid="spin-pad"
+      role="slider"
+      aria-label="Cue tip. Up is follow, down is draw, left and right are english."
+      aria-valuemin={-1}
+      aria-valuemax={1}
+      aria-valuenow={Number(spin.y.toFixed(2))}
+      aria-valuetext={spinNameOf(spin).title}
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        update(event);
+      }}
+      onPointerMove={(event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) update(event);
+      }}
+    >
+      <i className="spin-dot" style={{ left: `${50 + spin.x * 36}%`, top: `${50 - spin.y * 36}%` }} />
+    </div>
+  );
+}
+
+function spinNameOf(spin: Spin): { title: string; detail: string } {
+  const follow = spin.y > 0.18 ? "Follow" : spin.y < -0.18 ? "Draw" : "Stun";
+  const side = spin.x > 0.18 ? "right english" : spin.x < -0.18 ? "left english" : "no side english";
+  const detail =
+    follow === "Stun" && side === "no side english"
+      ? "Centered tip. The cue ball leaves on the 90° tangent."
+      : follow === "Follow"
+        ? "Top hits bend the cue ball forward of the tangent."
+        : follow === "Draw"
+          ? "Low hits bend the cue ball back from the tangent."
+          : "Side english changes the rebound off a rail.";
+  return { title: side === "no side english" ? follow : `${follow}, ${side}`, detail };
+}
+
+function diffTone(shot: ShotRead): "easy" | "medium" | "hard" | "bad" {
+  if (!shot.enters || shot.blocked || shot.wrongSide || shot.overlapping) return "bad";
+  if (shot.difficulty === "Easy") return "easy";
+  if (shot.difficulty === "Medium") return "medium";
+  return "hard";
+}

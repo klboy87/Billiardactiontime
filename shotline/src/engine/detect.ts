@@ -1,0 +1,195 @@
+import { pointInQuad } from "./homography.ts";
+import type { Vec2 } from "./vec.ts";
+
+export type Raster = {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+};
+
+export type DetectedBall = {
+  image: Vec2;
+  r: number;
+  score: number;
+  cueLikely: boolean;
+  luma: number;
+};
+
+/**
+ * Best-effort ball finder. Gradient Hough circles, the same family of
+ * detector as OpenCV's HoughCircles, limited to the calibrated table and to
+ * the radius the homography predicts for a 2.25 in ball. It is easily fooled
+ * by pockets, prints, and glare, so every result is meant to be dragged.
+ */
+export function detectBalls(raster: Raster, quad: readonly Vec2[], radiusPx: number): DetectedBall[] {
+  const radius = Math.max(5, Math.min(radiusPx, 90));
+  const targetR = 12;
+  const scale = Math.max(0.18, Math.min(1, targetR / radius));
+  const w = Math.max(24, Math.round(raster.width * scale));
+  const h = Math.max(24, Math.round(raster.height * scale));
+  const gray = new Float32Array(w * h);
+  const mask = new Uint8Array(w * h);
+
+  for (let y = 0; y < h; y++) {
+    const sy = Math.min(raster.height - 1, Math.round(y / scale));
+    for (let x = 0; x < w; x++) {
+      const sx = Math.min(raster.width - 1, Math.round(x / scale));
+      const i = (sy * raster.width + sx) * 4;
+      const r = raster.data[i];
+      const g = raster.data[i + 1];
+      const b = raster.data[i + 2];
+      gray[y * w + x] = 0.299 * r + 0.587 * g + 0.114 * b;
+      mask[y * w + x] = pointInQuad({ x: sx, y: sy }, quad) ? 1 : 0;
+    }
+  }
+
+  const blurred = boxBlur(gray, w, h);
+  const rScaled = Math.max(4, radius * scale);
+  const radii = uniqueInts([rScaled * 0.88, rScaled, rScaled * 1.12].map((r) => Math.max(3, Math.round(r))));
+  const acc = new Float32Array(w * h);
+  const edge = Math.max(radii[radii.length - 1] + 2, 6);
+
+  for (let y = edge; y < h - edge; y++) {
+    for (let x = edge; x < w - edge; x++) {
+      if (!mask[y * w + x]) continue;
+      const s = sobel(blurred, w, x, y);
+      const mag = Math.hypot(s.gx, s.gy);
+      if (mag < 22) continue;
+      const inv = 1 / mag;
+      const nx = s.gx * inv;
+      const ny = s.gy * inv;
+      for (const r of radii) {
+        vote(acc, w, h, x + nx * r, y + ny * r, mag);
+        vote(acc, w, h, x - nx * r, y - ny * r, mag);
+      }
+    }
+  }
+
+  const smooth = boxBlur(acc, w, h);
+  const peaks: { x: number; y: number; score: number }[] = [];
+  let maxScore = 0;
+  for (let i = 0; i < smooth.length; i++) if (smooth[i] > maxScore) maxScore = smooth[i];
+  const floor = Math.max(28, maxScore * 0.38);
+  const nms = Math.max(4, Math.round(rScaled * 0.7));
+
+  for (let y = edge; y < h - edge; y++) {
+    for (let x = edge; x < w - edge; x++) {
+      const score = smooth[y * w + x];
+      if (score < floor || !mask[y * w + x]) continue;
+      let local = true;
+      for (let yy = y - 1; yy <= y + 1 && local; yy++) {
+        for (let xx = x - 1; xx <= x + 1; xx++) {
+          if (xx === x && yy === y) continue;
+          if (smooth[yy * w + xx] > score) local = false;
+        }
+      }
+      if (!local) continue;
+      peaks.push({ x, y, score });
+    }
+  }
+  peaks.sort((a, b) => b.score - a.score);
+
+  const kept: { x: number; y: number; score: number }[] = [];
+  for (const peak of peaks) {
+    if (kept.some((k) => (k.x - peak.x) ** 2 + (k.y - peak.y) ** 2 < nms * nms)) continue;
+    kept.push(peak);
+    if (kept.length === 8) break;
+  }
+
+  return kept.map((peak) => {
+    const ix = peak.x / scale;
+    const iy = peak.y / scale;
+    const color = sampleDisc(raster, ix, iy, radius * 0.55);
+    return {
+      image: { x: ix, y: iy },
+      r: radius,
+      score: peak.score,
+      cueLikely: color.luma > 165 && color.sat < 0.28,
+      luma: color.luma,
+    };
+  });
+}
+
+function sobel(src: Float32Array, w: number, x: number, y: number): { gx: number; gy: number } {
+  const i = (yy: number, xx: number) => src[yy * w + xx];
+  const gx =
+    -i(y - 1, x - 1) +
+    i(y - 1, x + 1) +
+    -2 * i(y, x - 1) +
+    2 * i(y, x + 1) +
+    -i(y + 1, x - 1) +
+    i(y + 1, x + 1);
+  const gy =
+    -i(y - 1, x - 1) -
+    2 * i(y - 1, x) -
+    i(y - 1, x + 1) +
+    i(y + 1, x - 1) +
+    2 * i(y + 1, x) +
+    i(y + 1, x + 1);
+  return { gx, gy };
+}
+
+function vote(acc: Float32Array, w: number, h: number, x: number, y: number, weight: number) {
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  if (x0 < 1 || y0 < 1 || x0 + 1 >= w || y0 + 1 >= h) return;
+  const fx = x - x0;
+  const fy = y - y0;
+  acc[y0 * w + x0] += weight * (1 - fx) * (1 - fy);
+  acc[y0 * w + x0 + 1] += weight * fx * (1 - fy);
+  acc[(y0 + 1) * w + x0] += weight * (1 - fx) * fy;
+  acc[(y0 + 1) * w + x0 + 1] += weight * fx * fy;
+}
+
+function boxBlur(src: Float32Array, w: number, h: number): Float32Array {
+  const out = new Float32Array(src.length);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sum = 0;
+      let n = 0;
+      for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) {
+        for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) {
+          sum += src[yy * w + xx];
+          n++;
+        }
+      }
+      out[y * w + x] = sum / n;
+    }
+  }
+  return out;
+}
+
+function sampleDisc(raster: Raster, cx: number, cy: number, rad: number): { luma: number; sat: number } {
+  let n = 0;
+  let rSum = 0;
+  let gSum = 0;
+  let bSum = 0;
+  const r0 = Math.max(1, Math.round(rad));
+  const x1 = Math.max(0, Math.floor(cx - r0));
+  const x2 = Math.min(raster.width - 1, Math.ceil(cx + r0));
+  const y1 = Math.max(0, Math.floor(cy - r0));
+  const y2 = Math.min(raster.height - 1, Math.ceil(cy + r0));
+  for (let y = y1; y <= y2; y++) {
+    for (let x = x1; x <= x2; x++) {
+      if ((x - cx) ** 2 + (y - cy) ** 2 > r0 * r0) continue;
+      const i = (y * raster.width + x) * 4;
+      rSum += raster.data[i];
+      gSum += raster.data[i + 1];
+      bSum += raster.data[i + 2];
+      n++;
+    }
+  }
+  if (!n) return { luma: 0, sat: 1 };
+  const r = rSum / n;
+  const g = gSum / n;
+  const b = bSum / n;
+  const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const sat = max < 1 ? 0 : (max - min) / max;
+  return { luma, sat };
+}
+
+function uniqueInts(values: number[]): number[] {
+  return [...new Set(values)];
+}

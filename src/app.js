@@ -44,6 +44,7 @@ import * as BR from './brackets.js';
 import * as TS from './trickshots.js';
 import * as PL from './play.js';
 import * as GR from './gear.js';
+import * as SL from './shotline.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4', '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
@@ -255,6 +256,19 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     let x;
     // www.billiardactiontime.com -> billiardactiontime.com (one address for visitors and search engines).
     if (/^www\./i.test(req.headers.host || '') && /^https:\/\/(?!www\.)/.test(cfg.publicUrl)) { res.writeHead(301, { Location: cfg.publicUrl + req.url, 'Cache-Control': 'public, max-age=86400', 'Strict-Transport-Security': 'max-age=31536000' }); return res.end(); }
+
+    // Private admin tool. Same gate as /api/admin: no token, no files. Checked before the public
+    // static handler so nothing under this path can be served from public/.
+    if (SL.isShotlinePath(p)) {
+      const secure = cfg.publicUrl.startsWith('https://');
+      if (!cfg.adminToken) throw new HttpError(403, 'Admin is disabled until ADMIN_TOKEN is set');
+      if (!tokenOk(req, cfg.adminToken) && !SL.cookieOk(req, db, cfg.adminToken)) throw new HttpError(401, 'Invalid admin token');
+      const headers = { ...SL.privateHeaders(), 'Set-Cookie': SL.sessionCookie(db, cfg.adminToken, { secure }) };
+      if (m !== 'GET' && m !== 'HEAD') return json(req, res, 404, { error: 'Not found' }, headers);
+      const file = SL.resolveFile(p);
+      if (!file) return json(req, res, 404, { error: 'Not found' }, headers);
+      return send(req, res, 200, fs.readFileSync(file), { 'Content-Type': SL.contentType(file), ...headers });
+    }
 
     if (m === 'GET' && p === '/api/health') return json(req, res, 200, { ok: true });
 
@@ -610,8 +624,16 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
       return json(req, res, 404, { error: 'Not found' });
     }
 
+    // Clears the tool session. Does not require the bearer: it only drops a cookie, it does not grant access.
+    if (m === 'POST' && p === '/api/admin/logout') {
+      try { SL.endSession(db); } catch { /* still tell the browser to drop the cookie */ }
+      return json(req, res, 200, { ok: true }, { 'Cache-Control': 'no-store', 'Set-Cookie': SL.clearCookie({ secure: cfg.publicUrl.startsWith('https://') }) });
+    }
+
     if (p.startsWith('/api/admin/')) {
       admin(req);
+      // Lets the dashboard link open the tool: the browser will send this cookie on /admin/shotline only.
+      if (cfg.adminToken) res.setHeader('Set-Cookie', SL.sessionCookie(db, cfg.adminToken, { secure: cfg.publicUrl.startsWith('https://') }));
       if (m === 'GET' && p === '/api/admin/auctions') return json(req, res, 200, { auctions: A.allAuctions(db) });
       if ((x = p.match(/^\/api\/admin\/auctions\/([A-Za-z0-9]{4,10})\/(delete|restore|purge)$/)) && m === 'POST') {
         const a = A.getAuction(db, x[1]);

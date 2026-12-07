@@ -1,0 +1,17 @@
+{
+  "name": "Shot Line",
+  "short_name": "Shot Line",
+  "description": "See the shot before you shoot. A Billiard Action Time tool for the live table.",
+  "id": "/admin/shotline/",
+  "start_url": "/admin/shotline/",
+  "scope": "/admin/shotline/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090b0d",
+  "theme_color": "#090b0d",
+  "icons": [
+    { "src": "/admin/shotline/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/admin/shotline/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/admin/shotline/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
