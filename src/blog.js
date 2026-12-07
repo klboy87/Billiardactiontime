@@ -78,10 +78,68 @@ function load() {
 
 export const POSTS = load();
 
+// "Learn pool" start-here hub (/learn-pool/, Grok list item 44): the beginner guides in a sensible order.
+// [section title, intro, [[slug, one-line summary], ...]]. Slugs that don't exist are skipped. No affiliate links here.
+const LEARN = [
+  ['1. Rules and the basics', 'Start here: what the balls mean, how the main games work and how to behave at the table.', [
+    ['pool-ball-numbers-and-colors-explained-solids-stripes-guide', 'Solids, stripes and the 8 ball in one minute.'],
+    ['8-ball-rules-explained-beginners-guide-open-table-called-pockets', 'The rules of the game most people play first.'],
+    ['8-ball-vs-9-ball-vs-10-ball-differences', 'How the three main games differ.'],
+    ['how-to-rack-pool-balls-8-ball-9-ball-10-ball', 'Set up a tight, legal rack for each game.'],
+    ['pool-fouls-explained-common-fouls-ball-in-hand', 'Common fouls and what ball in hand means.'],
+    ['bar-pool-rules-house-rules-coin-operated-table-beginners-guide', 'House rules you will meet on a bar table.'],
+    ['pool-etiquette-10-unwritten-rules', 'The unwritten rules every player should know.'],
+    ['pool-terms-glossary-billiards-slang-for-beginners', 'Plain-English meanings of pool slang.'],
+  ]],
+  ['2. Aiming', 'How to see the shot and hit the right spot on the object ball.', [
+    ['ghost-ball-aiming-pool-beginners-guide', 'The simplest aiming method for new players.'],
+    ['how-to-shoot-cut-shots-in-pool-ghost-ball-beginners-guide', 'Make thin and thick cuts more often.'],
+    ['pool-bank-shots-for-beginners-diamond-system', 'Bank shots and using the diamonds.'],
+    ['kick-shots-in-pool-beginners-guide-mirror-method', 'Kick out of a snooker with the mirror method.'],
+  ]],
+  ['3. Stroke and cue ball control', 'A steady grip, bridge and stroke, then making the cue ball go where you want.', [
+    ['how-to-hold-a-pool-cue-grip-hand-beginners-guide', 'A light, steady grip.'],
+    ['how-to-build-a-solid-pool-bridge-and-stance', 'A solid bridge and a balanced stance.'],
+    ['how-to-shoot-a-straight-pool-stroke-beginners-guide', 'Four steps and three drills for a straight stroke.'],
+    ['pool-speed-control-how-hard-to-hit-cue-ball-beginners', 'How hard to hit the cue ball.'],
+    ['pool-spin-explained-follow-draw-english-beginners', 'Follow, draw and English explained.'],
+    ['pool-position-play-cue-ball-control-beginners', 'Leave yourself an easy next shot.'],
+    ['how-to-break-in-pool-8-ball-9-ball-tips', 'A better break in 8-ball and 9-ball.'],
+    ['pool-pre-shot-routine-play-more-consistent', 'Five steps to more consistent shots.'],
+    ['5-solo-pool-drills-to-improve-fast', 'Twenty-minute practice drills you can do alone.'],
+  ]],
+  ['4. Equipment', 'Cues, tips, tables and keeping them in good shape.', [
+    ['how-to-choose-your-first-pool-cue', 'Weight, tip and budget for a first cue.'],
+    ['pool-cue-tips-explained-soft-medium-hard-nickel-dime', 'Soft, medium or hard tip: what changes.'],
+    ['how-to-care-for-your-pool-cue-chalk-tip-storage', 'Chalk, tip and storage care.'],
+    ['how-to-use-a-mechanical-bridge-pool-rake-beginners-guide', 'When and how to use the rake.'],
+    ['pool-table-sizes-explained-7-8-9-foot', '7, 8 and 9-foot tables compared.'],
+    ['buying-a-home-pool-table-size-room-cloth-slate-beginners-guide', 'Room size, cloth and slate for a home table.'],
+    ['how-to-clean-a-pool-table-cloth-rails-balls-care-guide', 'Clean the cloth, rails and balls.'],
+  ]],
+  ['5. History and the pros', 'Where the game came from and who to watch.', [
+    ['history-of-pool-and-billiards-from-lawn-game-to-pro-tour', 'From a lawn game to the pro tour.'],
+    ['pool-vs-snooker-vs-carom-billiards-differences-explained', 'Pool, snooker and carom side by side.'],
+    ['efren-reyes-the-magician-pool-legend-beginners-guide', 'Why Efren Reyes is called the Magician.'],
+  ]],
+];
+export const LEARN_PATH = '/learn-pool/';
+export function learnPoolPage(cfg) {
+  const bySlug = new Map(POSTS.map(p => [p.slug, p]));
+  const secs = LEARN.map(([h, intro, items]) => [h, intro, items.filter(([s]) => bySlug.has(s))]).filter(([, , items]) => items.length);
+  const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> <span>/</span> <a href="/blog/">Blog</a> <span>/</span> <span>Learn pool</span></nav>
+  <div class="pagehead"><h1>Learn Pool: Start Here</h1><p>New to pool? Read these beginner guides in order: rules first, then aiming, stroke, equipment and a little history.</p></div>
+  ${secs.map(([h, intro, items]) => `<section class="sec" style="margin:18px 0"><h2>${esc(h)}</h2><p class="muted">${esc(intro)}</p><ol class="seo-list">${items.map(([s, line]) => `<li><a href="/blog/${s}"><b>${esc(bySlug.get(s).title)}</b></a><br><span class="muted">${esc(line)}</span></li>`).join('')}</ol></section>`).join('')}
+  <p style="margin-top:18px"><a href="/guides/">More pool guides →</a> · <a href="/blog/">All blog posts →</a></p>${FUNNEL}`;
+  const ld = { '@context': 'https://schema.org', '@type': 'ItemList', name: 'Learn pool: beginner guides in order', itemListElement: secs.flatMap(([, , items]) => items).map(([s], i) => ({ '@type': 'ListItem', position: i + 1, url: `${cfg.publicUrl}/blog/${s}`, name: bySlug.get(s).title })) };
+  return layout(cfg, { title: 'Learn Pool: Beginner Guides in Order | Billiard Action Time', description: 'New to pool? Start here: our beginner guides in order, from rules and aiming to stroke, cue ball control, equipment and pool history.', path: LEARN_PATH, body, jsonld: [ld] });
+}
+
 export function blogIndexPage(cfg) {
   const list = POSTS.length ? `<ul class="seo-list" style="list-style:none;padding:0;display:grid;gap:18px">${POSTS.map(p => `<li class="card" style="padding:14px 18px">${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy" style="max-width:100%;border-radius:8px;margin-bottom:8px">` : ''}<a href="/blog/${p.slug}"><b style="font-size:20px">${esc(p.title)}</b></a><br><small class="muted">${niceDate(p.date)}</small><br><span class="muted">${esc(p.description)}</span></li>`).join('')}</ul>` : '<p class="muted">No posts yet. Check back soon.</p>';
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> <span>/</span> <span>Blog</span></nav>
-  <div class="pagehead"><h1>Pool News &amp; Blog</h1><p>Pool news, tournament recaps and stories from Billiard Action Time. Newest first.</p></div>${featuredVideoHtml()}${list}
+  <div class="pagehead"><h1>Pool News &amp; Blog</h1><p>Pool news, tournament recaps and stories from Billiard Action Time. Newest first.</p></div>
+  <p class="card" style="margin:0 0 14px;padding:10px 14px;border:2px solid #c9a227;font-weight:700"><a href="${LEARN_PATH}">New to pool? Start here: our beginner guides in order →</a></p>${featuredVideoHtml()}${list}
   <p style="margin-top:18px"><a href="/guides/">Pool guides →</a> · <a href="/this-weekend/">Tournaments this weekend →</a></p>`;
   return layout(cfg, { title: 'Pool News & Blog | Billiard Action Time', description: 'Pool news, tournament recaps and stories from Billiard Action Time.', path: '/blog/', body,
     jsonld: [{ '@context': 'https://schema.org', '@type': 'Blog', name: 'Billiard Action Time Blog', url: `${cfg.publicUrl}/blog/`, blogPost: POSTS.slice(0, 20).map(p => ({ '@type': 'BlogPosting', headline: p.title, url: `${cfg.publicUrl}/blog/${p.slug}`, datePublished: p.date })) }] });
