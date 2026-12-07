@@ -1,6 +1,6 @@
 {
- "lastUpdated": "Dec 6, 2026, 7:40 PM ET",
- "checkedAt": "2026-12-07T02:20:00Z",
+ "lastUpdated": "Dec 7, 2026, 8:40 AM ET",
+ "checkedAt": "2026-12-07T14:20:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -152,7 +152,7 @@
   },
   {
    "title": "26 Sevilla Open results Dec 5-7",
-   "status": "Dec 6 ~9:15 PM ET: Inside Spin, Action Rack and the live page still could not be opened from this run (fetch blocked), so no two-source check; nothing posted. Dec 7 runs to retry; final ~3 PM ET"
+   "status": "Dec 7 ~9:20 AM ET: result pages still could not be opened from this run, so no names posted; box now says the final is today (commit 5734b73). Later runs: champion once two sources agree"
   },
   {
    "title": "31 Sevilla 'what's at stake' line + /sevilla short link",
@@ -200,7 +200,7 @@
   },
   {
    "title": "43 Confirm Railway watch-path fix holds through Dec 8, then drop manual redeploy step",
-   "status": "Dec 6 ~9:15 PM ET: every push since the fix deployed on its own, incl. 0b52253 (learn-pool); keep watching to Dec 8"
+   "status": "Dec 7 AM: 5734b73 deployed on its own (Railway SUCCESS in ~35 s); keep watching to Dec 8"
   },
   {
    "title": "HOLD note: pop-up turned on site-wide (2c20f94/54074cc) - Jory asked to confirm",
@@ -209,6 +209,14 @@
   {
    "title": "44 /learn-pool/ start-here hub (beginner guides in order, blog + footer links, sitemap)",
    "status": "done Dec 6 PM (commit 0b52253): 31 guides in 5 sections, no affiliate links"
+  },
+  {
+   "title": "45 Link /learn-pool/ from the home page",
+   "status": "done Dec 7 AM (commit 5734b73): \"New to pool? Start here\" line under the hero and in the plain-HTML home intro"
+  },
+  {
+   "title": "26a Sevilla box: fresh line saying the final is today",
+   "status": "done Dec 7 AM (commit 5734b73); says Monday Dec 7 (Grok wrote Sunday, but Dec 7 is a Monday)"
   }
  ]
 }
