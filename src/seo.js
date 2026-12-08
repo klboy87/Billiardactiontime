@@ -30,10 +30,13 @@ function index(db) {
   // Collapse duplicate listings of the same event (same day, same room, same words in the name,
   // e.g. "Friday Night Friday Night 8 Ball" vs "Friday Night 8 Ball"): one page, the others redirect to it.
   const words = n => [...new Set(String(n || '').toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean))].sort().join(' ');
-  const room = v => `${slugify(String(v.name || '').replace(/['’]/g, ''))}|${slugify(v.city)}|${v.state}`;
+  // Same room under a name variant ("Paolino's Sports Pub" vs "Paolino's Sports Pub & Grub") counts as one room.
+  const ROOM_GENERIC = /\b(billiards?|bar|grill|grub|eatery|bistro|and|the|sports?|pub|lounge|club|room|pool|hall|cafe|saloon|tavern|restaurant|n|inc|llc)\b|[^a-z0-9 ]/g;
+  const roomKey = v => { const c = String(v.name || '').toLowerCase().replace(/['’]/g, '').replace(/&/g, ' ').replace(ROOM_GENERIC, ' ').replace(/\s+/g, ' ').trim();
+    return `${c || slugify(String(v.name || '').replace(/['’]/g, ''))}|${slugify(v.city)}|${v.state}`; };
   const firstOf = new Map(), dupeOf = new Map();
   for (const t of [...listed].sort((a, b) => a.id - b.id)) {
-    const k = `${t.date}|${room(t.venue)}|${words(t.name)}`;
+    const k = `${t.date}|${roomKey(t.venue)}|${words(t.name)}`;
     if (firstOf.has(k)) dupeOf.set(t.id, firstOf.get(k)); else firstOf.set(k, t.id);
   }
   const all = listed.filter(t => !dupeOf.has(t.id));
@@ -43,16 +46,19 @@ function index(db) {
     if (bySlug.has(s)) s = `${s}-${t.id}`;             // same name, place and day: keep both addressable
     bySlug.set(s, t.id); pathById.set(t.id, `/tournament/${s}`);
   }
-  for (const [dup, keep] of dupeOf) pathById.set(dup, pathById.get(keep));
+  // A duplicate's own old address 301s to the page that was kept.
+  const dupSlugs = new Map();
+  for (const [dup, keep] of dupeOf) {
+    pathById.set(dup, pathById.get(keep));
+    const s = baseSlug(listed.find(t => t.id === dup));
+    if (!bySlug.has(s)) dupSlugs.set(s, keep);
+  }
   // The same pool room sometimes exists twice (slightly different address). Treat same name + city + state
   // as one room: one venue page, at the lowest id, listing all of its tournaments.
-  const ROOM_GENERIC = /\b(billiards?|bar|grill|and|the|sports?|pub|lounge|club|room|pool|hall|cafe|saloon|tavern|restaurant|n)\b|[^a-z0-9 ]/g;
-  const roomKey = v => { const c = String(v.name || '').toLowerCase().replace(/['’]/g, '').replace(ROOM_GENERIC, ' ').replace(/\s+/g, ' ').trim();
-    return `${c || slugify(String(v.name || '').replace(/['’]/g, ''))}|${slugify(v.city)}|${v.state}`; };
   const primaryVenue = new Map(), roomIds = new Map();
   for (const t of all) { const k = roomKey(t.venue); if (!roomIds.has(k)) roomIds.set(k, new Set()); roomIds.get(k).add(t.venue.id); }
   for (const ids of roomIds.values()) { const p = Math.min(...ids); for (const id of ids) primaryVenue.set(id, p); }
-  cache = { at: Date.now(), all, bySlug, pathById, byId: new Map(all.map(t => [t.id, t])), primaryVenue, featured: D.featuredIds(db) };
+  cache = { at: Date.now(), all, bySlug, dupSlugs, pathById, byId: new Map(all.map(t => [t.id, t])), primaryVenue, featured: D.featuredIds(db) };
   return cache;
 }
 export function invalidate() { cache = null; }
@@ -80,7 +86,7 @@ function baseSlug(t) {
 export const tournamentPath = (db, t) => index(db).pathById.get(t.id) || `/tournament/${baseSlug(t)}-${t.id}`;
 export function findTournamentBySlug(db, slug) {
   const ix = index(db);
-  const id = ix.bySlug.get(slug) ?? (slug.match(/-(\d+)$/) && ix.byId.has(Number(slug.match(/-(\d+)$/)[1])) ? Number(slug.match(/-(\d+)$/)[1]) : null);
+  const id = ix.bySlug.get(slug) ?? ix.dupSlugs.get(slug) ?? (slug.match(/-(\d+)$/) && ix.byId.has(Number(slug.match(/-(\d+)$/)[1])) ? Number(slug.match(/-(\d+)$/)[1]) : null);
   return id != null ? ix.byId.get(id) : null;
 }
 
