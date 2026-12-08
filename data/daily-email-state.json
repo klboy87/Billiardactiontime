@@ -141,7 +141,9 @@
     "how-to-bank-in-pool",
     "scotch-doubles",
     "30-day-pool-training-plan",
-    "one-pocket"
+    "one-pocket",
+    "how-to-improve-your-pool-stroke",
+    "straight-pool-rules"
   ],
   "log": [
     {
@@ -275,6 +277,13 @@
       "picks": [
         "30-day-pool-training-plan",
         "one-pocket"
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "picks": [
+        "how-to-improve-your-pool-stroke",
+        "straight-pool-rules"
       ]
     }
   ]
