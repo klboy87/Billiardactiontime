@@ -93,6 +93,22 @@ describe("kick reflection", () => {
     expect(path!.points.length).toBeGreaterThan(2);
   });
 
+  it("skips a solved kick that runs through a marked ball", () => {
+    const start = { x: 25, y: 40 };
+    const end = { x: 20, y: 70 };
+    const open = solveKick(table({ start, end }), 1);
+    expect(open.length).toBeGreaterThan(0);
+    const rail = open[0].hits[0].rail;
+    const mid = {
+      x: (start.x + open[0].hits[0].contact.x) / 2,
+      y: (start.y + open[0].hits[0].contact.y) / 2,
+    };
+    const blocked = solveKick(table({ start, end, balls: [mid] }), 1);
+    expect(blocked.find((path) => path.hits[0]?.rail === rail)).toBeUndefined();
+    const ignored = solveKick(table({ start, end, balls: [mid], ignoreBalls: true }), 1);
+    expect(ignored.some((path) => path.hits[0]?.rail === rail)).toBe(true);
+  });
+
   it("flags a pocket and a ball, and ignore-balls drops only the ball", () => {
     const start = { x: 25, y: 30 };
     const corner = pockets.find((pocket) => pocket.id === "far-left")!;

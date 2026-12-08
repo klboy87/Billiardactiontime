@@ -275,9 +275,10 @@ describe("bank reflection", () => {
       input({ object: { x: 20, y: 20 }, pocket, pockets: [pocket], extras: [mid] }),
       "right",
     );
-    expect(blocked.ok).toBe(false);
-    if (blocked.ok) return;
-    expect(blocked.reason).toBe("blocked");
+    expect(blocked.ok).toBe(true);
+    if (!blocked.ok) return;
+    expect(blocked.path.ballHit).not.toBeNull();
+    expect(blocked.path.warning).toMatch(/Hits a ball/);
   });
 
   it("drops a rail whose line into the ghost crosses another ball, and still offers the open rails", () => {
@@ -293,9 +294,10 @@ describe("bank reflection", () => {
       if (!path.slid) expect(path.offRailDeg).toBeCloseTo(path.intoRailDeg, 4);
       expect(path.diamonds).toBeGreaterThan(0);
       expect(path.diamonds).toBeLessThan(8);
-      expect(path.aimBlocked).toBe(false);
+      expect(path.ballHit).toBeNull();
     }
-    const open = paths[0];
+    expect(paths[0].aimBlocked).toBe(false);
+    const open = paths.find((path) => !path.aimBlocked) ?? paths[0];
     expect(open.ghost).not.toBeNull();
     expect(dist(open.ghost!, open.object)).toBeCloseTo(2.25, 5);
     expect(dist(open.ghost!, ghostBall(open.object, open.contact))).toBeLessThan(1e-6);
@@ -312,7 +314,9 @@ describe("bank reflection", () => {
         extras: [onTheGhost],
       }),
     );
-    expect(again.some((path) => path.rail === open.rail)).toBe(false);
+    const blockedRail = again.find((path) => path.rail === open.rail);
+    expect(blockedRail?.aimBlocked).toBe(true);
+    expect(blockedRail?.warning).toMatch(/Hits a ball/);
   });
 
   it("bends only the leave when the short/long correction is on", () => {
@@ -391,5 +395,16 @@ describe("Jory's banks", () => {
       }),
     );
     expect(offered.some((path) => path.rail === "near")).toBe(true);
+  });
+
+  it("marks a bank whose contact is within a diamond of the pocket", () => {
+    const hit = evaluateRail(
+      input({ object: { x: 8, y: 70 }, cue: { x: 22, y: 40 }, pocket: farLeft }),
+      "left",
+    );
+    expect(hit.ok).toBe(true);
+    if (!hit.ok) return;
+    expect(hit.path.diamondsFromPocket).toBeLessThan(1.05);
+    expect(hit.path.shallow).toBe(true);
   });
 });

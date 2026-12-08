@@ -79,6 +79,8 @@ export function Panel({
   recordSeconds,
   onRecord,
   canRecord,
+  editingCorners,
+  onEditCorners,
 }: {
   calibrated: boolean;
   corners: number;
@@ -138,6 +140,8 @@ export function Panel({
   recordSeconds: number;
   onRecord: () => void;
   canRecord: boolean;
+  editingCorners: boolean;
+  onEditCorners: () => void;
 }) {
   const [controlsOpen, setControlsOpen] = useState(false);
   if (!calibrated) {
@@ -179,6 +183,9 @@ export function Panel({
           <button className="text-btn" type="button" onClick={onResetCorners} disabled={corners === 0}>
             Start over
           </button>
+          <button className="text-btn" type="button" data-testid="adjust-corners" onClick={onEditCorners}>
+            Adjust
+          </button>
         </div>
       </section>
     );
@@ -194,6 +201,7 @@ export function Panel({
 
   return (
     <section className={`panel ${controlsOpen ? "open" : "compact"}`} aria-label="Shot">
+      <div className="panel-fixed">
       <button
         className="sheet-handle"
         type="button"
@@ -242,6 +250,15 @@ export function Panel({
       <div className="panel-actions">
         <button className="text-btn" type="button" data-testid="undo-balls" onClick={onUndoBalls}>Undo</button>
         <button className="text-btn" type="button" data-testid="reset-balls" onClick={onResetBalls}>Reset</button>
+        <button className="text-btn" type="button" data-testid="find-balls" onClick={onDetect} disabled={detecting}>
+          {detecting ? "Looking" : "Find balls"}
+        </button>
+        <button className="text-btn" type="button" data-testid="add-ball" aria-pressed={tool === "extra"} onClick={() => onTool("extra")}>
+          Add ball
+        </button>
+        <button className="text-btn" type="button" data-testid="edit-corners" aria-pressed={editingCorners} onClick={onEditCorners}>
+          {editingCorners ? "Done" : "Edit corners"}
+        </button>
       </div>
       <PocketPicker
         pockets={pockets}
@@ -252,6 +269,22 @@ export function Panel({
         auto={autoPocket}
         autoLabel={mode === "kick" ? (kick && Number.isFinite(kick.missIn) ? "Clear end" : "End spot") : autoPocket ? "Auto pocket" : "Use auto"}
       />
+      <AnglePin mode={mode} shot={shot} bank={bank} kick={kick} hasCue={hasCue} hasObject={hasObject} />
+      {mode === "kick" ? (
+        <KickPicker
+          kickRails={kickRails}
+          onKickRails={onKickRails}
+          onSolve={onSolveKick}
+          kickIndex={kickIndex}
+          kickCount={kickCount}
+          onNextKick={onNextKick}
+          manual={kickManual}
+          ignoreBalls={ignoreBalls}
+          onIgnoreBalls={onIgnoreBalls}
+        />
+      ) : null}
+      </div>
+      <div className="panel-notes">
       <div className="readout" data-testid="shot-read">
         <div className="aim-wrap">
           {shot && (mode !== "bank" || bank?.cutDeg != null) ? <AimRing shot={shot} /> : <EmptyRing />}
@@ -259,18 +292,7 @@ export function Panel({
         </div>
         <div>
           {mode === "kick" ? (
-            <KickReadout
-              kick={kick}
-              kickRails={kickRails}
-              onKickRails={onKickRails}
-              kickIndex={kickIndex}
-              kickCount={kickCount}
-              onNextKick={onNextKick}
-              onSolve={onSolveKick}
-              manual={kickManual}
-              ignoreBalls={ignoreBalls}
-              onIgnoreBalls={onIgnoreBalls}
-            />
+            <KickReadout kick={kick} kickIndex={kickIndex} kickCount={kickCount} manual={kickManual} />
           ) : mode === "bank" ? (
             <BankReadout
               bank={bank}
@@ -298,12 +320,6 @@ export function Panel({
                   </button>
                 )}
               </p>
-              <p className="cut">
-                <span className="cut-num" data-testid="cut-angle">
-                  {shot.wrongSide || shot.cutDeg > 80 ? "—" : headline.deg}
-                </span>
-                <span className="cut-rest">{shot.wrongSide || shot.cutDeg > 80 ? "can't reach" : headline.rest}</span>
-              </p>
               <p className="frac">{shot.wrongSide || shot.cutDeg > 80 ? "Move the cue ball behind the object ball." : headline.frac}</p>
               <p className="diff" data-tone={tone}>
                 {difficultyLine(shot)}
@@ -312,9 +328,6 @@ export function Panel({
           ) : (
             <>
               <p className="pocket-name">No shot yet</p>
-              <p className="cut">
-                <span className="cut-num">{!hasCue ? "Cue" : "Ball"}</span>
-              </p>
               <p className="frac">{!hasCue ? "Tap the cue ball." : "Tap the object ball."}</p>
             </>
           )}
@@ -415,7 +428,58 @@ export function Panel({
       </div>
       <p className="note">{detectNote}</p>
       </> : null}
+      </div>
     </section>
+  );
+}
+
+function AnglePin({
+  mode,
+  shot,
+  bank,
+  kick,
+  hasCue,
+  hasObject,
+}: {
+  mode: ShotMode;
+  shot: ShotRead | null;
+  bank: BankPath | null;
+  kick: KickPath | null;
+  hasCue: boolean;
+  hasObject: boolean;
+}) {
+  if (mode === "kick") {
+    const n = kick?.rails;
+    return (
+      <p className="cut angle-pin">
+        <span className="cut-num" data-testid="kick-rails-count">{n ?? "—"}</span>
+        <span className="cut-rest">{n === 1 ? "rail" : "rails"}</span>
+      </p>
+    );
+  }
+  if (mode === "bank") {
+    return (
+      <p className="cut angle-pin">
+        <span className="cut-num" data-testid="into-rail">{bank ? `${Math.round(bank.intoRailDeg)}°` : "—"}</span>
+        <span className="cut-rest">into the rail</span>
+      </p>
+    );
+  }
+  if (shot) {
+    const headline = cutHeadline(shot);
+    const hidden = shot.wrongSide || shot.cutDeg > 80;
+    return (
+      <p className="cut angle-pin">
+        <span className="cut-num" data-testid="cut-angle">{hidden ? "—" : headline.deg}</span>
+        <span className="cut-rest">{hidden ? "can't reach" : headline.rest}</span>
+      </p>
+    );
+  }
+  return (
+    <p className="cut angle-pin">
+      <span className="cut-num" data-testid="cut-angle">{!hasCue ? "Cue" : !hasObject ? "Ball" : "—"}</span>
+      <span className="cut-rest">{!hasCue ? "tap the cue" : "tap the object"}</span>
+    </p>
   );
 }
 
@@ -450,9 +514,6 @@ function BankReadout({
     return (
       <>
         <p className="pocket-name">Bank</p>
-        <p className="cut">
-          <span className="cut-num">—</span>
-        </p>
         <p className="frac bank-status" data-testid="bank-empty">
           {!hasObject ? "Tap the object ball, then a pocket." : empty}
         </p>
@@ -488,18 +549,17 @@ function BankReadout({
           {showAllRails ? "Best rail" : "Show all rails"}
         </button>
       </p>
-      <p className="cut">
-        <span className="cut-num" data-testid="into-rail">
-          {labels.into.replace("Into rail ", "")}
-        </span>
-        <span className="cut-rest">into the rail</span>
-      </p>
       <p className="bank-angles" data-testid="off-rail">
         {labels.off}. Measured from the cushion. 90° is straight into the rail.
       </p>
       <p className="bank-status" data-testid="bank-status">
         {bank.railName}. {bank.warning ? `${bank.warning}.` : "Mirror bank."} {labels.diamonds}.
       </p>
+      {bank.shallow ? (
+        <p className="bank-status" data-testid="shallow-note">
+          Shallow bank: rail contact {bank.diamondsFromPocket.toFixed(1)} diamonds from the pocket.
+        </p>
+      ) : null}
       <p className="frac">{cue}</p>
     </>
   );
@@ -516,60 +576,70 @@ const KICK_CHOICES: { id: KickRails; label: string }[] = [
   { id: "7+", label: "7+" },
 ];
 
-function KickReadout({
-  kick,
+function KickPicker({
   kickRails,
   onKickRails,
+  onSolve,
   kickIndex,
   kickCount,
   onNextKick,
-  onSolve,
   manual,
   ignoreBalls,
   onIgnoreBalls,
 }: {
-  kick: KickPath | null;
   kickRails: KickRails;
   onKickRails: (rails: KickRails) => void;
+  onSolve: () => void;
   kickIndex: number;
   kickCount: number;
   onNextKick: () => void;
-  onSolve: () => void;
   manual: boolean;
   ignoreBalls: boolean;
   onIgnoreBalls: () => void;
+}) {
+  return (
+    <div className="rail-picker" role="radiogroup" aria-label="How many rails">
+      {KICK_CHOICES.map((choice) => (
+        <button
+          key={String(choice.id)}
+          type="button"
+          data-testid={`kick-rails-${choice.id}`}
+          aria-pressed={kickRails === choice.id}
+          onClick={() => onKickRails(choice.id)}
+        >
+          {choice.label}
+        </button>
+      ))}
+      <button className="text-btn" type="button" data-testid="kick-solve" onClick={onSolve}>
+        Solve
+      </button>
+      {!manual && kickCount > 1 ? (
+        <button className="text-btn" type="button" data-testid="kick-next" onClick={onNextKick}>
+          {kickIndex}/{kickCount}
+        </button>
+      ) : null}
+      <button className="text-btn" type="button" data-testid="ignore-balls" aria-pressed={ignoreBalls} onClick={onIgnoreBalls}>
+        {ignoreBalls ? "Ignoring" : "Balls"}
+      </button>
+    </div>
+  );
+}
+
+function KickReadout({
+  kick,
+  kickIndex,
+  kickCount,
+  manual,
+}: {
+  kick: KickPath | null;
+  kickIndex: number;
+  kickCount: number;
+  manual: boolean;
 }) {
   const miss = kick && Number.isFinite(kick.missIn) ? kick.missIn : null;
   const close = miss != null && miss < 0.6;
   return (
     <>
-      <div className="rail-picker" role="radiogroup" aria-label="How many rails">
-        {KICK_CHOICES.map((choice) => (
-          <button
-            key={String(choice.id)}
-            type="button"
-            data-testid={`kick-rails-${choice.id}`}
-            aria-pressed={kickRails === choice.id}
-            onClick={() => onKickRails(choice.id)}
-          >
-            {choice.label}
-          </button>
-        ))}
-      </div>
-      <p className="pocket-name">
-        Kick
-        <button className="text-btn" type="button" data-testid="kick-solve" onClick={onSolve}>
-          Solve
-        </button>
-        {!manual && kickCount > 1 ? (
-          <button className="text-btn" type="button" data-testid="kick-next" onClick={onNextKick}>
-            Solution {kickIndex} of {kickCount}
-          </button>
-        ) : null}
-        <button className="text-btn" type="button" data-testid="ignore-balls" aria-pressed={ignoreBalls} onClick={onIgnoreBalls}>
-          {ignoreBalls ? "Ignoring balls" : "Ignore balls"}
-        </button>
-      </p>
       {!kick ? (
         <p className="frac bank-status" data-testid="kick-read">
           Tap a starting ball, a spot on the first rail, and where that ball should end. A pocket on the map sets the end.
@@ -586,10 +656,6 @@ function KickReadout({
               : close
                 ? "The line runs through the end spot."
                 : `Passes ${miss.toFixed(1)} in from the end spot.`}
-          </p>
-          <p className="cut">
-            <span className="cut-num" data-testid="kick-rails-count">{kick.rails}</span>
-            <span className="cut-rest">{kick.rails === 1 ? "rail" : "rails"}</span>
           </p>
           {kick.hits.map((hit) => (
             <p className="kick-line" key={`${hit.index}-${hit.rail}`} data-testid={`kick-hit-${hit.index}`}>

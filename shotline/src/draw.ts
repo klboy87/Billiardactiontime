@@ -1,5 +1,6 @@
 import { bankLabels, type BankPath } from "./engine/bank.ts";
 import type { KickPath } from "./engine/kick.ts";
+import { chooseLabelSpot } from "./engine/labels.ts";
 import { BALL_RADIUS_IN } from "./engine/table.ts";
 import type { Pocket } from "./engine/table.ts";
 import type { ShotRead } from "./engine/shot.ts";
@@ -92,7 +93,16 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
       if (finite(at)) tag(ctx, at.x, at.y - 12, other.warning ? `${other.railName.split(" ")[0]} · ${other.warning}` : other.railName.split(" ")[0], "rgba(255,139,210,0.8)");
     }
   }
-  if (scene.bank && scene.objectBall) drawBank(ctx, project, scene.bank, scene.viewW, scene.viewH);
+  const avoid = screenPoints(project, [
+    scene.cue,
+    scene.objectBall,
+    scene.shot?.ghost ?? null,
+    scene.kickStart,
+    scene.kickEnd,
+    ...scene.extras,
+    ...scene.pockets.map((pocket) => pocket.aim),
+  ]);
+  if (scene.bank && scene.objectBall) drawBank(ctx, project, scene.bank, scene.viewW, scene.viewH, avoid);
 
   const shot = scene.shot;
   if (!shot || !scene.cue || !scene.objectBall) {
@@ -206,28 +216,47 @@ function numberMark(ctx: CanvasRenderingContext2D, x: number, y: number, text: s
   ctx.restore();
 }
 
+function screenPoints(project: (p: Vec2) => Vec2, points: (Vec2 | null | undefined)[]): Vec2[] {
+  const out: Vec2[] = [];
+  for (const point of points) {
+    if (!point || !Number.isFinite(point.x)) continue;
+    const at = project(point);
+    if (finite(at)) out.push(at);
+  }
+  return out;
+}
+
 function drawBank(
   ctx: CanvasRenderingContext2D,
   project: (p: Vec2) => Vec2,
   bank: BankPath,
   viewW: number,
   viewH: number,
+  avoid: Vec2[],
 ) {
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
-  ctx.shadowBlur = 5;
-  strokeWorld(ctx, project, [bank.object, bank.contact, bank.pocket.aim], BANK, 3.6, []);
+  const laneEnd = bank.ballHit ?? bank.pocket.aim;
+  strokeWorld(ctx, project, [bank.object, bank.contact, laneEnd], BANK, 3.4, []);
+  if (bank.ballHit) strokeWorld(ctx, project, [bank.ballHit, bank.pocket.aim], "rgba(255,139,210,0.45)", 2.2, [5, 6]);
   if (bank.correctedEnd) strokeWorld(ctx, project, [bank.contact, bank.correctedEnd], "#ffd2ee", 2.2, [1.5, 7]);
   ctx.restore();
+  if (bank.ballHit) {
+    const hit = project(bank.ballHit);
+    if (finite(hit)) crossMark(ctx, hit.x, hit.y);
+  }
 
   const at = project(bank.contact);
   if (!finite(at)) return;
-  diamondMarker(ctx, at.x, at.y);
+  diamondMarker(ctx, at.x, at.y, bank.shallow ? 12 : 7);
   const labels = bankLabels(bank);
   const lines = [labels.into, labels.off, labels.diamonds];
-  const spot = labelSpot(at, viewW, viewH);
+  const blockers = [...avoid, at];
+  const pocketAt = project(bank.pocket.aim);
+  if (finite(pocketAt)) blockers.push(pocketAt);
+  const spot = chooseLabelSpot(at, blockers, viewW, viewH);
+  leader(ctx, at, spot, 168, 54, BANK);
   labelStack(ctx, spot.x, spot.y, lines, BANK);
   // A short tick along the cushion normal, so the angle has a visible square.
   const tick = project(add(bank.contact, scale(bank.normal, 3.2)));
@@ -239,21 +268,6 @@ function drawBank(
     ctx.lineWidth = 1.6;
     ctx.stroke();
   }
-}
-
-function labelSpot(at: Vec2, viewW: number, viewH: number): Vec2 {
-  const cx = viewW / 2;
-  const cy = viewH / 2;
-  const vx = cx - at.x;
-  const vy = cy - at.y;
-  const vlen = Math.hypot(vx, vy) || 1;
-  let x = at.x + (vx / vlen) * 22;
-  let y = at.y + (vy / vlen) * 16;
-  if (x > viewW - 168) x = Math.max(10, at.x - 158);
-  if (x < 8) x = 8;
-  if (y < 64) y = at.y + 20;
-  if (y > viewH - 64) y = at.y - 58;
-  return { x, y };
 }
 
 function labelStack(ctx: CanvasRenderingContext2D, x: number, y: number, lines: string[], color: string) {
@@ -272,15 +286,33 @@ function labelStack(ctx: CanvasRenderingContext2D, x: number, y: number, lines: 
   ctx.restore();
 }
 
-function diamondMarker(ctx: CanvasRenderingContext2D, x: number, y: number) {
+function leader(ctx: CanvasRenderingContext2D, anchor: Vec2, label: Vec2, boxW: number, boxH: number, color: string) {
+  const x = Math.max(label.x, Math.min(anchor.x, label.x + boxW));
+  const y = Math.max(label.y, Math.min(anchor.y, label.y + boxH));
+  if (Math.hypot(x - anchor.x, y - anchor.y) < 26) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(anchor.x, anchor.y);
+  ctx.lineTo(x, y);
+  ctx.lineCap = "round";
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = 0.7;
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function diamondMarker(ctx: CanvasRenderingContext2D, x: number, y: number, half = 7) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.PI / 4);
+  ctx.shadowColor = "rgba(0,0,0,0.45)";
+  ctx.shadowBlur = 4;
   ctx.beginPath();
-  ctx.rect(-7, -7, 14, 14);
+  ctx.rect(-half, -half, half * 2, half * 2);
   ctx.fillStyle = INK;
   ctx.fill();
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = half > 9 ? 3.2 : 2.4;
   ctx.strokeStyle = BANK;
   ctx.stroke();
   ctx.restore();
@@ -299,10 +331,19 @@ function strokeWorld(
   ctx.beginPath();
   ctx.moveTo(projected[0].x, projected[0].y);
   for (let i = 1; i < projected.length; i++) ctx.lineTo(projected[i].x, projected[i].y);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
   ctx.setLineDash(dash);
+  ctx.lineWidth = width + 2.4;
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
   ctx.stroke();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 5;
+  ctx.lineWidth = width;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.restore();
   ctx.setLineDash([]);
 }
 
@@ -323,10 +364,12 @@ function ring(
   ctx.beginPath();
   ctx.moveTo(pts[0].x, pts[0].y);
   for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
-  ctx.shadowColor = color === POCKET ? "rgba(93, 255, 224, 0.45)" : "transparent";
-  ctx.shadowBlur = color === POCKET ? 12 : 0;
+  ctx.shadowColor = color === POCKET ? "rgba(93, 255, 224, 0.45)" : "rgba(0,0,0,0.35)";
+  ctx.shadowBlur = 4;
   ctx.stroke();
   ctx.shadowBlur = 0;
 }
