@@ -5,6 +5,7 @@ import { bankShotRead, banksForTarget, type BankPath, type RailId } from "./engi
 import { detectBalls, type Raster } from "./engine/detect.ts";
 import { cutHeadline, outcomeCopy } from "./engine/format.ts";
 import { applyH, calibrationHomography, isConvexQuad, type Mat3 } from "./engine/homography.ts";
+import { tableInches } from "./engine/orient.ts";
 import { choosePocket, solveShot, type ShotRead, type Speed, type Spin } from "./engine/shot.ts";
 import {
   BALL_RADIUS_IN,
@@ -15,6 +16,7 @@ import {
   type PocketFit,
   type TableSizeId,
 } from "./engine/table.ts";
+import { stepAfterPlace, tapTarget } from "./selection.ts";
 import { dist, type Vec2 } from "./engine/vec.ts";
 import { IconBack, IconSave, IconSliders } from "./icons.tsx";
 import { Panel, type ShotMode, type Tool } from "./Panel.tsx";
@@ -36,7 +38,7 @@ type SampleFile = {
 };
 
 type Drag = { kind: "cue" } | { kind: "object" } | { kind: "extra"; index: number } | { kind: "corner"; index: number };
-type PointerDrag = { id: number; x: number; y: number; moved: boolean; drag: Drag | null };
+type PointerDrag = { id: number; x: number; y: number; moved: boolean; drag: Drag | null; grab: Drag | null };
 
 const POCKET_FITS: PocketFit[] = ["tight", "standard", "easy"];
 const RECORD_TYPES = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
@@ -51,7 +53,7 @@ export function Session({
   onBack: () => void;
 }) {
   const [tableSize, setTableSize] = useState<TableSizeId>(initialSize);
-  const [filming, setFilming] = useState<Filming>("end");
+  const [filming, setFilming] = useState<Filming | "auto">("auto");
   const [pocketFit, setPocketFit] = useState<PocketFit>("standard");
   const [corners, setCorners] = useState<Vec2[]>([]);
   const [cue, setCue] = useState<Vec2 | null>(null);
@@ -65,6 +67,7 @@ export function Session({
   const [spin, setSpin] = useState<Spin>({ x: 0, y: 0 });
   const [throwOn, setThrowOn] = useState(false);
   const [tool, setTool] = useState<Tool>("cue");
+  const [stepLocked, setStepLocked] = useState(false);
   const [frozen, setFrozen] = useState(false);
   const [mediaReady, setMediaReady] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -109,10 +112,17 @@ export function Session({
   const pinchRef = useRef<{ pointers: Map<number, Vec2>; dist: number; zoom: number; pan: Vec2; mid: Vec2 } | null>(null);
   const toolRef = useRef(tool);
   toolRef.current = tool;
+  const lockedRef = useRef(stepLocked);
+  lockedRef.current = stepLocked;
+  const cueRef = useRef(cue);
+  cueRef.current = cue;
+  const historyRef = useRef<{ cue: Vec2 | null; object: Vec2 | null; extras: Vec2[]; pocketId: string | "auto"; tool: Tool; locked: boolean }[]>([]);
   const cornersRef = useRef(corners);
   cornersRef.current = corners;
 
-  const view = viewSize(tableSize, filming);
+  const view = corners.length === 4 && isConvexQuad(corners, 80) && filming === "auto"
+    ? tableInches(tableSize, corners)
+    : viewSize(tableSize, filming === "auto" ? "end" : filming);
   const pockets = useMemo(
     () => buildPockets(view.xIn, view.yIn, pocketFit),
     [view.xIn, view.yIn, pocketFit],
@@ -231,6 +241,7 @@ export function Session({
           setPocketId("auto");
           setRailId("auto");
           setTool("pocket");
+          setStepLocked(false);
           image.src = `${import.meta.env.BASE_URL}sample/${data.image}`;
         })
         .catch(() => setLoadError("The sample table didn't load."));
@@ -390,6 +401,13 @@ export function Session({
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
 
+  function ballHitRadius(at: Vec2): number {
+    const center = projectTable(at);
+    const edge = projectTable({ x: at.x + BALL_RADIUS_IN * 2.35, y: at.y });
+    if (!center || !edge || !Number.isFinite(center.x) || !Number.isFinite(edge.x)) return 44;
+    return Math.max(44, Math.hypot(edge.x - center.x, edge.y - center.y));
+  }
+
   function hitBall(x: number, y: number): Drag | null {
     const marks: { drag: Drag; at: Vec2 }[] = [];
     if (cue) marks.push({ drag: { kind: "cue" }, at: cue });
@@ -400,9 +418,39 @@ export function Session({
       const at = projectTable(mark.at);
       if (!at) continue;
       const distance = Math.hypot(at.x - x, at.y - y);
-      if (distance < 36 && (!best || distance < best.distance)) best = { drag: mark.drag, distance };
+      const limit = ballHitRadius(mark.at);
+      if (distance < limit && (!best || distance < best.distance)) best = { drag: mark.drag, distance };
     }
     return best?.drag ?? null;
+  }
+
+  function remember() {
+    historyRef.current.push({
+      cue, object: objectBall, extras, pocketId, tool, locked: stepLocked,
+    });
+    if (historyRef.current.length > 30) historyRef.current.shift();
+  }
+
+  function undoBalls() {
+    const prev = historyRef.current.pop();
+    if (!prev) return;
+    setCue(prev.cue);
+    setObjectBall(prev.object);
+    setExtras(prev.extras);
+    setPocketId(prev.pocketId);
+    setTool(prev.tool);
+    setStepLocked(prev.locked);
+  }
+
+  function resetBalls() {
+    remember();
+    setCue(null);
+    setObjectBall(null);
+    setExtras([]);
+    setPocketId("auto");
+    setRailId("auto");
+    setTool("cue");
+    setStepLocked(false);
   }
 
   function hitCorner(x: number, y: number): number | null {
@@ -459,7 +507,7 @@ export function Session({
   }
 
   function onPointerDown(event: ReactPointerEvent<HTMLCanvasElement>) {
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* a synthetic tap has no pointer to capture */ }
     const point = localPoint(event);
     if (!pinchRef.current) pinchRef.current = { pointers: new Map(), dist: 1, zoom: 1, pan: { x: 0, y: 0 }, mid: point };
     beginPinch(point, event.pointerId);
@@ -470,7 +518,8 @@ export function Session({
       x: point.x,
       y: point.y,
       moved: false,
-      drag: corner != null ? { kind: "corner", index: corner } : calibrated ? hitBall(point.x, point.y) : null,
+      drag: null,
+      grab: corner != null ? { kind: "corner", index: corner } : calibrated ? hitBall(point.x, point.y) : null,
     };
   }
 
@@ -485,9 +534,13 @@ export function Session({
       }
     }
     const pointer = pointerRef.current;
-    if (!pointer || pointer.id !== event.pointerId || !pointer.drag) return;
-    if (Math.hypot(point.x - pointer.x, point.y - pointer.y) > 6) pointer.moved = true;
-    if (!pointer.moved) return;
+    if (!pointer || pointer.id !== event.pointerId) return;
+    if (Math.hypot(point.x - pointer.x, point.y - pointer.y) > 14) pointer.moved = true;
+    if (pointer.moved && !pointer.drag && pointer.grab) {
+      pointer.drag = pointer.grab;
+      remember();
+    }
+    if (!pointer.drag) return;
     if (pointer.drag.kind === "corner") {
       const image = cssToImage(point.x, point.y, true);
       if (!image) return;
@@ -524,24 +577,42 @@ export function Session({
       setCorners((list) => (list.length >= 4 ? list : [...list, image]));
       return;
     }
-    const pocket = hitPocket(point.x, point.y);
-    if (pocket) {
+    if (pointer.grab?.kind === "corner") return;
+    const step = toolRef.current;
+    if (step === "extra") {
+      const ball = hitBall(point.x, point.y);
+      if (ball?.kind === "extra") {
+        remember();
+        setExtras((list) => list.filter((_, index) => index !== ball.index));
+        return;
+      }
+      const table = cssToTable(point.x, point.y);
+      if (!table) return;
+      remember();
+      const next = clampToTable(table, frameRef.current.xIn, frameRef.current.yIn);
+      setExtras((list) => [...list, next].slice(0, 6));
+      return;
+    }
+    const target = tapTarget(step, cueRef.current != null, lockedRef.current);
+    if (target === "pocket") {
+      const pocket = hitPocket(point.x, point.y);
+      if (!pocket) return;
+      remember();
       setPocketId(pocket);
       setRailId("auto");
       return;
     }
-    const ball = hitBall(point.x, point.y);
-    if (ball?.kind === "extra" && toolRef.current === "extra") {
-      setExtras((list) => list.filter((_, index) => index !== ball.index));
-      return;
+    if (target === "object" && cueRef.current) {
+      const cueAt = projectTable(cueRef.current);
+      if (cueAt && Math.hypot(cueAt.x - point.x, cueAt.y - point.y) < ballHitRadius(cueRef.current)) return;
     }
-    if (ball) return;
     const table = cssToTable(point.x, point.y);
     if (!table) return;
     const next = clampToTable(table, frameRef.current.xIn, frameRef.current.yIn);
-    if (toolRef.current === "cue") setCue(next);
-    else if (toolRef.current === "object") setObjectBall(next);
-    else if (toolRef.current === "extra") setExtras((list) => [...list, next].slice(0, 6));
+    remember();
+    if (target === "cue") setCue(next);
+    else setObjectBall(next);
+    if (!lockedRef.current) setTool(stepAfterPlace(target));
   }
 
   function cleanFrame(): HTMLCanvasElement | null {
@@ -619,6 +690,7 @@ export function Session({
       setPocketId("auto");
       setRailId("auto");
       setTool(placed[1] ? "pocket" : "object");
+      setStepLocked(false);
       setDetectNote(
         placed.length === 1
           ? "Found one ball and called it the cue. Drag it if that's wrong."
@@ -737,7 +809,7 @@ export function Session({
       : coach;
 
   return (
-    <div className={`session ${stageOnly ? "stage-only" : ""}`} data-ready={shot && mediaReady ? "yes" : "no"} data-testid="session">
+    <div className={`session ${stageOnly ? "stage-only" : ""}`} data-ready={shot && mediaReady ? "yes" : "no"} data-testid="session" data-step={tool}>
       <div className="stage" ref={stageRef} data-testid="stage">
         <canvas
           ref={canvasRef}
@@ -810,7 +882,9 @@ export function Session({
           setRailId("auto");
         }}
         tool={tool}
-        onTool={setTool}
+        onTool={(next) => { setTool(next); if (next !== "extra") setStepLocked(true); }}
+        onUndoBalls={undoBalls}
+        onResetBalls={resetBalls}
         speed={speed}
         onSpeed={setSpeed}
         spin={spin}
@@ -856,6 +930,9 @@ export function Session({
             </div>
             <h3>Where you're standing</h3>
             <div className="choice-row">
+              <button type="button" aria-pressed={filming === "auto"} onClick={() => setFilming("auto")}>
+                Auto
+              </button>
               <button type="button" aria-pressed={filming === "end"} onClick={() => setFilming("end")}>
                 From the end
               </button>
@@ -882,7 +959,7 @@ export function Session({
               shifts a few degrees thinner to allow for cut-induced throw. The stun line is still the 90°
               tangent. Pocket widths, spin, and distance are coaching estimates.
             </p>
-            <button className="wide" type="button" onClick={() => { setCorners([]); setCue(null); setObjectBall(null); setExtras([]); setPocketId("auto"); setRailId("auto"); setTool("cue"); }}>
+            <button className="wide" type="button" onClick={() => { setCorners([]); resetBalls(); }}>
               Redo the four corners
             </button>
             <button
@@ -895,6 +972,7 @@ export function Session({
                 setPocketId("auto");
                 setRailId("auto");
                 setTool("cue");
+                setStepLocked(false);
               }}
             >
               Clear the balls

@@ -44,6 +44,8 @@ export function Panel({
   onAuto,
   tool,
   onTool,
+  onUndoBalls,
+  onResetBalls,
   speed,
   onSpeed,
   spin,
@@ -63,8 +65,8 @@ export function Panel({
   calError: string;
   onUndo: () => void;
   onResetCorners: () => void;
-  filming: Filming;
-  onFilming: (filming: Filming) => void;
+  filming: Filming | "auto";
+  onFilming: (filming: Filming | "auto") => void;
   tableSize: TableSizeId;
   onTableSize: (size: TableSizeId) => void;
   shot: ShotRead | null;
@@ -85,6 +87,8 @@ export function Panel({
   onAuto: () => void;
   tool: Tool;
   onTool: (tool: Tool) => void;
+  onUndoBalls: () => void;
+  onResetBalls: () => void;
   speed: Speed;
   onSpeed: (speed: Speed) => void;
   spin: Spin;
@@ -119,6 +123,9 @@ export function Panel({
           ))}
         </div>
         <div className="choice-row" role="radiogroup" aria-label="Where you are standing" style={{ marginTop: 12 }}>
+          <button type="button" aria-pressed={filming === "auto"} onClick={() => onFilming("auto")}>
+            Auto
+          </button>
           <button type="button" aria-pressed={filming === "end"} onClick={() => onFilming("end")}>
             From the end
           </button>
@@ -168,7 +175,24 @@ export function Panel({
           Bank
         </button>
       </div>
-      <PocketPicker pockets={pockets} activeId={activePocketId} filming={filming} onPick={onPocket} onAuto={onAuto} auto={autoPocket} />
+      <div className="steps" role="radiogroup" aria-label="What the next tap sets">
+        {(["cue", "object", "pocket"] as const).map((step) => (
+          <button
+            key={step}
+            type="button"
+            data-testid={`step-${step}`}
+            aria-pressed={tool === step}
+            onClick={() => onTool(step)}
+          >
+            {step === "cue" ? "Cue" : step === "object" ? "Object" : "Pocket"}
+          </button>
+        ))}
+      </div>
+      <div className="panel-actions">
+        <button className="text-btn" type="button" data-testid="undo-balls" onClick={onUndoBalls}>Undo</button>
+        <button className="text-btn" type="button" data-testid="reset-balls" onClick={onResetBalls}>Reset</button>
+      </div>
+      <PocketPicker pockets={pockets} activeId={activePocketId} wide={pockets.some((pocket) => pocket.id === "near-side")} onPick={onPocket} onAuto={onAuto} auto={autoPocket} />
       <div className="readout" data-testid="shot-read">
         <div className="aim-wrap">
           {shot && (mode !== "bank" || bank?.cutDeg != null) ? <AimRing shot={shot} /> : <EmptyRing />}
@@ -400,19 +424,18 @@ function BankReadout({
 function PocketPicker({
   pockets,
   activeId,
-  filming,
+  wide,
   onPick,
   onAuto,
   auto,
 }: {
   pockets: Pocket[];
   activeId: string | null;
-  filming: Filming;
+  wide: boolean;
   onPick: (id: string) => void;
   onAuto: () => void;
   auto: boolean;
 }) {
-  const wide = filming === "side";
   return (
     <div className="pocket-picker" data-testid="pocket-picker">
       <div className={`mini-table ${wide ? "wide" : "tall"}`} role="group" aria-label="Pockets">

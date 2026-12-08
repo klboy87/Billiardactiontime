@@ -6,6 +6,8 @@ import { add, closestPointOnSegment, scale, type Vec2 } from "./engine/vec.ts";
 
 const IVORY = "#f4efe4";
 const GOLD = "#f0c14d";
+/** Selection ring, 2.35× the ball so it reads on blue cloth at arm's length. */
+const PICK_RING = 2.35;
 const SKY = "#8fd0ff";
 const SCRATCH = "#ff5d6c";
 const POCKET = "#5dffe0";
@@ -57,16 +59,15 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
     const selected = pocket.id === scene.selectedId;
     const mouth = project(pocket.aim);
     if (!finite(mouth)) continue;
-    const radius = selected ? 2.6 : pocket.kind === "side" ? 1.85 : 1.25;
-    ring(ctx, project, pocket.aim, radius, selected ? POCKET : "rgba(93, 255, 224, 0.7)", selected ? 3 : 1.8);
-    if (selected) ring(ctx, project, pocket.aim, radius + 1.1, "rgba(93, 255, 224, 0.45)", 1.5);
+    const radius = selected ? 1.55 : 0.95;
+    ring(ctx, project, pocket.aim, radius, selected ? POCKET : "rgba(93, 255, 224, 0.85)", selected ? 4 : 2);
   }
 
   for (const extra of scene.extras) {
-    ring(ctx, project, extra, BALL_RADIUS_IN, "rgba(244, 239, 228, 0.8)", 1.6);
+    ring(ctx, project, extra, BALL_RADIUS_IN, "rgba(244, 239, 228, 0.8)", 2);
   }
-  if (scene.objectBall) ring(ctx, project, scene.objectBall, BALL_RADIUS_IN, GOLD, 2.4);
-  if (scene.cue) ring(ctx, project, scene.cue, BALL_RADIUS_IN, IVORY, 2.2);
+  if (scene.objectBall) ring(ctx, project, scene.objectBall, BALL_RADIUS_IN * PICK_RING, GOLD, 6.5);
+  if (scene.cue) ring(ctx, project, scene.cue, BALL_RADIUS_IN * PICK_RING, IVORY, 6.5);
 
   if (scene.bank && scene.objectBall) drawBank(ctx, project, scene.bank, scene.viewW, scene.viewH);
 
