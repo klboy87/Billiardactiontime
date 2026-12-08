@@ -81,6 +81,12 @@ export type BankPath = {
   slid: boolean;
   /** Shown with the line. Null when the bank is a plain mirror shot. */
   warning: string | null;
+  /** First marked ball the object ball would touch. Null when the lane is clear. */
+  ballHit: Vec2 | null;
+  /** Along-rail distance from the contact to the pocket, in diamonds. */
+  diamondsFromPocket: number;
+  /** Contact is within about one diamond of the pocket. */
+  shallow: boolean;
 };
 
 export type BankInput = {
@@ -152,17 +158,18 @@ export function bankShotRead(path: BankPath): ShotRead {
 export const BANK_CUT_LIMIT = 85;
 export const BANK_THIN_CUT = 70;
 
-export function bankWarning(path: Pick<BankPath, "cutDeg" | "ghostOffTable" | "slid">): string | null {
+export function bankWarning(path: Pick<BankPath, "cutDeg" | "ghostOffTable" | "slid" | "aimBlocked" | "ballHit">): string | null {
   const notes: string[] = [];
   if (path.cutDeg != null && path.cutDeg > BANK_THIN_CUT) notes.push("Thin cut");
   if (path.ghostOffTable) notes.push("Tough");
   if (path.slid) notes.push("Off the jaw");
+  if (path.aimBlocked || path.ballHit) notes.push("Hits a ball");
   return notes.length ? notes.join(" · ") : null;
 }
 
-/** Geometry that can be played, including a thin cut or a tough leave. */
+/** Geometry that can be played, including a thin cut, a tough leave, or a ball in the way. */
 export function bankPlayable(path: BankPath): boolean {
-  if (path.overlapping || path.aimBlocked) return false;
+  if (path.overlapping) return false;
   if (path.ghost == null || path.cutDeg == null) return true;
   if (path.wrongSide) return false;
   if (path.cutDeg > BANK_CUT_LIMIT) return false;
@@ -172,6 +179,7 @@ export function bankPlayable(path: BankPath): boolean {
 /** A clean bank: playable, ghost on the cloth, cue on the right side. Thin cuts still count. */
 export function bankMakeable(path: BankPath): boolean {
   if (!bankPlayable(path)) return false;
+  if (path.aimBlocked || path.ballHit) return false;
   if (path.ghost != null && path.ghostOffTable) return false;
   return true;
 }
@@ -276,15 +284,18 @@ export function evaluateRail(
     return { ok: false, reason: "pocket" };
   }
 
-  // The cue ball is the shooter, not an obstacle on the object ball's path.
-  if (pathBlocked(input.object, contact, input.extras) || pathBlocked(contact, input.pocket.aim, input.extras)) {
-    return { ok: false, reason: "blocked" };
-  }
+  // A marked ball in the lane is shown on the line. It does not hide the bank.
+  const ballHit =
+    segmentBallHit(input.object, contact, input.extras) ??
+    segmentBallHit(contact, input.pocket.aim, input.extras);
 
   const intoRailDeg = angleFromRail(inDir, line.normal);
   const naturalOff = angleFromRail(outDir, line.normal);
   const offRailDeg = clampAngle(intoRailDeg - correction);
   const diamonds = diamondCount(line.id, contact, input.xIn, input.yIn);
+  const unit = Math.max(input.xIn, input.yIn) / 8;
+  const pocketAlong = line.axis === "x" ? input.pocket.aim.y : input.pocket.aim.x;
+  const diamondsFromPocket = Math.abs(along - pocketAlong) / unit;
   const correctedEnd =
     Math.abs(correction) < 0.2 ? null : correctedLeave(contact, outDir, line.normal, offRailDeg, input.xIn, input.yIn);
 
@@ -308,6 +319,9 @@ export function evaluateRail(
     thin: (cueRead.cutDeg ?? 0) > BANK_THIN_CUT,
     slid,
     warning: null,
+    ballHit,
+    diamondsFromPocket,
+    shallow: diamondsFromPocket < 1.05,
   };
   path.warning = bankWarning(path);
   return { ok: true, path };
@@ -438,7 +452,7 @@ function readCue(input: BankInput, contact: Vec2): Pick<
 function scoreBank(path: BankPath): number {
   const travel = dist(path.object, path.contact) + dist(path.contact, path.pocket.aim);
   let score = 90 - Math.abs(path.intoRailDeg - 40) * 1.15 - travel * 0.12;
-  if (path.aimBlocked || path.wrongSide || path.overlapping) score -= 35;
+  if (path.aimBlocked || path.ballHit || path.wrongSide || path.overlapping) score -= 40;
   if (path.ghostOffTable) score -= 12;
   if (path.thin && path.cutDeg != null) score -= (path.cutDeg - BANK_THIN_CUT) * 1.4;
   if (path.slid) score -= 28;
@@ -479,18 +493,27 @@ function crossesPocket(
   return false;
 }
 
-function pathBlocked(a: Vec2, b: Vec2, balls: readonly Vec2[]): boolean {
+function segmentBallHit(a: Vec2, b: Vec2, balls: readonly Vec2[]): Vec2 | null {
   const ab = sub(b, a);
   const abLen2 = dot(ab, ab);
-  if (abLen2 < 1e-8) return false;
+  if (abLen2 < 1e-8) return null;
+  let hit: Vec2 | null = null;
+  let nearest = Infinity;
   for (const ball of balls) {
     // The cue ball sits just behind the object. That is the shot, not a ball in the way.
     if (dist(ball, a) < BALL_DIAMETER_IN * 0.95) continue;
     if (pointSegmentDistance(ball, a, b) >= BALL_DIAMETER_IN - 0.08) continue;
     const along = dot(sub(ball, a), ab) / abLen2;
-    if (along > 0.04 && along < 1.02) return true;
+    if (along > 0.04 && along < 1.02 && along < nearest) {
+      nearest = along;
+      hit = ball;
+    }
   }
-  return false;
+  return hit;
+}
+
+function pathBlocked(a: Vec2, b: Vec2, balls: readonly Vec2[]): boolean {
+  return segmentBallHit(a, b, balls) != null;
 }
 
 function correctedLeave(contact: Vec2, naturalOut: Vec2, inward: Vec2, offDeg: number, xIn: number, yIn: number): Vec2 {

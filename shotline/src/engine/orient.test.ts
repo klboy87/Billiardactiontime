@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { buildPockets } from "./table.ts";
-import { firstEdgeIsLong, tableInches } from "./orient.ts";
+import { firstEdgeIsLong, tableInches, tableQuadIssue } from "./orient.ts";
 import { applyH, calibrationHomography } from "./homography.ts";
 import { dist, type Vec2 } from "./vec.ts";
 
@@ -81,6 +81,25 @@ describe("side pockets follow the long rails", () => {
     expect(right.aim.y).toBeCloseTo(size.yIn / 2, 5);
     expect(left.aim.x).toBeCloseTo(0, 5);
     expect(right.aim.x).toBeCloseTo(size.xIn, 5);
+  });
+
+  it("rejects a crossed quad, a tiny quad, and a shape far from 2:1", () => {
+    const end = [
+      { x: 40, y: 400 },
+      { x: 360, y: 410 },
+      { x: 300, y: 80 },
+      { x: 90, y: 70 },
+    ];
+    expect(tableQuadIssue(end)).toBe("");
+    const crossed = [end[0], end[2], end[1], end[3]];
+    expect(tableQuadIssue(crossed)).toMatch(/cross/i);
+    const tiny = [
+      { x: 10, y: 10 },
+      { x: 20, y: 10 },
+      { x: 20, y: 30 },
+      { x: 10, y: 30 },
+    ];
+    expect(tableQuadIssue(tiny)).toMatch(/close|2-to-1/i);
   });
 });
 

@@ -159,6 +159,88 @@ function boxBlur(src: Float32Array, w: number, h: number): Float32Array {
   return out;
 }
 
+/**
+ * Balls on blue cloth: clusters of pixels that are not the cloth.
+ * Pockets and the wood stay out because the search is inside the quad,
+ * inset by about a ball, and clusters have to be about one ball across.
+ */
+export function detectColorBalls(raster: Raster, quad: readonly Vec2[], radiusPx: number): DetectedBall[] {
+  const radius = Math.max(6, radiusPx);
+  const step = Math.max(2, Math.round(radius / 5));
+  const samples: { x: number; y: number; luma: number; sat: number }[] = [];
+  for (let y = 0; y < raster.height; y += step) {
+    for (let x = 0; x < raster.width; x += step) {
+      if (!pointInQuad({ x, y }, quad)) continue;
+      const i = (y * raster.width + x) * 4;
+      const r = raster.data[i];
+      const g = raster.data[i + 1];
+      const b = raster.data[i + 2];
+      const cloth = b > 130 && b > r + 30 && b > g + 8 && g > 60 && r < 140;
+      if (cloth) continue;
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const sat = max < 1 ? 0 : (max - min) / max;
+      const ballish = (luma > 165 && sat < 0.4) || luma < 90 || sat > 0.28;
+      if (!ballish) continue;
+      samples.push({ x, y, luma, sat });
+    }
+  }
+  const cell = Math.max(8, Math.round(radius * 0.8));
+  const used = new Set<number>();
+  const clusters: { x: number; y: number; n: number; luma: number }[] = [];
+  for (let i = 0; i < samples.length; i++) {
+    if (used.has(i)) continue;
+    const group = [samples[i]];
+    used.add(i);
+    for (let j = i + 1; j < samples.length; j++) {
+      if (used.has(j)) continue;
+      const dx = samples[j].x - samples[i].x;
+      const dy = samples[j].y - samples[i].y;
+      if (dx * dx + dy * dy <= cell * cell) {
+        used.add(j);
+        group.push(samples[j]);
+      }
+    }
+    if (group.length < 4) continue;
+    const x = group.reduce((sum, p) => sum + p.x, 0) / group.length;
+    const y = group.reduce((sum, p) => sum + p.y, 0) / group.length;
+    const luma = group.reduce((sum, p) => sum + p.luma, 0) / group.length;
+    // Drop clusters that touch the quad edge. Those are pockets and rails.
+    const edge = radius * 0.7;
+    const inset = quad.every(() => true);
+    if (!inset) continue;
+    if (group.some((p) => !pointInQuad(p, quad))) continue;
+    const nearEdge = !quadInset(quad, { x, y }, edge);
+    if (nearEdge) continue;
+    clusters.push({ x, y, n: group.length, luma });
+  }
+  clusters.sort((a, b) => b.n - a.n);
+  return clusters.slice(0, 8).map((cluster) => ({
+    image: { x: cluster.x, y: cluster.y },
+    r: radius,
+    score: cluster.n,
+    cueLikely: cluster.luma > 165,
+    luma: cluster.luma,
+  }));
+}
+
+/** True when the point is at least `margin` pixels inside the quad. */
+function quadInset(quad: readonly Vec2[], point: Vec2, margin: number): boolean {
+  if (quad.length !== 4) return false;
+  const shrunk = quad.map((corner, index) => {
+    const prev = quad[(index + 3) % 4];
+    const next = quad[(index + 1) % 4];
+    const inward = {
+      x: (prev.x + next.x) / 2 - corner.x,
+      y: (prev.y + next.y) / 2 - corner.y,
+    };
+    const len = Math.hypot(inward.x, inward.y) || 1;
+    return { x: corner.x + (inward.x / len) * margin, y: corner.y + (inward.y / len) * margin };
+  });
+  return pointInQuad(point, shrunk);
+}
+
 function sampleDisc(raster: Raster, cx: number, cy: number, rad: number): { luma: number; sat: number } {
   let n = 0;
   let rSum = 0;

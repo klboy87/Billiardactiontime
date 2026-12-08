@@ -354,7 +354,8 @@ export function solveKick(table: KickTable, rails: KickRails): KickPath[] {
     if (!duplicate) deduped.push(path);
   }
   const through = deduped.filter((path) => path.missIn <= 2.25);
-  const shown = (through.length > 0 ? through : deduped.slice(0, 1)).slice(0, 8);
+  const ranked = (through.length > 0 ? through : deduped.slice(0, 1)).slice(0, 8);
+  const shown = table.ignoreBalls ? ranked : ranked.filter((path) => !path.marks.some((mark) => mark.kind === "ball"));
   if (Math.abs(table.correctionDeg) < 0.2) return shown;
   return shown.map((path) => {
     const first = path.hits[0];

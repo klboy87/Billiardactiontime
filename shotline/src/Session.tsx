@@ -4,10 +4,10 @@ import { drawOverlay } from "./draw.ts";
 import { bankShotRead, banksForTarget, describeReject, evaluateRail, RAIL_NAME, type BankPath, type RailId } from "./engine/bank.ts";
 import { kickFromContact, nearestRail, pocketEndPoint, solveKick, type KickPath, type KickRails } from "./engine/kick.ts";
 import { pocketMap } from "./engine/map.ts";
-import { detectBalls, type Raster } from "./engine/detect.ts";
+import { detectBalls, detectColorBalls, type Raster } from "./engine/detect.ts";
 import { cutHeadline, outcomeCopy } from "./engine/format.ts";
 import { applyH, calibrationHomography, isConvexQuad, type Mat3 } from "./engine/homography.ts";
-import { tableInches } from "./engine/orient.ts";
+import { tableInches, tableQuadIssue } from "./engine/orient.ts";
 import { choosePocket, solveShot, type ShotRead, type Speed, type Spin } from "./engine/shot.ts";
 import {
   BALL_RADIUS_IN,
@@ -100,10 +100,11 @@ export function Session({
     typeof HTMLCanvasElement !== "undefined" &&
     "captureStream" in HTMLCanvasElement.prototype &&
     RECORD_TYPES.some((type) => MediaRecorder.isTypeSupported(type));
-  const calError =
-    corners.length < 4 || isConvexQuad(corners, 80)
-      ? ""
-      : "Those taps don't make a table. Undo, and go around the four corners in order.";
+  const [editCorners, setEditCorners] = useState(false);
+  const [cornerNote, setCornerNote] = useState("");
+  const longTimerRef = useRef(0);
+  const quadIssue = corners.length === 4 ? tableQuadIssue(corners) : "";
+  const calError = cornerNote || quadIssue;
 
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -166,7 +167,7 @@ export function Session({
       return null;
     }
   }, [corners, view.xIn, view.yIn]);
-  const calibrated = mapping !== null;
+  const calibrated = mapping !== null && quadIssue === "";
 
   const straightShot = useMemo<ShotRead | null>(() => {
     if (!cue || !objectBall || !calibrated) return null;
@@ -414,6 +415,8 @@ export function Session({
     const { cssW, cssH, dpr } = sizeRef.current;
     if (cssW < 2 || cssH < 2) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.clearRect(0, 0, cssW, cssH);
     ctx.fillStyle = "#050607";
     ctx.fillRect(0, 0, cssW, cssH);
@@ -440,7 +443,7 @@ export function Session({
     drawOverlay(ctx, {
       project,
       cornersCss: cornersRef.current.map(imageToCss),
-      calibrating: !frameRef.current.toImage,
+      calibrating: !calibrated,
       xIn: frameRef.current.xIn,
       yIn: frameRef.current.yIn,
       pockets,
@@ -651,6 +654,13 @@ export function Session({
     }
   }
 
+  function imageOnPicture(image: Vec2 | null): image is Vec2 {
+    if (!image || !Number.isFinite(image.x) || !Number.isFinite(image.y)) return false;
+    const { srcW, srcH } = frameRef.current;
+    if (!srcW || !srcH) return false;
+    return image.x >= 1 && image.y >= 1 && image.x <= srcW - 2 && image.y <= srcH - 2;
+  }
+
   function hitCorner(x: number, y: number): number | null {
     let bestIndex: number | null = null;
     let bestDistance = 44;
@@ -710,19 +720,36 @@ export function Session({
     if (!pinchRef.current) pinchRef.current = { pointers: new Map(), dist: 1, zoom: 1, pan: { x: 0, y: 0 }, mid: point };
     beginPinch(point, event.pointerId);
     if ((pinchRef.current?.pointers.size ?? 0) >= 2) return;
+    window.clearTimeout(longTimerRef.current);
+    const ball = calibrated ? hitBall(point.x, point.y) : null;
     const corner = hitCorner(point.x, point.y);
+    // A ball wins over a corner handle. Corners move in Edit corners, or after a long-press.
+    let grab: Drag | null = null;
+    if (ball && mode === "kick") grab = hitKick(point.x, point.y) ?? ball;
+    else if (ball) grab = ball;
+    else if (!calibrated || editCorners) grab = corner != null ? { kind: "corner", index: corner } : null;
+    else if (mode === "kick") grab = hitKick(point.x, point.y);
     pointerRef.current = {
       id: event.pointerId,
       x: point.x,
       y: point.y,
       moved: false,
       drag: null,
-      grab: corner != null
-        ? { kind: "corner", index: corner }
-        : calibrated
-          ? (hitKick(point.x, point.y) ?? (mode === "kick" ? null : hitBall(point.x, point.y)))
-          : null,
+      grab,
     };
+    if (calibrated && !editCorners && corner != null && !ball) {
+      const pointerId = event.pointerId;
+      longTimerRef.current = window.setTimeout(() => {
+        const pointer = pointerRef.current;
+        if (!pointer || pointer.moved || pointer.drag || pointer.id !== pointerId) return;
+        if (hitBall(pointer.x, pointer.y)) return;
+        const held = hitCorner(pointer.x, pointer.y);
+        if (held == null) return;
+        pointer.grab = { kind: "corner", index: held };
+        pointer.drag = pointer.grab;
+        remember();
+      }, 520);
+    }
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
@@ -737,7 +764,10 @@ export function Session({
     }
     const pointer = pointerRef.current;
     if (!pointer || pointer.id !== event.pointerId) return;
-    if (Math.hypot(point.x - pointer.x, point.y - pointer.y) > 14) pointer.moved = true;
+    if (Math.hypot(point.x - pointer.x, point.y - pointer.y) > 14) {
+      pointer.moved = true;
+      window.clearTimeout(longTimerRef.current);
+    }
     if (pointer.moved && !pointer.drag && pointer.grab) {
       pointer.drag = pointer.grab;
       remember();
@@ -785,15 +815,21 @@ export function Session({
     const wasPinch = (pinch?.pointers.size ?? 0) >= 2;
     pinch?.pointers.delete(event.pointerId);
     if (pinch && pinch.pointers.size === 0) pinchRef.current = null;
+    window.clearTimeout(longTimerRef.current);
     const pointer = pointerRef.current;
     if (pointer?.id === event.pointerId) pointerRef.current = null;
     if (wasPinch || !pointer || pointer.id !== event.pointerId) return;
     const point = localPoint(event);
     if (pointer.moved && pointer.drag) return;
     if (!calibrated) {
-      if (pointer.drag?.kind === "corner") return;
+      if (pointer.drag?.kind === "corner" || pointer.grab?.kind === "corner") return;
       const image = cssToImage(point.x, point.y);
-      if (!image || cornersRef.current.length >= 4) return;
+      if (!imageOnPicture(image)) {
+        setCornerNote("That tap is off the picture. Tap a corner pocket.");
+        return;
+      }
+      setCornerNote("");
+      if (cornersRef.current.length >= 4) return;
       setCorners((list) => (list.length >= 4 ? list : [...list, image]));
       return;
     }
@@ -856,7 +892,10 @@ export function Session({
     }
     if (target === "object" && cueRef.current) {
       const cueAt = projectTable(cueRef.current);
-      if (cueAt && Math.hypot(cueAt.x - point.x, cueAt.y - point.y) < ballHitRadius(cueRef.current)) return;
+      const edge = projectTable({ x: cueRef.current.x + BALL_RADIUS_IN, y: cueRef.current.y });
+      const onCue = cueAt && edge ? Math.max(14, Math.hypot(edge.x - cueAt.x, edge.y - cueAt.y) * 1.15) : 18;
+      // Only ignore a tap that is actually on the cue ball. Nearby balls on a small photo must still place.
+      if (cueAt && Math.hypot(cueAt.x - point.x, cueAt.y - point.y) < onCue) return;
     }
     const table = cssToTable(point.x, point.y);
     if (!table) return;
@@ -918,7 +957,8 @@ export function Session({
       const pixels = ctx.getImageData(0, 0, frame.width, frame.height);
       const raster: Raster = { width: frame.width, height: frame.height, data: pixels.data };
       const radius = ballRadiusPx(mapping.toImage, view.xIn, view.yIn);
-      const found = detectBalls(raster, corners, radius);
+      const blobs = detectColorBalls(raster, corners, radius);
+      const found = blobs.length >= 2 ? blobs : detectBalls(raster, corners, radius);
       const placed: Vec2[] = [];
       const seen: Vec2[] = [];
       const ranked = [...found].sort((a, b) => Number(b.cueLikely) - Number(a.cueLikely) || b.luma - a.luma);
@@ -1046,18 +1086,26 @@ export function Session({
       ? "Starting the camera…"
       : "Opening the picture…"
     : !calibrated
-      ? "Tap the four corner pockets, near-left first."
-      : !cue
-        ? "Tap the cue ball."
-        : mode === "kick" && !kickStart
-          ? "Tap the starting ball. Any ball."
-          : mode === "kick" && !kickContact && !kickPath
-            ? "Tap the first rail, then drag the contact along it."
-            : mode === "kick" && !kickEnd
-              ? "Tap the end spot, or a pocket on the map."
-          : !objectBall
-            ? "Tap the object ball."
-            : (shot?.coaching ?? "");
+      ? corners.length >= 4
+        ? "Drag the corners onto the pockets."
+        : cornerNote || "Tap the four corner pockets, near-left first."
+      : editCorners
+        ? "Drag a corner. Tap Done when the frame sits on the rails."
+        : mode === "kick"
+          ? !kickStart
+            ? "Tap the starting ball."
+            : !kickContact && !kickPath
+              ? "Tap the first rail, then drag the contact along it."
+              : !kickEnd
+                ? "Tap the end spot, or a pocket on the map."
+                : !kickPath && kickBalls.length > 0 && !ignoreBalls
+                  ? "A marked ball is in the way. Turn on Ignore balls to see the line."
+                  : ""
+          : !cue
+            ? "Tap the cue ball."
+            : !objectBall
+              ? "Tap the object ball."
+              : (shot?.coaching ?? "");
 
   const bankIndex = bank ? bankOptions.findIndex((path) => path.rail === bank.rail) + 1 : 0;
   const kickShown = kickSolutions.length ? Math.min(kickIndex, kickSolutions.length - 1) + 1 : kickPath ? 1 : 0;
@@ -1200,6 +1248,8 @@ export function Session({
         recordSeconds={recordSeconds}
         onRecord={toggleRecord}
         canRecord={canRecord}
+        editingCorners={editCorners}
+        onEditCorners={() => setEditCorners((value) => !value)}
       />
       <p className="sr" aria-live="polite">
         {sentence}

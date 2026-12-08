@@ -231,13 +231,23 @@ a { color: var(--brass); }
 .panel {
   background: rgba(10, 12, 16, 0.94);
   border-top: 1px solid var(--line);
-  padding: 6px 14px calc(10px + env(safe-area-inset-bottom));
-  max-height: 46dvh;
-  overflow: auto;
+  padding: 6px 14px calc(8px + env(safe-area-inset-bottom));
+  max-height: 54dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   backdrop-filter: blur(18px);
   z-index: 3;
 }
-.panel.compact { max-height: min(340px, 46dvh); }
+.panel.compact { max-height: min(460px, 54dvh); }
+.panel-fixed { flex: 0 0 auto; }
+.panel-notes {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.panel.compact .aim-wrap { display: none; }
+.panel.compact .readout { grid-template-columns: 1fr; gap: 2px; }
 .sheet-handle {
   display: block;
   width: 100%;
@@ -336,8 +346,9 @@ a { color: var(--brass); }
 .cut-num {
   font-family: var(--display);
   font-weight: 700;
-  font-size: 42px;
-  letter-spacing: -0.045em;
+  font-size: 32px;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
 }
 .cut-rest { margin-left: 6px; color: var(--muted); font-size: 16px; }
 .frac, .bank-status, .bank-angles, .kick-line {
@@ -402,20 +413,20 @@ a { color: var(--brass); }
 }
 .rail-picker {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
-  overflow-x: auto;
-  margin: 0 0 8px;
-  padding-bottom: 2px;
+  margin: 0 0 6px;
 }
 .rail-picker button {
-  min-height: 36px;
-  min-width: 40px;
-  flex: 0 0 auto;
-  border-radius: 10px;
+  min-height: 30px;
+  min-width: 34px;
+  flex: 1 1 auto;
+  border-radius: 8px;
   border: 1px solid rgba(244, 239, 228, 0.16);
   background: #171a1f;
+  font-size: 12px;
   font-weight: 700;
-  padding: 0 8px;
+  padding: 0 6px;
 }
 .rail-picker button[aria-pressed="true"] { background: var(--ivory); color: #16130e; border-color: transparent; }
 .kick-line { font-size: 14.5px; color: var(--muted); }
