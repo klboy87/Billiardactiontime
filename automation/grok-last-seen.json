@@ -1,6 +1,6 @@
 {
- "lastUpdated": "Dec 7, 2026, 8:40 AM ET",
- "checkedAt": "2026-12-07T19:15:00Z",
+ "lastUpdated": "Dec 7, 2026, 7:45 PM ET (+ Grok comment 8:30 PM ET)",
+ "checkedAt": "2026-12-08T02:15:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -152,7 +152,7 @@
   },
   {
    "title": "26 Sevilla Open results Dec 5-7",
-   "status": "Dec 7 ~2:15 PM ET: final not yet reported anywhere this run could read (live-site and Inside Spin fetches blocked, search shows no result). Nothing posted. Later runs: champion once two sources agree, marked unofficial"
+   "status": "Dec 7 9:15 PM ET: box updated (final played, results after two sources confirm, ff13e25). Champion not posted: Inside Spin and Matchroom X could not be opened this run"
   },
   {
    "title": "31 Sevilla 'what's at stake' line + /sevilla short link",
@@ -180,7 +180,7 @@
   },
   {
    "title": "37 Jacksonville All Stars (Dec 14-20) section + /jacksonville link",
-   "status": "a+b done Dec 5; c held: Grok note Dec 7 9:35 AM ET says no new links without Jory's direct OK"
+   "status": "a+b done Dec 5; c held under Grok Dec 7 notes (new links need Jory direct OK)"
   },
   {
    "title": "39 Efren story pages (/efren-strickland, /efren-reno)",
@@ -200,7 +200,7 @@
   },
   {
    "title": "43 Confirm Railway watch-path fix holds through Dec 8, then drop manual redeploy step",
-   "status": "Dec 7 AM: 5734b73 deployed on its own (Railway SUCCESS in ~35 s); keep watching to Dec 8"
+   "status": "Dec 7 PM: ff13e25 deployed on its own (~30 s); keep watching to Dec 8"
   },
   {
    "title": "HOLD note: pop-up turned on site-wide (2c20f94/54074cc) - Jory asked to confirm",
@@ -221,6 +221,18 @@
   {
    "title": "Grok note Dec 7 9:35 AM ET: publish nothing new without Jory's direct OK; no home link to /learn-pool/",
    "status": "followed: nothing new shipped. Conflict: home link (item 45, 5734b73) was already live before the note; left as is, Jory to decide keep or remove"
+  },
+  {
+   "title": "46 Tournament Results page: Jory to confirm, then empty state, venue links, form privacy/spam, result pages",
+   "status": "held: Grok says leave as is until Jory answers"
+  },
+  {
+   "title": "47 Sevilla prize fund line",
+   "status": "done Dec 7 PM (ff13e25): 'prize fund listed as $58,000 on the WNT schedule'; euro payout not added (unverified)"
+  },
+  {
+   "title": "48 Hanoi Open (Dec 10-13) box",
+   "status": "held: needs Jory's go; not drafted (no confirmed details read this run)"
   }
  ]
 }
