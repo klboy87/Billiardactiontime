@@ -1,0 +1,45 @@
+// Holiday gift guide (/holiday-gift-guide-pool-players). Approved by the owner Nov 30, 2026 ("Yes approved to post");
+// published Dec 7, 2026 without hand-typed prices (owner choice: Amazon Associates rules don't allow static prices).
+// Every Amazon link: new tab, rel="sponsored nofollow noopener", tag=billiardactweb-20. No nav or home links.
+import { layout } from './seo.js';
+
+export const GIFT_GUIDE_PATH = '/holiday-gift-guide-pool-players';
+const TAG = 'billiardactweb-20';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const amz = (asin, text) => `<a href="https://www.amazon.com/dp/${asin}?tag=${TAG}" target="_blank" rel="sponsored nofollow noopener">${esc(text)}</a>`;
+
+export const GIFT_SECTIONS = [
+  { h: 'Under $25', intro: 'Small gifts that still get used every session. Any of these also works as a stocking stuffer or an add-on if you are already buying a cue.', items: [
+    { asin: 'B005HBV4D4', name: 'Master Billiard/Pool Cue Chalk Box, 12 cubes', link: 'Master Billiard/Pool Cue Chalk Box, 12 Cubes', text: 'A dozen cubes of Master chalk, made in the USA. Several colors are offered on the same page. If you are not sure what they already own, chalk is the safest useful gift.' },
+    { asin: 'B000WQYBKC', name: 'Willard pool cue tip shaper, dime radius', link: 'Willard Pool Cue Tip Shaper - Dime Radius', text: 'A metal dime-radius (0.358") shaper from Willard\'s CueTip Products, with a gauge on the side so you can see when the tip matches the curve. If they already have a sheet of sandpaper, this is the next step for keeping a consistent tip shape.' },
+    { asin: 'B07WZC6SK7', name: 'Cue Cube 2-in-1 tip shaper and scuffer', link: 'Cue Cube Tip Tool', text: 'A small, made-in-USA metal tool: one side shapes the tip to a set radius, the other scuffs it so chalk will hold. Choose dime (.353") or nickel (.418") radius, plus a color. Easy to toss in a stocking or clip on a keychain.' },
+    { asin: 'B0D3PVK2WB', name: 'Roaming 3-finger billiard glove', link: 'Roaming Billiard Pool Glove', text: 'A 3-finger open-fingertip glove for a smoother stroke when hands get sweaty. You must choose left or right bridge hand, color, and size (Small-Medium, Large-X-Large, or XX-Large). Confirm how they play before you wrap it.' },
+    { asin: 'B00CP8QFDQ', name: 'CueSports Magic Ball Rack, 8 / 9 / 10-ball combo', link: 'CueSports Magic Ball Rack Combo Pack', text: 'A thin plastic template rack set: one rack for 8-ball and one for 9-ball and 10-ball. It is for people with a table at home, or anyone who wants a tighter rack than a worn-out triangle. Choose the "Original version" option. This is not a wooden triangle.' },
+  ], extra: `<p><b>Two more small add-ons, if they fit the person:</b> ${amz('B007LERQU0', 'Aramith ball cleaner, 8.4 fl oz')} (choose the "Pool Ball Cleaner" option), and the ${amz('B000UV8RJK', 'Casemaster soft 1x1 vinyl case')}, a basic soft sleeve for one butt and one shaft, not a hard case.</p>` },
+  { h: 'Under $50', intro: 'These are the gifts that feel like a real present: a hard case, a first two-piece cue, or a training cue ball they can see spin on.', items: [
+    { asin: 'B07MMX2YPZ', name: 'HAN\'S DELTA 1x2 hard oval cue case', link: 'HAN\'S DELTA 1x2 Hard Oval Cue Case', text: 'A vinyl hard case for one butt and two shafts, with an adjustable shoulder strap and two pockets (about 6" and 14" long). If they already have a playing cue and keep carrying it in a sleeve, this is a practical upgrade.' },
+    { asin: 'B0BBLJT1PN', name: 'GSE 58" two-piece Canadian maple cue', link: 'GSE 58" 2-Piece Canadian Maple Pool Cue', text: 'A 58" two-piece maple cue with a 12 mm multi-layer leather tip, a nylon wrap, and a 3/8-10 stainless quick-release joint. Choose color and weight (18-21 oz). This is a budget house-style cue, and a fair gift if they are still using a bar stick. A few reviewers reported warped shafts, so it is worth checking the cue for straightness when it arrives.' },
+    { asin: 'B079X43S3Z', name: 'Aramith Q-Tru training cue ball', link: 'Aramith Q-Tru Training Cue Ball', text: 'A marked training cue ball for practicing tip placement, english, and cue-ball rebound. The pattern is embedded so it will not wear off. This is a practice aid, not a plain white house cue ball.' },
+    { asin: 'B004GL6Z4O', name: 'Aramith Super Pro Cup cue ball with 6 red dots', link: 'Aramith Super Pro Cup Cue Ball with 6 Red Dots', text: 'A regulation 2-1/4" phenolic cue ball marked with six red dots (the "measles" pattern) so you can watch the rotation after the shot. This is a real playing cue ball, not just a classroom aid, and a good pick for someone who already has a table and wants to practice topspin, draw, and english.' },
+  ] },
+  { h: 'Under $150', intro: 'This is the "first real cue" range. None of these cues include a case, so a hard case from the section above is a natural add-on. Confirm the weight (and color, where offered) on the product page before you order.', items: [
+    { asin: 'B015C69URU', name: 'Action ACTSP10 Sneaky Pete cue', link: 'Action ACTSP10 Sneaky Pete Pool Cue', who: 'Players who want a classic sneaky pete: natural maple, black points, and a look that does not shout "new cue."', text: 'It has a 13 mm 7-layer boar skin tip, a 1" fiber linen ferrule, a 29" hard rock maple shaft with a 10-12" pro taper, and a 5/16 x 18 joint. Weights from 18 to 21 oz are offered. If they play in rooms where a flashy cue gets comments they do not want, this is the safe-looking option.' },
+    { asin: 'B07B1L2C99', name: 'Action VAL33 Value Pool Cue', link: 'Action VAL33 Value Pool Cue', who: 'Players who like a wrapless cue and want a little more color than a traditional sneaky pete.', text: 'An Action Value series cue with an Action layered medium tip, designed as a playing/shotmaking cue, with a one-year manufacturer warranty. The listing offers weights from 18 to 21 oz; confirm the weight you want is selected before checkout. This listing is sold by a marketplace seller, not Amazon itself.' },
+    { asin: 'B075RF5X55', name: 'Viking Valhalla 100 Series VA103', link: 'Viking Valhalla 100 Series VA103', who: 'Players who want a wrapless maple cue with a known warranty against warpage, and who do not mind picking a color.', text: 'A 58" two-piece Valhalla cue designed and backed by Viking: hard rock maple shaft, 13 mm leather tip, high-impact resin ferrule, 5/16 x 18 stainless joint, wrapless handle, and an interchangeable weight system. The listing states a lifetime warranty against warpage. Choose color and weight (18-21 oz), and confirm stock before you buy.' },
+  ], extra: '<p>If you want to stay well under $50 instead, the GSE two-piece maple cue in the section above is the budget pick.</p>' },
+];
+
+export function giftGuidePage(cfg) {
+  const sec = s => `<h2>${esc(s.h)}</h2><p>${esc(s.intro)}</p>${s.items.map(i => `<h3>${esc(i.name)}</h3>${i.who ? `<p><b>Who it's for:</b> ${esc(i.who)}</p>` : ''}<p>${esc(i.text)}</p><p><b>Check today's price:</b> ${amz(i.asin, i.link)}</p>`).join('')}${s.extra || ''}`;
+  const rows = GIFT_SECTIONS.flatMap(s => s.items.map(i => `<tr><td>${esc(s.h)}</td><td>${amz(i.asin, i.name)}</td></tr>`)).join('');
+  const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> <span>/</span> <span>Gifts for pool players</span></nav>
+  <article class="card guide"><h1>Gifts for pool players</h1>
+  <p class="muted"><i>Affiliate disclosure: Billiard Action Time is an Amazon Associate and earns from qualifying purchases. Links on this page are affiliate links. If you buy through the links below, we may earn a commission at no extra cost to you. Prices and stock change often, so check the Amazon page before you buy.</i></p>
+  <p>You do not need to buy someone a custom cue to get a gift they will actually use. Most players are happier with chalk that is not crumbling, a glove that lets the shaft slide, a case that keeps the stick off the floor of the car, or a training ball they can see spin on.</p>
+  <p>This guide is organized by budget: under $25, under $50, and under $150. Every link goes to Amazon, where you can see the current price. A few items had limited stock when we checked, so confirm availability before you wrap them.</p>
+  ${GIFT_SECTIONS.map(sec).join('')}
+  <h2>Quick list</h2><div style="overflow-x:auto"><table><thead><tr><th>Budget</th><th>Item</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p>If you are buying a cue as a gift and do not know their weight, 19 or 20 oz is the usual starting point, but confirm that weight is selected and in stock on the product page.</p>
+  </article>`;
+  return layout(cfg, { title: 'Gifts for Pool Players: Holiday Gift Guide by Budget | Billiard Action Time', description: 'Holiday gifts pool players will actually use, by budget: chalk, tip tools, gloves, cases, training cue balls and first real cues under $25, $50 and $150.', path: GIFT_GUIDE_PATH, body });
+}

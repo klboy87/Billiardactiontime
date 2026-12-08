@@ -1613,9 +1613,9 @@
     sel.value = state;
     sel.addEventListener('change', () => { const v = sel.value; history.pushState(null, '', '/tournament-results' + (v ? '?state=' + v : '')); resultsBoard(new URLSearchParams(v ? { state: v } : {})); });
     document.getElementById('trList').innerHTML = data.results.length ? data.results.map(resultCard).join('')
-      : `<div class="card"><p style="margin:0">No results posted${state ? ' for ' + esc(names[state] || state) : ''} yet. Ran or played in a tournament? <a href="/tournament-results/new">Post the results</a>.</p></div>`;
+      : `<div class="card"><p style="margin:0 0 10px">No results${state ? ' for ' + esc(names[state] || state) : ''} yet. Ran or played in a tournament this week?</p><a class="btn btn-green" href="/tournament-results/new${state ? '?state=' + encodeURIComponent(state) : ''}">Post the winners free →</a></div>`;
   }
-  function resultsForm() {
+  function resultsForm(params = new URLSearchParams()) {
     const today = new Date().toISOString().slice(0, 10);
     app.innerHTML = `
       <div class="crumbs"><a href="/tournament-results">Tournament Results</a> / Post Results</div>
@@ -1637,7 +1637,8 @@
         <div class="fg"><label class="f" for="trfPhoto">Photo of the winner or the payout board (optional)</label><input type="file" id="trfPhoto" accept="image/png,image/jpeg,image/webp">
           <img id="trfPreview" alt="" hidden style="max-width:160px;margin-top:8px;border-radius:8px"></div>
         <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
-        <p class="muted" style="font-size:14px;margin:0 0 8px">Your name and email stay private. We only use them if we have a question about the results.</p>
+        <p class="muted" style="font-size:14px;margin:0 0 8px">Your name and email stay private and are never shown on the site. We use your email only to check the result.</p>
+        <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label for="trfWeb">Leave this empty</label><input name="website" id="trfWeb" tabindex="-1" autocomplete="off"></div>
         <div class="two" style="margin-top:0">
           <div class="fg"><label class="f" for="trfSub">Your name *</label><input name="submitterName" id="trfSub" required maxlength="80" autocomplete="name"></div>
           <div class="fg"><label class="f" for="trfEmail">Your email *</label><input name="submitterEmail" id="trfEmail" type="email" required maxlength="200" autocomplete="email"></div>
@@ -1648,8 +1649,10 @@
     loadPlaces().then(p => {
       const sel = document.getElementById('trfState');
       if (sel) for (const s of p.states) sel.insertAdjacentHTML('beforeend', `<option value="${esc(s.code)}">${esc(s.name)}</option>`);
+      if (sel && params.get('state')) sel.value = params.get('state').toUpperCase();
     }).catch(() => {});
     const form = document.getElementById('trForm'), msg = document.getElementById('trMsg');
+    for (const k of ['venue', 'city']) if (params.get(k)) form.elements[k].value = params.get(k).slice(0, k === 'venue' ? 120 : 80);
     let photo = null;
     document.getElementById('trfPhoto').addEventListener('change', async e => {
       const f = e.target.files[0], pv = document.getElementById('trfPreview');
@@ -1674,7 +1677,7 @@
       } catch (err) { msg.textContent = '⚠ ' + err.message; btn.disabled = false; }
     });
   }
-  routes['/tournament-results'] = async (params, id) => (id === 'new' ? resultsForm() : resultsBoard(params));
+  routes['/tournament-results'] = async (params, id) => (id === 'new' ? resultsForm(params) : resultsBoard(params));
 
   function adminResultCard(r, actions) {
     const label = { approve: 'Approve', hide: 'Hide', delete: 'Delete' };

@@ -51,6 +51,7 @@ export function gearPage(cfg) {
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> <span>/</span> <span>Pool Gear</span></nav>
   <div class="pagehead"><h1>Pool Gear Guide: What You Actually Need</h1><p>The gear worth owning when you start playing tournaments, what each one does, and what to look for. Start with a cue, a case and chalk; add the rest as your game grows.</p></div>
   ${blackFridayBox(cfg)}
+  <p style="margin:0 0 14px;font-size:17px">🎁 Shopping for a pool player? <a href="/holiday-gift-guide-pool-players"><b>Gift ideas →</b></a></p>
   <div class="gear-grid">${GEAR.map((g, i) => `<article class="card gear-card"><span class="gear-ic" aria-hidden="true">${g.icon}</span><h2>${i + 1}. ${esc(g.name)}</h2><p>${esc(g.why)}</p>
     <p class="gear-cta"><a class="btn btn-gold btn-sm" href="${esc(href(cfg, g.q))}" target="_blank" rel="sponsored nofollow noopener">See prices on Amazon</a>${ebayLink(cfg, g, 'btn btn-out btn-sm')} <a href="${g.guide}">Learn more</a></p></article>`).join('')}</div>
   <section class="sec seo-sec"><h2>Buying guides</h2><div class="guide-next">${BUYING.map(x => `<a href="/gear/${x.slug}"><small>${x.icon} Buying guide</small><b>${esc(x.title)}</b></a>`).join('')}</div></section>

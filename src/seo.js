@@ -344,6 +344,7 @@ function seriesOf(db, t) {
   return ix.all.filter(x => x.id !== t.id && (ix.primaryVenue.get(x.venue.id) ?? x.venue.id) === room && nameKey(x.name) === k && new Date(x.date + 'T00:00:00Z').getUTCDay() === dow);
 }
 
+const postResultsHref = v => `/tournament-results/new?${new URLSearchParams({ venue: v.name || '', city: v.city || '', state: v.state || '' })}`;
 export function tournamentPage(db, cfg, t) {
   const v = t.venue, today = todayIso(), ix = index(db);
   const ended = t.date < today;
@@ -368,7 +369,7 @@ export function tournamentPage(db, cfg, t) {
     ${(() => {
       const series = seriesOf(db, t), nextUp = series.filter(x => x.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
       const weekly = series.length >= 1 ? `<span class="chip" style="margin:0 0 8px;display:inline-block">🔁 Runs every ${WEEKDAYS[(new Date(t.date + 'T00:00:00Z').getUTCDay() + 6) % 7]}</span>` : '';
-      if (ended) return nextUp ? `<div class="seo-ended" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><span>This date has passed, but it runs again.</span><a class="btn btn-green" href="${tournamentPath(db, nextUp)}">Next one: ${esc(shortDate(nextUp.date))} →</a></div>${weekly}` : `<div class="seo-ended" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><span>This event has ended.</span><a class="btn btn-green" href="${facetPath({ state: v.state, city: v.city })}">Upcoming in ${esc(v.city)} →</a><a class="btn btn-out" href="${facetPath({ state: v.state })}">All ${esc(STATE_NAMES[v.state] || v.state)} tournaments</a></div>`;
+      if (ended) return nextUp ? `<div class="seo-ended" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><span>This date has passed, but it runs again.</span><a class="btn btn-green" href="${tournamentPath(db, nextUp)}">Next one: ${esc(shortDate(nextUp.date))} →</a></div><p class="muted" style="margin:6px 0">🏆 Played here? <a href="${esc(postResultsHref(v))}">Post the results →</a></p>${weekly}` : `<div class="seo-ended" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><span>This event has ended.</span><a class="btn btn-green" href="${facetPath({ state: v.state, city: v.city })}">Upcoming in ${esc(v.city)} →</a><a class="btn btn-out" href="${facetPath({ state: v.state })}">All ${esc(STATE_NAMES[v.state] || v.state)} tournaments</a></div><p class="muted" style="margin:6px 0">🏆 Played here? <a href="${esc(postResultsHref(v))}">Post the results →</a></p>`;
       return weekly;
     })()}
     <h1 class="dtitle">${esc(t.name)}</h1>
@@ -627,7 +628,7 @@ export function venuePage(db, cfg, venueId) {
     ...(v.phone ? { telephone: v.phone } : {}), ...(v.lat != null && v.lng != null ? { geo: { '@type': 'GeoCoordinates', latitude: v.lat, longitude: v.lng } } : {}) };
   const body = `${bc.html}<div class="pagehead"><h1>${esc(v.name)}</h1><p>${esc(where)}${v.phone ? ` · 📞 <a href="tel:${esc(String(v.phone).replace(/[^\d+]/g, ''))}">${esc(v.phone)}</a>` : ''}</p>
     <p>${up.length ? `${plural(up.length, 'upcoming pool tournament')} at ${esc(v.name)} in ${esc(v.city)}, ${esc(STATE_NAMES[v.state] || v.state)}.` : `No upcoming tournaments listed at ${esc(v.name)} right now.`}</p>
-    <div class="actbar"><a class="btn btn-out" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.name + ', ' + where)}">Directions</a><a class="btn btn-out" href="${facetPath({ state: v.state, city: v.city })}">More in ${esc(v.city)}</a></div></div>
+    <div class="actbar"><a class="btn btn-out" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.name + ', ' + where)}">Directions</a><a class="btn btn-out" href="${facetPath({ state: v.state, city: v.city })}">More in ${esc(v.city)}</a></div><p class="muted" style="margin:8px 0 0">🏆 Played a tournament here? <a href="${esc(postResultsHref(v))}">Post the results →</a></p></div>
     ${weeklyScheduleHtml(db, all, { showCity: false, title: `Weekly at ${v.name}` })}
     ${(() => {
       const all = [...hallsByState(db).values()].flat().filter(r => r.id !== primary);

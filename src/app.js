@@ -46,6 +46,7 @@ import * as PL from './play.js';
 import * as GR from './gear.js';
 import * as SL from './shotline.js';
 import * as TR from './tresults.js';
+import { giftGuidePage, GIFT_GUIDE_PATH } from './giftguide.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4', '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
@@ -592,7 +593,9 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     if (m === 'GET' && p === '/api/tournament-results') return json(req, res, 200, TR.listPublic(db, { state: url.searchParams.get('state') }), { 'Cache-Control': 'no-cache' });
     if (m === 'POST' && p === '/api/tournament-results') {
       if (limitedBy(fastHits, clientIp(req) + ':tres', 10, 3_600_000)) return json(req, res, 429, { error: 'Too many submissions. Try again in an hour.' });
-      const v = TR.validateResult(await readJson(req, 3_000_000));
+      const body = await readJson(req, 3_000_000);
+      if (body && String(body.website || '').trim()) { log('tournament result: honeypot filled, dropped'); return json(req, res, 201, { id: 0, status: 'pending' }); }   // spam bot
+      const v = TR.validateResult(body);
       if (v.error) return json(req, res, 400, { error: v.error });
       const id = TR.createResult(db, v.value);
       log(`tournament result ${id} submitted for review`);
@@ -836,6 +839,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^(.*?)\/(?:null|undefined)\/?$/))) return moved(x[1] === '/tournament' ? '/tournaments/' : x[1] || '/');
     if ((m === 'GET' || m === 'HEAD') && (p === '/tournament' || p === '/tournament/')) return moved('/tournaments/');
     if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/gear\/([a-z0-9-]{3,60})\/?$/))) { SEO.ensureFooter(db); const out = GR.buyingPage(cfg, x[1]); if (!out) return notFoundPage(); trackVisit(req, 'gear'); return html(200, out); }
+    if ((m === 'GET' || m === 'HEAD') && (p === GIFT_GUIDE_PATH || p === GIFT_GUIDE_PATH + '/')) { if (p !== GIFT_GUIDE_PATH) return moved(GIFT_GUIDE_PATH); SEO.ensureFooter(db); trackVisit(req, 'gear'); return html(200, giftGuidePage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (p === '/gear' || p === '/gear/')) { if (p === '/gear') return moved('/gear/'); SEO.ensureFooter(db); trackVisit(req, 'gear'); return html(200, GR.gearPage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (p === '/link-to-us' || p === '/link-to-us/')) { SEO.ensureFooter(db); trackVisit(req, 'link-to-us'); return html(200, TL.linkToUsPage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (p === '/sponsor' || p === '/sponsor/' || p === '/advertise/')) return moved('/advertise');
@@ -1019,7 +1023,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     if (m === 'GET' && p === '/sitemap.xml') return send(req, res, 200, SEO.sitemapXml(db, cfg, (() => {
       const { upcoming, results } = MM.listPublic(db), all = [...upcoming, ...results];
       const players = new Set(all.flatMap(mm => [MM.playerSlug(mm.player1), MM.playerSlug(mm.player2)]).filter(Boolean));
-       return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: '/gear/', pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: '/terms', pri: '0.3' },
+       return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: '/gear/', pri: '0.7' }, { path: GIFT_GUIDE_PATH, pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: '/terms', pri: '0.3' },
         { path: '/money-matches/', pri: '0.8' }, ...upcoming.map(mm => ({ path: mm.path, lastmod: mm.updatedAt.slice(0, 10), pri: '0.7' })),   // past matches stay off the sitemap (same rule as tournaments)
         ...[...players].map(s => ({ path: `/money-matches/player/${s}`, pri: '0.4' }))];
     })()), { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
