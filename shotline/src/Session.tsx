@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { openRearCamera } from "./camera.ts";
 import { drawOverlay } from "./draw.ts";
-import { bankShotRead, banksForTarget, type BankPath, type RailId } from "./engine/bank.ts";
+import { bankShotRead, banksForTarget, describeReject, evaluateRail, RAIL_NAME, type BankPath, type RailId } from "./engine/bank.ts";
+import { kickFromContact, nearestRail, pocketEndPoint, solveKick, type KickPath, type KickRails } from "./engine/kick.ts";
+import { pocketMap } from "./engine/map.ts";
 import { detectBalls, type Raster } from "./engine/detect.ts";
 import { cutHeadline, outcomeCopy } from "./engine/format.ts";
 import { applyH, calibrationHomography, isConvexQuad, type Mat3 } from "./engine/homography.ts";
@@ -19,7 +21,7 @@ import {
 import { stepAfterPlace, tapTarget } from "./selection.ts";
 import { dist, type Vec2 } from "./engine/vec.ts";
 import { IconBack, IconSave, IconSliders } from "./icons.tsx";
-import { Panel, type ShotMode, type Tool } from "./Panel.tsx";
+import { Panel, type KickStep, type ShotMode, type Tool } from "./Panel.tsx";
 
 export type Source =
   | { kind: "camera"; stream: MediaStream }
@@ -37,7 +39,13 @@ type SampleFile = {
   extras: [number, number][];
 };
 
-type Drag = { kind: "cue" } | { kind: "object" } | { kind: "extra"; index: number } | { kind: "corner"; index: number };
+type BallDrag = { kind: "cue" } | { kind: "object" } | { kind: "extra"; index: number };
+type Drag =
+  | BallDrag
+  | { kind: "corner"; index: number }
+  | { kind: "kick-start"; ball: BallDrag | null }
+  | { kind: "kick-end" }
+  | { kind: "kick-rail" };
 type PointerDrag = { id: number; x: number; y: number; moved: boolean; drag: Drag | null; grab: Drag | null };
 
 const POCKET_FITS: PocketFit[] = ["tight", "standard", "easy"];
@@ -62,6 +70,16 @@ export function Session({
   const [pocketId, setPocketId] = useState<string | "auto">("auto");
   const [mode, setMode] = useState<ShotMode>("straight");
   const [railId, setRailId] = useState<RailId | "auto">("auto");
+  const [showAllRails, setShowAllRails] = useState(false);
+  const [kickStart, setKickStart] = useState<Vec2 | null>(null);
+  const [kickEnd, setKickEnd] = useState<Vec2 | null>(null);
+  const [kickPocketId, setKickPocketId] = useState<string | null>(null);
+  const [kickContact, setKickContact] = useState<{ rail: RailId; along: number } | null>(null);
+  const [kickManual, setKickManual] = useState(false);
+  const [kickRails, setKickRails] = useState<KickRails>("any");
+  const [kickIndex, setKickIndex] = useState(0);
+  const [ignoreBalls, setIgnoreBalls] = useState(false);
+  const [kickStep, setKickStep] = useState<KickStep>("start");
   const [correction, setCorrection] = useState(0);
   const [speed, setSpeed] = useState<Speed>("medium");
   const [spin, setSpin] = useState<Spin>({ x: 0, y: 0 });
@@ -116,7 +134,20 @@ export function Session({
   lockedRef.current = stepLocked;
   const cueRef = useRef(cue);
   cueRef.current = cue;
-  const historyRef = useRef<{ cue: Vec2 | null; object: Vec2 | null; extras: Vec2[]; pocketId: string | "auto"; tool: Tool; locked: boolean }[]>([]);
+  const historyRef = useRef<{
+    cue: Vec2 | null;
+    object: Vec2 | null;
+    extras: Vec2[];
+    pocketId: string | "auto";
+    tool: Tool;
+    locked: boolean;
+    kickStart: Vec2 | null;
+    kickEnd: Vec2 | null;
+    kickContact: { rail: RailId; along: number } | null;
+    kickManual: boolean;
+    kickPocketId: string | null;
+    kickStep: KickStep;
+  }[]>([]);
   const cornersRef = useRef(corners);
   cornersRef.current = corners;
 
@@ -172,7 +203,71 @@ export function Session({
     });
   }, [mode, objectBall, cue, extras, pocketId, pockets, view.xIn, view.yIn, correction, speed, spin, calibrated]);
   const bank = bankOptions.find((path) => path.rail === railId) ?? bankOptions[0] ?? null;
-  const shot = mode === "bank" ? (bank ? bankShotRead(bank) : null) : straightShot;
+  const shot = mode === "bank" ? (bank ? bankShotRead(bank) : null) : mode === "kick" ? null : straightShot;
+  const diagram = useMemo(() => {
+    if (!mapping) return null;
+    return pocketMap(
+      corners,
+      pockets.map((pocket) => ({
+        id: pocket.id,
+        name: pocket.name,
+        at: applyH(mapping.toImage, pocket.aim),
+      })),
+    );
+  }, [mapping, corners, pockets]);
+  const kickBalls = useMemo(() => {
+    const balls = [cue, objectBall, ...extras].filter((ball): ball is Vec2 => ball != null);
+    if (!kickStart) return balls;
+    return balls.filter((ball) => dist(ball, kickStart) > BALL_RADIUS_IN * 1.6);
+  }, [cue, objectBall, extras, kickStart]);
+  const kickTable = useMemo(() => {
+    if (!kickStart || !calibrated) return null;
+    return {
+      start: kickStart,
+      end: kickEnd,
+      xIn: view.xIn,
+      yIn: view.yIn,
+      pockets,
+      balls: kickBalls,
+      ignoreBalls,
+      correctionDeg: correction,
+    };
+  }, [kickStart, kickEnd, calibrated, view.xIn, view.yIn, pockets, kickBalls, ignoreBalls, correction]);
+  const kickSolutions = useMemo<KickPath[]>(() => {
+    if (mode !== "kick" || !kickTable || !kickTable.end || kickManual) return [];
+    return solveKick(kickTable, kickRails);
+  }, [mode, kickTable, kickManual, kickRails]);
+  const kickPath = useMemo<KickPath | null>(() => {
+    if (mode !== "kick" || !kickTable) return null;
+    if (kickManual && kickContact) return kickFromContact(kickTable, kickContact.rail, kickContact.along);
+    if (!kickSolutions.length) return null;
+    return kickSolutions[Math.min(kickIndex, kickSolutions.length - 1)] ?? null;
+  }, [mode, kickTable, kickManual, kickContact, kickSolutions, kickIndex]);
+  const bankEmpty = useMemo(() => {
+    if (!objectBall) return "Tap the object ball, then a pocket.";
+    const pocket = pocketId === "auto" ? null : pockets.find((item) => item.id === pocketId) ?? null;
+    if (!pocket) return "No bank from this ball. Pick a pocket on the map, or move the cue ball behind the object.";
+    const reasons = (["near", "right", "far", "left"] as const).map((rail) => {
+      const hit = evaluateRail(
+        {
+          object: objectBall,
+          cue,
+          extras,
+          pocket,
+          pockets,
+          xIn: view.xIn,
+          yIn: view.yIn,
+          correctionDeg: correction,
+          speed,
+          spin,
+        },
+        rail,
+      );
+      if (hit.ok) return null;
+      return `${RAIL_NAME[rail]}: ${describeReject(hit.reason)}.`;
+    });
+    return `No bank into the ${pocket.name}. ${reasons.filter(Boolean).join(" ")}`;
+  }, [objectBall, pocketId, pockets, cue, extras, view.xIn, view.yIn, correction, speed, spin]);
 
   frameRef.current.toImage = mapping?.toImage ?? null;
   frameRef.current.toTable = mapping?.toTable ?? null;
@@ -242,6 +337,48 @@ export function Session({
           setRailId("auto");
           setTool("pocket");
           setStepLocked(false);
+          const params = new URLSearchParams(window.location.search);
+          const layout = params.get("layout");
+          const pair = (key: string): Vec2 | null => {
+            const raw = params.get(key);
+            if (!raw) return null;
+            const [x, y] = raw.split(",").map(Number);
+            if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+            return { x, y };
+          };
+          if (layout === "bank-corner") {
+            setMode("bank");
+            setCue({ x: 25, y: 48 });
+            setObjectBall({ x: 10, y: 16 });
+            setExtras([]);
+            setPocketId("near-left");
+            setRailId("auto");
+            setTool("object");
+            setStepLocked(true);
+          } else if (layout === "bank-side") {
+            setMode("bank");
+            setCue({ x: 24, y: 50 });
+            setObjectBall({ x: 32, y: 28 });
+            setExtras([]);
+            setPocketId("left-side");
+            setRailId("near");
+            setTool("object");
+            setStepLocked(true);
+          } else if (layout === "kick") {
+            setMode("kick");
+            setExtras([]);
+            const start = pair("start") ?? { x: 16, y: 22 };
+            const end = pair("end") ?? { x: 34, y: 70 };
+            setCue(start);
+            setObjectBall({ x: 40, y: 40 });
+            setKickStart(start);
+            setKickEnd(end);
+            setKickManual(false);
+            setKickStep("end");
+            const rails = params.get("rails");
+            if (rails === "any" || rails === "7+") setKickRails(rails);
+            else if (rails && Number(rails) >= 1 && Number(rails) <= 10) setKickRails(Number(rails) as KickRails);
+          }
           image.src = `${import.meta.env.BASE_URL}sample/${data.image}`;
         })
         .catch(() => setLoadError("The sample table didn't load."));
@@ -307,12 +444,17 @@ export function Session({
       xIn: frameRef.current.xIn,
       yIn: frameRef.current.yIn,
       pockets,
-      selectedId: shot?.pocket.id ?? bank?.pocket.id ?? null,
+      selectedId: mode === "kick" ? kickPocketId : (shot?.pocket.id ?? bank?.pocket.id ?? (pocketId === "auto" ? null : pocketId)),
       cue,
       objectBall,
       extras,
       shot,
       bank: mode === "bank" ? bank : null,
+      banks: mode === "bank" ? bankOptions : [],
+      showAllRails: mode === "bank" && showAllRails,
+      kick: mode === "kick" ? kickPath : null,
+      kickStart: mode === "kick" ? kickStart : null,
+      kickEnd: mode === "kick" ? kickEnd : null,
       viewW: cssW,
       viewH: cssH,
     });
@@ -408,12 +550,18 @@ export function Session({
     return Math.max(44, Math.hypot(edge.x - center.x, edge.y - center.y));
   }
 
-  function hitBall(x: number, y: number): Drag | null {
-    const marks: { drag: Drag; at: Vec2 }[] = [];
+  function ballAt(drag: BallDrag): Vec2 | null {
+    if (drag.kind === "cue") return cue;
+    if (drag.kind === "object") return objectBall;
+    return extras[drag.index] ?? null;
+  }
+
+  function hitBall(x: number, y: number): BallDrag | null {
+    const marks: { drag: BallDrag; at: Vec2 }[] = [];
     if (cue) marks.push({ drag: { kind: "cue" }, at: cue });
     if (objectBall) marks.push({ drag: { kind: "object" }, at: objectBall });
     extras.forEach((ball, index) => marks.push({ drag: { kind: "extra", index }, at: ball }));
-    let best: { drag: Drag; distance: number } | null = null;
+    let best: { drag: BallDrag; distance: number } | null = null;
     for (const mark of marks) {
       const at = projectTable(mark.at);
       if (!at) continue;
@@ -427,6 +575,7 @@ export function Session({
   function remember() {
     historyRef.current.push({
       cue, object: objectBall, extras, pocketId, tool, locked: stepLocked,
+      kickStart, kickEnd, kickContact, kickManual, kickPocketId, kickStep,
     });
     if (historyRef.current.length > 30) historyRef.current.shift();
   }
@@ -440,6 +589,12 @@ export function Session({
     setPocketId(prev.pocketId);
     setTool(prev.tool);
     setStepLocked(prev.locked);
+    setKickStart(prev.kickStart);
+    setKickEnd(prev.kickEnd);
+    setKickContact(prev.kickContact);
+    setKickManual(prev.kickManual);
+    setKickPocketId(prev.kickPocketId);
+    setKickStep(prev.kickStep);
   }
 
   function resetBalls() {
@@ -451,6 +606,49 @@ export function Session({
     setRailId("auto");
     setTool("cue");
     setStepLocked(false);
+    setKickStart(null);
+    setKickEnd(null);
+    setKickContact(null);
+    setKickManual(false);
+    setKickPocketId(null);
+    setKickStep("start");
+    setKickIndex(0);
+  }
+
+  function hitKick(x: number, y: number): Drag | null {
+    if (mode !== "kick") return null;
+    const handles: { drag: Drag; at: Vec2 }[] = [];
+    if (kickContact) {
+      const at = nearestRail(
+        kickContact.rail === "left" || kickContact.rail === "right"
+          ? { x: kickContact.rail === "left" ? 0 : view.xIn, y: kickContact.along }
+          : { x: kickContact.along, y: kickContact.rail === "near" ? 0 : view.yIn },
+        view.xIn,
+        view.yIn,
+      ).contact;
+      handles.push({ drag: { kind: "kick-rail" }, at });
+    }
+    if (kickEnd) handles.push({ drag: { kind: "kick-end" }, at: kickEnd });
+    if (kickStart) {
+      const ball = hitBall(projectTable(kickStart)?.x ?? -999, projectTable(kickStart)?.y ?? -999);
+      handles.push({ drag: { kind: "kick-start", ball }, at: kickStart });
+    }
+    let best: { drag: Drag; distance: number } | null = null;
+    for (const handle of handles) {
+      const at = projectTable(handle.at);
+      if (!at) continue;
+      const distance = Math.hypot(at.x - x, at.y - y);
+      if (distance < 48 && (!best || distance < best.distance)) best = { drag: handle.drag, distance };
+    }
+    return best?.drag ?? null;
+  }
+
+  function placeKickRail(table: Vec2, force = false) {
+    const near = nearestRail(table, frameRef.current.xIn, frameRef.current.yIn);
+    if (force || near.distance < 12 || kickStep === "rail") {
+      setKickContact({ rail: near.rail, along: near.along });
+      setKickManual(true);
+    }
   }
 
   function hitCorner(x: number, y: number): number | null {
@@ -519,7 +717,11 @@ export function Session({
       y: point.y,
       moved: false,
       drag: null,
-      grab: corner != null ? { kind: "corner", index: corner } : calibrated ? hitBall(point.x, point.y) : null,
+      grab: corner != null
+        ? { kind: "corner", index: corner }
+        : calibrated
+          ? (hitKick(point.x, point.y) ?? (mode === "kick" ? null : hitBall(point.x, point.y)))
+          : null,
     };
   }
 
@@ -557,6 +759,24 @@ export function Session({
     else if (pointer.drag.kind === "extra") {
       const index = pointer.drag.index;
       setExtras((list) => list.map((ball, i) => (i === index ? next : ball)));
+    } else if (pointer.drag.kind === "kick-start") {
+      setKickStart(next);
+      setKickManual(false);
+      setKickIndex(0);
+      const ball = pointer.drag.ball;
+      if (ball?.kind === "cue") setCue(next);
+      else if (ball?.kind === "object") setObjectBall(next);
+      else if (ball?.kind === "extra") {
+        const index = ball.index;
+        setExtras((list) => list.map((item, i) => (i === index ? next : item)));
+      }
+    } else if (pointer.drag.kind === "kick-end") {
+      setKickEnd(next);
+      setKickPocketId(null);
+      setKickManual(false);
+      setKickIndex(0);
+    } else if (pointer.drag.kind === "kick-rail") {
+      placeKickRail(table, true);
     }
   }
 
@@ -578,6 +798,38 @@ export function Session({
       return;
     }
     if (pointer.grab?.kind === "corner") return;
+    if (mode === "kick") {
+      const table = cssToTable(point.x, point.y);
+      if (!table) return;
+      const next = clampToTable(table, frameRef.current.xIn, frameRef.current.yIn);
+      remember();
+      if (kickStep === "start") {
+        const ball = hitBall(point.x, point.y);
+        const at = ball ? ballAt(ball) ?? next : next;
+        setKickStart(at);
+        setKickManual(false);
+        setKickIndex(0);
+        if (!lockedRef.current) setKickStep("rail");
+        return;
+      }
+      if (kickStep === "rail") {
+        placeKickRail(table);
+        if (!lockedRef.current) setKickStep("end");
+        return;
+      }
+      const pocket = hitPocket(point.x, point.y);
+      const found = pocket ? pockets.find((item) => item.id === pocket) : null;
+      if (found) {
+        setKickEnd(pocketEndPoint(found, frameRef.current.xIn, frameRef.current.yIn));
+        setKickPocketId(found.id);
+      } else {
+        setKickEnd(next);
+        setKickPocketId(null);
+      }
+      setKickManual(false);
+      setKickIndex(0);
+      return;
+    }
     const step = toolRef.current;
     if (step === "extra") {
       const ball = hitBall(point.x, point.y);
@@ -797,19 +1049,28 @@ export function Session({
       ? "Tap the four corner pockets, near-left first."
       : !cue
         ? "Tap the cue ball."
-        : !objectBall
-          ? "Tap the object ball."
-          : (shot?.coaching ?? "");
+        : mode === "kick" && !kickStart
+          ? "Tap the starting ball. Any ball."
+          : mode === "kick" && !kickContact && !kickPath
+            ? "Tap the first rail, then drag the contact along it."
+            : mode === "kick" && !kickEnd
+              ? "Tap the end spot, or a pocket on the map."
+          : !objectBall
+            ? "Tap the object ball."
+            : (shot?.coaching ?? "");
 
   const bankIndex = bank ? bankOptions.findIndex((path) => path.rail === bank.rail) + 1 : 0;
-  const sentence = bank
-    ? `${bank.pocket.name}. Bank off the ${bank.railName.toLowerCase()}. Into rail ${Math.round(bank.intoRailDeg)} degrees. Off rail ${Math.round(bank.offRailDeg)} degrees. ${bank.diamondText}.`
-    : shot
-      ? `${shot.pocket.name}. ${cutHeadline(shot).deg} ${cutHeadline(shot).rest}, ${cutHeadline(shot).frac}. ${outcomeCopy(shot).text}.`
-      : coach;
+  const kickShown = kickSolutions.length ? Math.min(kickIndex, kickSolutions.length - 1) + 1 : kickPath ? 1 : 0;
+  const sentence = mode === "kick" && kickPath
+    ? `Kick. ${kickPath.rails} rails. ${kickPath.hits.map((hit) => `${hit.index} ${hit.railName} into ${Math.round(hit.intoDeg)} off ${Math.round(hit.offDeg)}`).join(". ")}. ${Number.isFinite(kickPath.missIn) ? `${kickPath.missIn.toFixed(1)} inches from the end spot.` : ""}`
+    : bank
+      ? `${bank.pocket.name}. Bank off the ${bank.railName.toLowerCase()}. Into rail ${Math.round(bank.intoRailDeg)} degrees. Off rail ${Math.round(bank.offRailDeg)} degrees. ${bank.diamondText}.${bank.warning ? ` ${bank.warning}.` : ""}`
+      : shot
+        ? `${shot.pocket.name}. ${cutHeadline(shot).deg} ${cutHeadline(shot).rest}, ${cutHeadline(shot).frac}. ${outcomeCopy(shot).text}.`
+        : coach;
 
   return (
-    <div className={`session ${stageOnly ? "stage-only" : ""}`} data-ready={shot && mediaReady ? "yes" : "no"} data-testid="session" data-step={tool}>
+    <div className={`session ${stageOnly ? "stage-only" : ""}`} data-ready={mediaReady && (mode === "kick" ? Boolean(kickPath) : Boolean(shot)) ? "yes" : "no"} data-testid="session" data-step={mode === "kick" ? kickStep : tool}>
       <div className="stage" ref={stageRef} data-testid="stage">
         <canvas
           ref={canvasRef}
@@ -862,6 +1123,11 @@ export function Session({
         onMode={(next) => {
           setMode(next);
           if (next === "bank") setRailId("auto");
+          if (next === "kick") {
+            setKickStart((current) => current ?? cue);
+            setKickStep((current) => (current === "start" && cue ? "rail" : current));
+            if (source.kind === "camera" && !frozenRef.current) toggleFreeze();
+          }
         }}
         bank={bank}
         bankIndex={bankIndex}
@@ -871,13 +1137,49 @@ export function Session({
           const index = bankOptions.findIndex((path) => path.rail === bank.rail);
           setRailId(bankOptions[(index + 1) % bankOptions.length].rail);
         }}
+        bankEmpty={bankEmpty}
+        showAllRails={showAllRails}
+        onToggleAll={() => setShowAllRails((value) => !value)}
+        diagram={diagram}
+        kick={kickPath}
+        kickRails={kickRails}
+        onKickRails={(rails) => { setKickRails(rails); setKickIndex(0); setKickManual(false); }}
+        kickIndex={kickShown}
+        kickCount={kickManual ? 0 : kickSolutions.length}
+        onNextKick={() => setKickIndex((index) => (kickSolutions.length ? (index + 1) % kickSolutions.length : 0))}
+        onSolveKick={() => { setKickManual(false); setKickIndex(0); }}
+        kickManual={kickManual}
+        ignoreBalls={ignoreBalls}
+        onIgnoreBalls={() => setIgnoreBalls((value) => !value)}
+        kickStep={kickStep}
+        onKickStep={setKickStep}
         pockets={pockets}
-        activePocketId={shot?.pocket.id ?? bank?.pocket.id ?? (pocketId === "auto" ? null : pocketId)}
-        onPocket={(id) => { setPocketId(id); setRailId("auto"); }}
+        activePocketId={mode === "kick" ? kickPocketId : (shot?.pocket.id ?? bank?.pocket.id ?? (pocketId === "auto" ? null : pocketId))}
+        onPocket={(id) => {
+          if (mode === "kick") {
+            const pocket = pockets.find((item) => item.id === id);
+            if (!pocket) return;
+            remember();
+            setKickEnd(pocketEndPoint(pocket, view.xIn, view.yIn));
+            setKickPocketId(id);
+            setKickManual(false);
+            setKickIndex(0);
+            setKickStep("end");
+            return;
+          }
+          setPocketId(id);
+          setRailId("auto");
+        }}
         correction={correction}
         onCorrection={setCorrection}
         autoPocket={pocketId === "auto"}
         onAuto={() => {
+          if (mode === "kick") {
+            setKickEnd(null);
+            setKickPocketId(null);
+            setKickManual(false);
+            return;
+          }
           setPocketId("auto");
           setRailId("auto");
         }}

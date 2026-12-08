@@ -237,7 +237,7 @@ a { color: var(--brass); }
   backdrop-filter: blur(18px);
   z-index: 3;
 }
-.panel.compact { max-height: 268px; }
+.panel.compact { max-height: min(340px, 46dvh); }
 .sheet-handle {
   display: block;
   width: 100%;
@@ -278,10 +278,9 @@ a { color: var(--brass); }
   flex: 0 0 auto;
   border: 2px solid rgba(244, 239, 228, 0.55);
   border-radius: 10px;
-  background: #0e6a4c;
+  background: #07140f;
 }
-.mini-table.tall { width: 84px; height: 96px; }
-.mini-table.wide { width: 148px; height: 80px; }
+.mini-quad { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .pocket-dot {
   position: absolute;
   width: 16px;
@@ -291,6 +290,7 @@ a { color: var(--brass); }
   border: 2px solid #f4efe4;
   background: #07140f;
   padding: 0;
+  z-index: 1;
 }
 .pocket-dot[aria-pressed="true"] {
   background: #5dffe0;
@@ -340,7 +340,14 @@ a { color: var(--brass); }
   letter-spacing: -0.045em;
 }
 .cut-rest { margin-left: 6px; color: var(--muted); font-size: 16px; }
-.frac { margin: 4px 0 0; font-size: 16px; }
+.frac, .bank-status, .bank-angles, .kick-line {
+  margin: 4px 0 0;
+  font-size: 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.bank-status { color: var(--ivory); font-size: 15px; }
 .diff { margin: 4px 0 0; font-weight: 650; font-size: 14.5px; }
 .diff[data-tone="easy"] { color: #b7f3c8; }
 .diff[data-tone="medium"] { color: #f0d7a6; }
@@ -361,7 +368,7 @@ a { color: var(--brass); }
 }
 .mode {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 6px;
   margin: 0 0 10px;
 }
@@ -393,6 +400,25 @@ a { color: var(--brass); }
   min-height: 44px;
   accent-color: #ff8bd2;
 }
+.rail-picker {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  margin: 0 0 8px;
+  padding-bottom: 2px;
+}
+.rail-picker button {
+  min-height: 36px;
+  min-width: 40px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  border: 1px solid rgba(244, 239, 228, 0.16);
+  background: #171a1f;
+  font-weight: 700;
+  padding: 0 8px;
+}
+.rail-picker button[aria-pressed="true"] { background: var(--ivory); color: #16130e; border-color: transparent; }
+.kick-line { font-size: 14.5px; color: var(--muted); }
 .legend .bad { color: var(--scratch); }
 .legend .warn { color: #ffd0a8; }
 

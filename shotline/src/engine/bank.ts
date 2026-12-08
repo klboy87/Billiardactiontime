@@ -7,7 +7,6 @@ import {
   cueRollIn,
   cutInfo,
   departureDirection,
-  directionEntersPocket,
   ghostBall,
   rayWindowT,
   traceCuePath,
@@ -76,6 +75,12 @@ export type BankPath = {
   scratchPocketId?: string;
   stopsAtContact: boolean;
   aimBlocked: boolean;
+  /** Cut steeper than about 70°. Still a shot. */
+  thin: boolean;
+  /** Contact was slid out of a corner jaw onto the cushion. */
+  slid: boolean;
+  /** Shown with the line. Null when the bank is a plain mirror shot. */
+  warning: string | null;
 };
 
 export type BankInput = {
@@ -101,7 +106,8 @@ export function banksForTarget(input: Omit<BankInput, "pocket"> & { pocket: Pock
   let bestScore = -Infinity;
   for (const pocket of input.pockets) {
     const list = bankPaths({ ...input, pocket });
-    const score = list.length ? scoreBank(list[0]) : -Infinity;
+    const lead = list.find((path) => !path.slid) ?? list[0];
+    const score = lead ? scoreBank(lead) - (lead.slid ? 40 : 0) : -Infinity;
     if (score > bestScore) {
       bestScore = score;
       best = list;
@@ -142,13 +148,51 @@ export function bankShotRead(path: BankPath): ShotRead {
   };
 }
 
-/** A cut past 80°, or a cue ball that cannot reach the ghost, is not a shot. */
-export function bankMakeable(path: BankPath): boolean {
-  if (path.aimBlocked) return false;
+/** Cuts past this are not a shot. Between 70° and this, the cut is thin but still shown. */
+export const BANK_CUT_LIMIT = 85;
+export const BANK_THIN_CUT = 70;
+
+export function bankWarning(path: Pick<BankPath, "cutDeg" | "ghostOffTable" | "slid">): string | null {
+  const notes: string[] = [];
+  if (path.cutDeg != null && path.cutDeg > BANK_THIN_CUT) notes.push("Thin cut");
+  if (path.ghostOffTable) notes.push("Tough");
+  if (path.slid) notes.push("Off the jaw");
+  return notes.length ? notes.join(" · ") : null;
+}
+
+/** Geometry that can be played, including a thin cut or a tough leave. */
+export function bankPlayable(path: BankPath): boolean {
+  if (path.overlapping || path.aimBlocked) return false;
   if (path.ghost == null || path.cutDeg == null) return true;
-  if (path.wrongSide || path.overlapping || path.ghostOffTable) return false;
-  if (path.cutDeg > 80) return false;
+  if (path.wrongSide) return false;
+  if (path.cutDeg > BANK_CUT_LIMIT) return false;
   return true;
+}
+
+/** A clean bank: playable, ghost on the cloth, cue on the right side. Thin cuts still count. */
+export function bankMakeable(path: BankPath): boolean {
+  if (!bankPlayable(path)) return false;
+  if (path.ghost != null && path.ghostOffTable) return false;
+  return true;
+}
+
+export function describeReject(reason: BankReject): string {
+  switch (reason) {
+    case "too-close":
+      return "the ball is on the rail";
+    case "no-crossing":
+      return "the line never meets that rail";
+    case "off-segment":
+      return "the contact falls in a pocket";
+    case "other-rail":
+      return "another rail is in the way";
+    case "pocket":
+      return "it falls in a different pocket";
+    case "misses":
+      return "it misses the jaws";
+    case "blocked":
+      return "a ball is in the way";
+  }
 }
 
 /** One wording for the overlay and the panel. Degrees are measured from the cushion; 90° is square into the rail. */
@@ -167,9 +211,12 @@ export function bankPaths(input: BankInput): BankPath[] {
   const found: BankPath[] = [];
   for (const rail of rails(input.xIn, input.yIn, input.pockets)) {
     const hit = evaluateRail(input, rail);
-    if (hit.ok && bankMakeable(hit.path)) found.push(hit.path);
+    if (hit.ok && bankPlayable(hit.path)) found.push(hit.path);
   }
-  found.sort((a, b) => scoreBank(b) - scoreBank(a) || RAIL_ORDER.indexOf(a.rail) - RAIL_ORDER.indexOf(b.rail));
+  found.sort((a, b) => {
+    if (a.slid !== b.slid) return a.slid ? 1 : -1;
+    return scoreBank(b) - scoreBank(a) || RAIL_ORDER.indexOf(a.rail) - RAIL_ORDER.indexOf(b.rail);
+  });
   return found;
 }
 
@@ -189,10 +236,21 @@ export function evaluateRail(
   if (Math.abs(denom) < 1e-8) return { ok: false, reason: "no-crossing" };
   const t = -dot(sub(input.object, line.origin), line.normal) / denom;
   if (t <= 0.02 || t >= 0.995) return { ok: false, reason: "no-crossing" };
-  const contact = add(input.object, scale(across, t));
-  const along = line.axis === "x" ? contact.y : contact.x;
-  if (!line.segments.some(([lo, hi]) => along >= lo + 0.08 && along <= hi - 0.08)) {
-    return { ok: false, reason: "off-segment" };
+  let contact = add(input.object, scale(across, t));
+  let along = line.axis === "x" ? contact.y : contact.x;
+  let slid = false;
+  const onCushion = line.segments.some(([lo, hi]) => along >= lo + 0.08 && along <= hi - 0.08);
+  if (!onCushion) {
+    // A corner bank whose mirror point lands in the jaw is still the shot a
+    // player plays: the cushion just outside that jaw, into the same pocket.
+    if (!railTouchesPocket(line.id, input.pocket, input.xIn, input.yIn)) {
+      return { ok: false, reason: "off-segment" };
+    }
+    const snapped = snapAlong(line, along);
+    if (snapped == null) return { ok: false, reason: "off-segment" };
+    along = snapped;
+    slid = true;
+    contact = line.axis === "x" ? { x: line.at, y: along } : { x: along, y: line.at };
   }
   if (line.axis === "x" && Math.abs(contact.x - line.at) > 0.05) return { ok: false, reason: "no-crossing" };
   if (line.axis === "y" && Math.abs(contact.y - line.at) > 0.05) return { ok: false, reason: "no-crossing" };
@@ -206,16 +264,20 @@ export function evaluateRail(
   if (hitsAnotherRailFirst(input.object, inDir, contactDist, line, input.xIn, input.yIn)) {
     return { ok: false, reason: "other-rail" };
   }
-  if (crossesPocket(input.object, inDir, contactDist, input.pockets, null)) {
+  // The target pocket is where this bank is going. Clip only a different pocket on the way in.
+  if (crossesPocket(input.object, inDir, contactDist, input.pockets, input.pocket.id)) {
     return { ok: false, reason: "pocket" };
   }
-  if (!directionEntersPocket(contact, outDir, input.pocket)) return { ok: false, reason: "misses" };
+  // A shallow corner entry still goes in if the center clears most of the mouth.
+  if (rayWindowT(contact, outDir, input.pocket.jawA, input.pocket.jawB, BALL_RADIUS_IN * 0.4) == null) {
+    return { ok: false, reason: "misses" };
+  }
   if (crossesPocket(contact, outDir, dist(contact, input.pocket.aim), input.pockets, input.pocket.id)) {
     return { ok: false, reason: "pocket" };
   }
 
-  const obstacles = input.cue ? [...input.extras, input.cue] : input.extras;
-  if (pathBlocked(input.object, contact, obstacles) || pathBlocked(contact, input.pocket.aim, obstacles)) {
+  // The cue ball is the shooter, not an obstacle on the object ball's path.
+  if (pathBlocked(input.object, contact, input.extras) || pathBlocked(contact, input.pocket.aim, input.extras)) {
     return { ok: false, reason: "blocked" };
   }
 
@@ -243,7 +305,11 @@ export function evaluateRail(
     correctedEnd,
     correctionDeg: correction,
     ...cueRead,
+    thin: (cueRead.cutDeg ?? 0) > BANK_THIN_CUT,
+    slid,
+    warning: null,
   };
+  path.warning = bankWarning(path);
   return { ok: true, path };
 }
 
@@ -267,6 +333,17 @@ export function diamondCount(rail: RailId, contact: Vec2, xIn: number, yIn: numb
   const along = rail === "left" || rail === "right" ? contact.y : contact.x;
   return along / unit;
 }
+
+export function diamondLabel(rail: RailId, diamonds: number): string {
+  return diamondText(rail, diamonds);
+}
+
+export const RAIL_NAME: Record<RailId, string> = {
+  near: "Near rail",
+  right: "Right rail",
+  far: "Far rail",
+  left: "Left rail",
+};
 
 function diamondText(rail: RailId, diamonds: number): string {
   const shown = Math.round(diamonds * 10) / 10;
@@ -362,7 +439,9 @@ function scoreBank(path: BankPath): number {
   const travel = dist(path.object, path.contact) + dist(path.contact, path.pocket.aim);
   let score = 90 - Math.abs(path.intoRailDeg - 40) * 1.15 - travel * 0.12;
   if (path.aimBlocked || path.wrongSide || path.overlapping) score -= 35;
-  if (path.ghostOffTable) score -= 6;
+  if (path.ghostOffTable) score -= 12;
+  if (path.thin && path.cutDeg != null) score -= (path.cutDeg - BANK_THIN_CUT) * 1.4;
+  if (path.slid) score -= 28;
   if (path.scratches) score -= 4;
   return score;
 }
@@ -492,6 +571,26 @@ function rail(
     origin: axis === "x" ? { x: at, y: 0 } : { x: 0, y: at },
     segments: subtractIntervals(span, cuts),
   };
+}
+
+function railTouchesPocket(id: RailId, pocket: Pocket, xIn: number, yIn: number): boolean {
+  return [pocket.jawA, pocket.jawB].some((jaw) => jawOnRail(jaw, id, xIn, yIn));
+}
+
+/** Pull a jaw contact out onto the nearest real cushion, when it is only a few inches off. */
+function snapAlong(line: RailLine, along: number): number | null {
+  let best: number | null = null;
+  let bestD = 8;
+  for (const [lo, hi] of line.segments) {
+    if (hi - lo < 0.8) continue;
+    const clamped = Math.max(lo + 0.2, Math.min(hi - 0.2, along));
+    const gap = Math.abs(clamped - along);
+    if (gap <= bestD) {
+      bestD = gap;
+      best = clamped;
+    }
+  }
+  return best;
 }
 
 function jawOnRail(jaw: Vec2, id: RailId, xIn: number, yIn: number): boolean {
