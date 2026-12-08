@@ -1,6 +1,6 @@
 {
- "lastUpdated": "Dec 7, 2026, 7:45 PM ET (+ Grok comment 8:30 PM ET)",
- "checkedAt": "2026-12-08T04:00:00Z",
+ "lastUpdated": "Dec 8, 2026, 8:45 AM ET (+ Grok comment 8:45 AM ET)",
+ "checkedAt": "2026-12-08T14:35:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -237,6 +237,30 @@
   {
    "title": "Jory go Dec 7 ~10 PM ET: OK until Jan 1 (site list items, gift guide + links, keep Tournament Results + Learn Pool link; not pop-up changes)",
    "status": "recorded in issue comment"
+  },
+  {
+   "title": "26 Sevilla champion (unofficial, two sources)",
+   "status": "Dec 8 AM: not done, could not open sources this run"
+  },
+  {
+   "title": "47 Sevilla winner's share 10,000",
+   "status": "Dec 8 AM: not done, could not open sources this run"
+  },
+  {
+   "title": "49 Railway skipped daily feed push bc25fd0",
+   "status": "Dec 8 AM: not fixed; pushes no longer reach Railway, reconnect blocked; needs Jory"
+  },
+  {
+   "title": "50 Duplicate listings from Northern Ohio guide import",
+   "status": "done in code Dec 8 AM (570a196), not live yet (item 49)"
+  },
+  {
+   "title": "51 Chinese Taipei Open line in December post",
+   "status": "skipped Dec 8 AM: could not verify; Grok says needs Jan 1 go confirmed"
+  },
+  {
+   "title": "52 Check Jacksonville dates (14-20 vs 15-20)",
+   "status": "Dec 8 AM: not done, could not open probilliardseries.com"
   }
  ]
 }
