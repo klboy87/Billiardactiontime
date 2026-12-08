@@ -5,6 +5,7 @@ import { BALL_RADIUS_IN } from "./engine/table.ts";
 import type { Pocket } from "./engine/table.ts";
 import type { ShotRead } from "./engine/shot.ts";
 import { add, closestPointOnSegment, scale, type Vec2 } from "./engine/vec.ts";
+import { easeAmount, easePoints, LINE_WIDTH } from "./lines.ts";
 
 const IVORY = "#f4efe4";
 const GOLD = "#f0c14d";
@@ -39,7 +40,23 @@ export type OverlayScene = {
   viewH: number;
 };
 
+const easeMemo = new Map<string, Vec2[]>();
+let easeClock = 0;
+
+function smoothWorld(key: string, points: Vec2[]): Vec2[] {
+  const next = easePoints(easeMemo.get(key), points, easeFrameAmount);
+  easeMemo.set(key, next);
+  return next;
+}
+
+let easeFrameAmount = 1;
+
 export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) {
+  const now = performance.now();
+  easeFrameAmount = easeAmount(easeClock ? now - easeClock : 16);
+  easeClock = now;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
   const { project } = scene;
   if (scene.cornersCss.length > 0) {
     strokePoly(ctx, scene.cornersCss, "rgba(244, 239, 228, 0.72)", 1.6, scene.cornersCss.length === 4);
@@ -87,7 +104,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
       if (scene.bank && other.rail === scene.bank.rail && other.pocket.id === scene.bank.pocket.id) continue;
       ctx.save();
       ctx.globalAlpha = 0.5;
-      strokeWorld(ctx, project, [other.object, other.contact, other.pocket.aim], BANK, 2, [5, 6]);
+      strokeWorld(ctx, project, [other.object, other.contact, other.pocket.aim], BANK, 2, [8, 8]);
       ctx.restore();
       const at = project(other.contact);
       if (finite(at)) tag(ctx, at.x, at.y - 12, other.warning ? `${other.railName.split(" ")[0]} · ${other.warning}` : other.railName.split(" ")[0], "rgba(255,139,210,0.8)");
@@ -115,8 +132,8 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
 
   const usable = !shot.wrongSide && !shot.overlapping && !shot.ghostOffTable;
   if (usable || !shot.ghostOffTable) {
-    ring(ctx, project, shot.ghost, BALL_RADIUS_IN, usable ? IVORY : "rgba(244,239,228,0.45)", 2.2);
-    fillProjected(ctx, project, shot.ghost, BALL_RADIUS_IN * 0.18, usable ? IVORY : "rgba(244,239,228,0.45)");
+    const ghost = smoothWorld("ghost", [shot.ghost])[0];
+    drawGhost(ctx, project, ghost, usable ? IVORY : "rgba(244,239,228,0.55)");
   }
 
   ctx.save();
@@ -130,19 +147,20 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
       shot.blocked?.phase === "aim"
         ? closestPointOnSegment(shot.blocked.at, scene.cue, shot.ghost)
         : shot.ghost;
-    strokeWorld(ctx, project, [scene.cue, aimEnd], IVORY, 2.6, []);
+    const aimLine = strokeWorld(ctx, project, smoothWorld("aim", [scene.cue, aimEnd]), IVORY, LINE_WIDTH, []);
+    arrowHead(ctx, aimLine, IVORY);
     if (!scene.bank) {
       const objectColor = shot.enters && shot.blocked?.phase !== "object" ? GOLD : "rgba(244, 239, 228, 0.45)";
       const objectStop =
         shot.blocked?.phase === "object"
           ? closestPointOnSegment(shot.blocked.at, scene.objectBall, shot.pocket.aim)
           : shot.objectEnd;
-      strokeWorld(ctx, project, [scene.objectBall, objectStop], objectColor, 3, []);
+      const objectLine = strokeWorld(ctx, project, smoothWorld("object", [scene.objectBall, objectStop]), objectColor, LINE_WIDTH, []);
+      arrowHead(ctx, objectLine, objectColor);
     }
     if (shot.cuePath.length > 1 && !shot.stopsAtContact) {
       const cueColor = shot.scratches ? SCRATCH : SKY;
-      strokeWorld(ctx, project, shot.cuePath, "rgba(0,0,0,0.55)", 5, [0.4, 9]);
-      strokeWorld(ctx, project, shot.cuePath, cueColor, 3.2, [0.4, 9]);
+      strokeWorld(ctx, project, smoothWorld("cue-path", shot.cuePath), cueColor, 2.75, [9, 8]);
     }
   }
 
@@ -168,15 +186,12 @@ function drawKick(
   start: Vec2,
   end: Vec2 | null,
 ) {
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
-  ctx.shadowBlur = 5;
-  for (let i = 1; i < kick.points.length; i++) {
-    strokeWorld(ctx, project, [kick.points[i - 1], kick.points[i]], KICK_COLORS[(i - 1) % KICK_COLORS.length], 3.4, []);
+  const pts = smoothWorld("kick", kick.points);
+  for (let i = 1; i < pts.length; i++) {
+    const color = KICK_COLORS[(i - 1) % KICK_COLORS.length];
+    const line = strokeWorld(ctx, project, [pts[i - 1], pts[i]], color, LINE_WIDTH, []);
+    arrowHead(ctx, line, color);
   }
-  ctx.restore();
   ring(ctx, project, start, BALL_RADIUS_IN * PICK_RING, IVORY, 6.5);
   const startAt = project(start);
   if (finite(startAt)) tag(ctx, startAt.x - 46, startAt.y, "START", IVORY);
@@ -234,20 +249,17 @@ function drawBank(
   viewH: number,
   avoid: Vec2[],
 ) {
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
   const laneEnd = bank.ballHit ?? bank.pocket.aim;
-  strokeWorld(ctx, project, [bank.object, bank.contact, laneEnd], BANK, 3.4, []);
-  if (bank.ballHit) strokeWorld(ctx, project, [bank.ballHit, bank.pocket.aim], "rgba(255,139,210,0.45)", 2.2, [5, 6]);
-  if (bank.correctedEnd) strokeWorld(ctx, project, [bank.contact, bank.correctedEnd], "#ffd2ee", 2.2, [1.5, 7]);
-  ctx.restore();
+  const bankLine = strokeWorld(ctx, project, smoothWorld("bank", [bank.object, bank.contact, laneEnd]), BANK, LINE_WIDTH, []);
+  arrowHead(ctx, bankLine, BANK);
+  if (bank.ballHit) strokeWorld(ctx, project, smoothWorld("bank-rest", [bank.ballHit, bank.pocket.aim]), "rgba(255,139,210,0.7)", 2.25, [8, 8]);
+  if (bank.correctedEnd) strokeWorld(ctx, project, smoothWorld("bank-correct", [bank.contact, bank.correctedEnd]), "#ffd2ee", 2.25, [9, 8]);
   if (bank.ballHit) {
     const hit = project(bank.ballHit);
     if (finite(hit)) crossMark(ctx, hit.x, hit.y);
   }
 
-  const at = project(bank.contact);
+  const at = bankLine.length >= 3 ? bankLine[1] : project(bank.contact);
   if (!finite(at)) return;
   diamondMarker(ctx, at.x, at.y, bank.shallow ? 12 : 7);
   const labels = bankLabels(bank);
@@ -325,26 +337,100 @@ function strokeWorld(
   color: string,
   width: number,
   dash: number[],
-) {
+): Vec2[] {
   const projected = points.map(project).filter(finite);
-  if (projected.length < 2) return;
+  if (projected.length < 2) return projected;
+  traceScreen(ctx, projected);
+  paintStroke(ctx, color, width, dash);
+  return projected;
+}
+
+function traceScreen(ctx: CanvasRenderingContext2D, points: Vec2[]) {
   ctx.beginPath();
-  ctx.moveTo(projected[0].x, projected[0].y);
-  for (let i = 1; i < projected.length; i++) ctx.lineTo(projected[i].x, projected[i].y);
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+}
+
+/** Dark edge, a soft halo in the line color, then the line. Widths are CSS pixels. */
+function paintStroke(ctx: CanvasRenderingContext2D, color: string, width: number, dash: number[]) {
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
+  ctx.miterLimit = 2;
   ctx.setLineDash(dash);
-  ctx.lineWidth = width + 2.4;
-  ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
+  ctx.lineWidth = width + 3.2;
+  ctx.strokeStyle = "rgba(6, 8, 10, 0.82)";
   ctx.stroke();
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 5;
+  ctx.lineWidth = width + 1.5;
+  ctx.globalAlpha = 0.35;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
   ctx.lineWidth = width;
   ctx.strokeStyle = color;
   ctx.stroke();
   ctx.restore();
-  ctx.setLineDash([]);
+}
+
+function arrowHead(ctx: CanvasRenderingContext2D, line: Vec2[], color: string) {
+  if (line.length < 2) return;
+  let from = line[0];
+  let to = line[1];
+  let best = 0;
+  for (let i = 1; i < line.length; i++) {
+    const span = Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y);
+    if (span > best) {
+      best = span;
+      from = line[i - 1];
+      to = line[i];
+    }
+  }
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = best;
+  if (len < 36) return;
+  const ux = dx / len;
+  const uy = dy / len;
+  const size = 10;
+  const tip = { x: from.x + dx * 0.62, y: from.y + dy * 0.62 };
+  const base = { x: tip.x - ux * size, y: tip.y - uy * size };
+  const px = -uy * size * 0.46;
+  const py = ux * size * 0.46;
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(tip.x, tip.y);
+  ctx.lineTo(base.x + px, base.y + py);
+  ctx.lineTo(base.x - px, base.y - py);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(6, 8, 10, 0.9)";
+  ctx.fill();
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawGhost(ctx: CanvasRenderingContext2D, project: (p: Vec2) => Vec2, center: Vec2, color: string) {
+  const pts: Vec2[] = [];
+  for (let i = 0; i <= 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    pts.push(project({ x: center.x + Math.cos(a) * BALL_RADIUS_IN, y: center.y + Math.sin(a) * BALL_RADIUS_IN }));
+  }
+  if (pts.some((p) => !finite(p))) return;
+  traceScreen(ctx, pts);
+  ctx.save();
+  ctx.fillStyle = "rgba(244, 239, 228, 0.16)";
+  ctx.fill();
+  ctx.restore();
+  paintStroke(ctx, color, 2.25, []);
+  const at = project(center);
+  if (!finite(at)) return;
+  ctx.beginPath();
+  ctx.arc(at.x, at.y, 2.4, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
 }
 
 function ring(
@@ -356,42 +442,15 @@ function ring(
   width: number,
 ) {
   const pts: Vec2[] = [];
-  for (let i = 0; i <= 36; i++) {
-    const a = (i / 36) * Math.PI * 2;
+  for (let i = 0; i <= 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
     pts.push(project({ x: center.x + Math.cos(a) * radius, y: center.y + Math.sin(a) * radius }));
   }
   if (pts.some((p) => !finite(p))) return;
   ctx.beginPath();
   ctx.moveTo(pts[0].x, pts[0].y);
   for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.shadowColor = color === POCKET ? "rgba(93, 255, 224, 0.45)" : "rgba(0,0,0,0.35)";
-  ctx.shadowBlur = 4;
-  ctx.stroke();
-  ctx.shadowBlur = 0;
-}
-
-function fillProjected(
-  ctx: CanvasRenderingContext2D,
-  project: (p: Vec2) => Vec2,
-  center: Vec2,
-  radius: number,
-  color: string,
-) {
-  const pts: Vec2[] = [];
-  for (let i = 0; i <= 20; i++) {
-    const a = (i / 20) * Math.PI * 2;
-    pts.push(project({ x: center.x + Math.cos(a) * radius, y: center.y + Math.sin(a) * radius }));
-  }
-  if (pts.some((p) => !finite(p))) return;
-  ctx.beginPath();
-  ctx.moveTo(pts[0].x, pts[0].y);
-  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-  ctx.fillStyle = color;
-  ctx.fill();
+  paintStroke(ctx, color, width, []);
 }
 
 function strokePoly(ctx: CanvasRenderingContext2D, points: Vec2[], color: string, width: number, close: boolean) {
@@ -400,10 +459,7 @@ function strokePoly(ctx: CanvasRenderingContext2D, points: Vec2[], color: string
   ctx.moveTo(points[0].x, points[0].y);
   for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
   if (close) ctx.closePath();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.setLineDash([]);
-  ctx.stroke();
+  paintStroke(ctx, color, width, []);
 }
 
 function marker(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, color: string) {

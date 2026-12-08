@@ -412,9 +412,21 @@ export function Session({
     if (!canvas || !stage) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const { cssW, cssH, dpr } = sizeRef.current;
+    const stageRect = stage.getBoundingClientRect();
+    const cssW = stageRect.width;
+    const cssH = stageRect.height;
     if (cssW < 2 || cssH < 2) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const bw = Math.max(2, Math.round(cssW * dpr));
+    const bh = Math.max(2, Math.round(cssH * dpr));
+    if (canvas.width !== bw || canvas.height !== bh) {
+      canvas.width = bw;
+      canvas.height = bh;
+    }
+    const scaleX = bw / cssW;
+    const scaleY = bh / cssH;
+    sizeRef.current = { cssW, cssH, dpr: scaleX };
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     ctx.clearRect(0, 0, cssW, cssH);
