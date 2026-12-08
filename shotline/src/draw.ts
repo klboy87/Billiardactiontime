@@ -1,4 +1,5 @@
 import { bankLabels, type BankPath } from "./engine/bank.ts";
+import type { KickPath } from "./engine/kick.ts";
 import { BALL_RADIUS_IN } from "./engine/table.ts";
 import type { Pocket } from "./engine/table.ts";
 import type { ShotRead } from "./engine/shot.ts";
@@ -13,6 +14,7 @@ const SCRATCH = "#ff5d6c";
 const POCKET = "#5dffe0";
 const BANK = "#ff8bd2";
 const INK = "rgba(8, 10, 12, 0.78)";
+const KICK_COLORS = ["#ff8bd2", "#ffb15a", "#f0c14d", "#b7f3c8", "#5dffe0", "#8fd0ff", "#c9b6ff", "#ff9aa8", "#ffe08a", "#9ad7ff", "#e7f0c3"];
 
 export type OverlayScene = {
   project: (p: Vec2) => Vec2;
@@ -27,6 +29,11 @@ export type OverlayScene = {
   extras: Vec2[];
   shot: ShotRead | null;
   bank: BankPath | null;
+  banks: BankPath[];
+  showAllRails: boolean;
+  kick: KickPath | null;
+  kickStart: Vec2 | null;
+  kickEnd: Vec2 | null;
   viewW: number;
   viewH: number;
 };
@@ -59,8 +66,8 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
     const selected = pocket.id === scene.selectedId;
     const mouth = project(pocket.aim);
     if (!finite(mouth)) continue;
-    const radius = selected ? 1.55 : 0.95;
-    ring(ctx, project, pocket.aim, radius, selected ? POCKET : "rgba(93, 255, 224, 0.85)", selected ? 4 : 2);
+    const radius = selected ? BALL_RADIUS_IN * PICK_RING : 0.95;
+    ring(ctx, project, pocket.aim, radius, selected ? POCKET : "rgba(93, 255, 224, 0.85)", selected ? 6.5 : 2);
   }
 
   for (const extra of scene.extras) {
@@ -69,6 +76,22 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
   if (scene.objectBall) ring(ctx, project, scene.objectBall, BALL_RADIUS_IN * PICK_RING, GOLD, 6.5);
   if (scene.cue) ring(ctx, project, scene.cue, BALL_RADIUS_IN * PICK_RING, IVORY, 6.5);
 
+  if (scene.kick && scene.kickStart) {
+    drawKick(ctx, project, scene.kick, scene.kickStart, scene.kickEnd);
+    return;
+  }
+
+  if (scene.showAllRails && scene.objectBall) {
+    for (const other of scene.banks) {
+      if (scene.bank && other.rail === scene.bank.rail && other.pocket.id === scene.bank.pocket.id) continue;
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      strokeWorld(ctx, project, [other.object, other.contact, other.pocket.aim], BANK, 2, [5, 6]);
+      ctx.restore();
+      const at = project(other.contact);
+      if (finite(at)) tag(ctx, at.x, at.y - 12, other.warning ? `${other.railName.split(" ")[0]} · ${other.warning}` : other.railName.split(" ")[0], "rgba(255,139,210,0.8)");
+    }
+  }
   if (scene.bank && scene.objectBall) drawBank(ctx, project, scene.bank, scene.viewW, scene.viewH);
 
   const shot = scene.shot;
@@ -126,6 +149,61 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
     const ghostAt = project(shot.ghost);
     if (finite(ghostAt)) tag(ctx, ghostAt.x + 30, ghostAt.y - 6, "ghost", "rgba(244,239,228,0.92)");
   }
+}
+
+function drawKick(
+  ctx: CanvasRenderingContext2D,
+  project: (p: Vec2) => Vec2,
+  kick: KickPath,
+  start: Vec2,
+  end: Vec2 | null,
+) {
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+  ctx.shadowBlur = 5;
+  for (let i = 1; i < kick.points.length; i++) {
+    strokeWorld(ctx, project, [kick.points[i - 1], kick.points[i]], KICK_COLORS[(i - 1) % KICK_COLORS.length], 3.4, []);
+  }
+  ctx.restore();
+  ring(ctx, project, start, BALL_RADIUS_IN * PICK_RING, IVORY, 6.5);
+  const startAt = project(start);
+  if (finite(startAt)) tag(ctx, startAt.x - 46, startAt.y, "START", IVORY);
+  if (end) {
+    ring(ctx, project, end, BALL_RADIUS_IN * PICK_RING, POCKET, 6.5);
+    const endAt = project(end);
+    if (finite(endAt)) tag(ctx, endAt.x, endAt.y - 34, "END", POCKET);
+  }
+  for (const hit of kick.hits) {
+    const at = project(hit.contact);
+    if (!finite(at)) continue;
+    const color = KICK_COLORS[(hit.index - 1) % KICK_COLORS.length];
+    numberMark(ctx, at.x, at.y, String(hit.index), color);
+    tag(ctx, at.x + 18, at.y - 16, `${Math.round(hit.intoDeg)}°`, color);
+  }
+  for (const mark of kick.marks) {
+    const at = project(mark.at);
+    if (!finite(at)) continue;
+    tag(ctx, at.x, at.y + 16, mark.kind === "pocket" ? mark.name : "Ball", mark.kind === "pocket" ? POCKET : SCRATCH);
+  }
+}
+
+function numberMark(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, color: string) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, 11, 0, Math.PI * 2);
+  ctx.fillStyle = INK;
+  ctx.fill();
+  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.font = "700 12px Outfit, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x, y + 0.5);
+  ctx.restore();
 }
 
 function drawBank(

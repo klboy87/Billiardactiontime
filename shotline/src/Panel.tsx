@@ -1,11 +1,15 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { bankLabels, type BankPath } from "./engine/bank.ts";
 import { cutHeadline, difficultyLine, objectLegend, outcomeCopy } from "./engine/format.ts";
+import type { KickPath, KickRails } from "./engine/kick.ts";
+import type { MapDot } from "./engine/map.ts";
 import { SPEEDS, type ShotRead, type Speed, type Spin } from "./engine/shot.ts";
 import type { Filming, Pocket, TableSizeId } from "./engine/table.ts";
 import { TABLE_SPECS } from "./engine/table.ts";
+import type { Vec2 } from "./engine/vec.ts";
 
-export type ShotMode = "straight" | "bank";
+export type ShotMode = "straight" | "bank" | "kick";
+export type KickStep = "start" | "rail" | "end";
 
 export type Tool = "cue" | "object" | "extra" | "pocket";
 
@@ -35,6 +39,22 @@ export function Panel({
   bankIndex,
   bankCount,
   onNextRail,
+  bankEmpty,
+  showAllRails,
+  onToggleAll,
+  diagram,
+  kick,
+  kickRails,
+  onKickRails,
+  kickIndex,
+  kickCount,
+  onNextKick,
+  onSolveKick,
+  kickManual,
+  ignoreBalls,
+  onIgnoreBalls,
+  kickStep,
+  onKickStep,
   pockets,
   activePocketId,
   onPocket,
@@ -78,6 +98,22 @@ export function Panel({
   bankIndex: number;
   bankCount: number;
   onNextRail: () => void;
+  bankEmpty: string;
+  showAllRails: boolean;
+  onToggleAll: () => void;
+  diagram: { quad: Vec2[]; dots: MapDot[]; aspect: number } | null;
+  kick: KickPath | null;
+  kickRails: KickRails;
+  onKickRails: (rails: KickRails) => void;
+  kickIndex: number;
+  kickCount: number;
+  onNextKick: () => void;
+  onSolveKick: () => void;
+  kickManual: boolean;
+  ignoreBalls: boolean;
+  onIgnoreBalls: () => void;
+  kickStep: KickStep;
+  onKickStep: (step: KickStep) => void;
   pockets: Pocket[];
   activePocketId: string | null;
   onPocket: (id: string) => void;
@@ -167,39 +203,75 @@ export function Panel({
       >
         {controlsOpen ? "Hide controls" : "Controls"}
       </button>
-      <div className="mode" role="radiogroup" aria-label="Straight shot or bank">
+      <div className="mode" role="radiogroup" aria-label="Straight shot, bank, or kick">
         <button type="button" aria-pressed={mode === "straight"} onClick={() => onMode("straight")}>
           Straight
         </button>
         <button type="button" data-testid="mode-bank" aria-pressed={mode === "bank"} onClick={() => onMode("bank")}>
           Bank
         </button>
+        <button type="button" data-testid="mode-kick" aria-pressed={mode === "kick"} onClick={() => onMode("kick")}>
+          Kick
+        </button>
       </div>
       <div className="steps" role="radiogroup" aria-label="What the next tap sets">
-        {(["cue", "object", "pocket"] as const).map((step) => (
-          <button
-            key={step}
-            type="button"
-            data-testid={`step-${step}`}
-            aria-pressed={tool === step}
-            onClick={() => onTool(step)}
-          >
-            {step === "cue" ? "Cue" : step === "object" ? "Object" : "Pocket"}
-          </button>
-        ))}
+        {mode === "kick"
+          ? (["start", "rail", "end"] as const).map((step) => (
+              <button
+                key={step}
+                type="button"
+                data-testid={`step-${step}`}
+                aria-pressed={kickStep === step}
+                onClick={() => onKickStep(step)}
+              >
+                {step === "start" ? "Start" : step === "rail" ? "Rail" : "End"}
+              </button>
+            ))
+          : (["cue", "object", "pocket"] as const).map((step) => (
+              <button
+                key={step}
+                type="button"
+                data-testid={`step-${step}`}
+                aria-pressed={tool === step}
+                onClick={() => onTool(step)}
+              >
+                {step === "cue" ? "Cue" : step === "object" ? "Object" : "Pocket"}
+              </button>
+            ))}
       </div>
       <div className="panel-actions">
         <button className="text-btn" type="button" data-testid="undo-balls" onClick={onUndoBalls}>Undo</button>
         <button className="text-btn" type="button" data-testid="reset-balls" onClick={onResetBalls}>Reset</button>
       </div>
-      <PocketPicker pockets={pockets} activeId={activePocketId} wide={pockets.some((pocket) => pocket.id === "near-side")} onPick={onPocket} onAuto={onAuto} auto={autoPocket} />
+      <PocketPicker
+        pockets={pockets}
+        activeId={activePocketId}
+        diagram={diagram}
+        onPick={onPocket}
+        onAuto={onAuto}
+        auto={autoPocket}
+        autoLabel={mode === "kick" ? (kick && Number.isFinite(kick.missIn) ? "Clear end" : "End spot") : autoPocket ? "Auto pocket" : "Use auto"}
+      />
       <div className="readout" data-testid="shot-read">
         <div className="aim-wrap">
           {shot && (mode !== "bank" || bank?.cutDeg != null) ? <AimRing shot={shot} /> : <EmptyRing />}
           <p className="aim-caption">{mode === "bank" ? "Cue aim · at the ghost" : "Your view · aim at the ring"}</p>
         </div>
         <div>
-          {mode === "bank" ? (
+          {mode === "kick" ? (
+            <KickReadout
+              kick={kick}
+              kickRails={kickRails}
+              onKickRails={onKickRails}
+              kickIndex={kickIndex}
+              kickCount={kickCount}
+              onNextKick={onNextKick}
+              onSolve={onSolveKick}
+              manual={kickManual}
+              ignoreBalls={ignoreBalls}
+              onIgnoreBalls={onIgnoreBalls}
+            />
+          ) : mode === "bank" ? (
             <BankReadout
               bank={bank}
               hasObject={hasObject}
@@ -210,6 +282,9 @@ export function Panel({
               bankIndex={bankIndex}
               bankCount={bankCount}
               onNextRail={onNextRail}
+              empty={bankEmpty}
+              showAllRails={showAllRails}
+              onToggleAll={onToggleAll}
             />
           ) : shot && headline ? (
             <>
@@ -270,7 +345,7 @@ export function Panel({
           </span>
         </div>
       ) : null}
-      {mode === "bank" && bank ? (
+      {(mode === "bank" && bank) || mode === "kick" ? (
         <>
           <label className="bank-slider">
             <span>Short</span>
@@ -288,7 +363,7 @@ export function Panel({
             <span>Long</span>
           </label>
           <p className="note" data-testid="bank-note">
-            {correctionLabel}. Mirror line. A real bank comes off a little shorter or longer with speed, spin, and cloth.
+            {correctionLabel}. Mirror line. Real distance and where it stops depend on speed, spin, and cloth.
           </p>
         </>
       ) : null}
@@ -354,6 +429,9 @@ function BankReadout({
   bankIndex,
   bankCount,
   onNextRail,
+  empty,
+  showAllRails,
+  onToggleAll,
 }: {
   bank: BankPath | null;
   hasObject: boolean;
@@ -364,6 +442,9 @@ function BankReadout({
   bankIndex: number;
   bankCount: number;
   onNextRail: () => void;
+  empty: string;
+  showAllRails: boolean;
+  onToggleAll: () => void;
 }) {
   if (!bank) {
     return (
@@ -372,21 +453,21 @@ function BankReadout({
         <p className="cut">
           <span className="cut-num">—</span>
         </p>
-        <p className="frac" data-testid="bank-empty">
-          {!hasObject
-            ? "Tap the object ball, then a pocket."
-            : "No makeable one-rail bank into that pocket. The cue ball has to reach the ghost with a cut under 80°. Move the cue ball or pick another pocket."}
+        <p className="frac bank-status" data-testid="bank-empty">
+          {!hasObject ? "Tap the object ball, then a pocket." : empty}
         </p>
       </>
     );
   }
   const labels = bankLabels(bank);
   const cue =
-    bank.cutDeg == null || !shot || bank.cutDeg > 80 || bank.wrongSide
+    bank.cutDeg == null || !shot
       ? hasCue
         ? "Cue ball can't aim this bank."
         : "Tap the cue ball for the ghost."
-      : `Cue ${cutHeadline(shot).deg} ${cutHeadline(shot).rest}, ${cutHeadline(shot).frac}.`;
+      : bank.wrongSide || bank.cutDeg > 85
+        ? "Cue ball is on the wrong side for this rail."
+        : `Cue ${cutHeadline(shot).deg} ${cutHeadline(shot).rest}, ${cutHeadline(shot).frac}.`;
   return (
     <>
       <p className="pocket-name">
@@ -403,6 +484,9 @@ function BankReadout({
             Rail {bankIndex} of {bankCount}
           </button>
         ) : null}
+        <button className="text-btn" type="button" data-testid="show-all-rails" aria-pressed={showAllRails} onClick={onToggleAll}>
+          {showAllRails ? "Best rail" : "Show all rails"}
+        </button>
       </p>
       <p className="cut">
         <span className="cut-num" data-testid="into-rail">
@@ -413,46 +497,183 @@ function BankReadout({
       <p className="bank-angles" data-testid="off-rail">
         {labels.off}. Measured from the cushion. 90° is straight into the rail.
       </p>
-      <p className="diff" data-tone="medium" data-testid="diamonds">
-        {labels.diamonds}
+      <p className="bank-status" data-testid="bank-status">
+        {bank.railName}. {bank.warning ? `${bank.warning}.` : "Mirror bank."} {labels.diamonds}.
       </p>
       <p className="frac">{cue}</p>
     </>
   );
 }
 
+const KICK_CHOICES: { id: KickRails; label: string }[] = [
+  { id: "any", label: "Any" },
+  { id: 1, label: "1" },
+  { id: 2, label: "2" },
+  { id: 3, label: "3" },
+  { id: 4, label: "4" },
+  { id: 5, label: "5" },
+  { id: 6, label: "6" },
+  { id: "7+", label: "7+" },
+];
+
+function KickReadout({
+  kick,
+  kickRails,
+  onKickRails,
+  kickIndex,
+  kickCount,
+  onNextKick,
+  onSolve,
+  manual,
+  ignoreBalls,
+  onIgnoreBalls,
+}: {
+  kick: KickPath | null;
+  kickRails: KickRails;
+  onKickRails: (rails: KickRails) => void;
+  kickIndex: number;
+  kickCount: number;
+  onNextKick: () => void;
+  onSolve: () => void;
+  manual: boolean;
+  ignoreBalls: boolean;
+  onIgnoreBalls: () => void;
+}) {
+  const miss = kick && Number.isFinite(kick.missIn) ? kick.missIn : null;
+  const close = miss != null && miss < 0.6;
+  return (
+    <>
+      <div className="rail-picker" role="radiogroup" aria-label="How many rails">
+        {KICK_CHOICES.map((choice) => (
+          <button
+            key={String(choice.id)}
+            type="button"
+            data-testid={`kick-rails-${choice.id}`}
+            aria-pressed={kickRails === choice.id}
+            onClick={() => onKickRails(choice.id)}
+          >
+            {choice.label}
+          </button>
+        ))}
+      </div>
+      <p className="pocket-name">
+        Kick
+        <button className="text-btn" type="button" data-testid="kick-solve" onClick={onSolve}>
+          Solve
+        </button>
+        {!manual && kickCount > 1 ? (
+          <button className="text-btn" type="button" data-testid="kick-next" onClick={onNextKick}>
+            Solution {kickIndex} of {kickCount}
+          </button>
+        ) : null}
+        <button className="text-btn" type="button" data-testid="ignore-balls" aria-pressed={ignoreBalls} onClick={onIgnoreBalls}>
+          {ignoreBalls ? "Ignoring balls" : "Ignore balls"}
+        </button>
+      </p>
+      {!kick ? (
+        <p className="frac bank-status" data-testid="kick-read">
+          Tap a starting ball, a spot on the first rail, and where that ball should end. A pocket on the map sets the end.
+        </p>
+      ) : (
+        <>
+          <p className="bank-status" data-testid="kick-read">
+            {manual ? "Hand aim. " : `Solution ${kickIndex} of ${Math.max(kickCount, 1)}. `}
+            {kick.rails === 0
+              ? "The line reaches the end spot before a rail."
+              : `${kick.rails} rail${kick.rails === 1 ? "" : "s"}. `}
+            {miss == null
+              ? "Tap an end spot."
+              : close
+                ? "The line runs through the end spot."
+                : `Passes ${miss.toFixed(1)} in from the end spot.`}
+          </p>
+          <p className="cut">
+            <span className="cut-num" data-testid="kick-rails-count">{kick.rails}</span>
+            <span className="cut-rest">{kick.rails === 1 ? "rail" : "rails"}</span>
+          </p>
+          {kick.hits.map((hit) => (
+            <p className="kick-line" key={`${hit.index}-${hit.rail}`} data-testid={`kick-hit-${hit.index}`}>
+              {hit.index}. {hit.railName}. Into {Math.round(hit.intoDeg)}°, off {Math.round(hit.offDeg)}°. {hit.diamondText}.
+            </p>
+          ))}
+          {kick.marks.map((mark, index) => (
+            <p className="kick-line" key={`mark-${index}`}>
+              {mark.kind === "pocket" ? `Drops in the ${mark.name}` : "Hits a ball"} before the end spot.
+            </p>
+          ))}
+        </>
+      )}
+    </>
+  );
+}
+
+const FALLBACK_DOT: Record<string, { x: number; y: number }> = {
+  "near-left": { x: 0.14, y: 0.86 },
+  "near-right": { x: 0.86, y: 0.86 },
+  "far-left": { x: 0.14, y: 0.14 },
+  "far-right": { x: 0.86, y: 0.14 },
+  "left-side": { x: 0.14, y: 0.5 },
+  "right-side": { x: 0.86, y: 0.5 },
+  "near-side": { x: 0.5, y: 0.86 },
+  "far-side": { x: 0.5, y: 0.14 },
+};
+
 function PocketPicker({
   pockets,
   activeId,
-  wide,
+  diagram,
   onPick,
   onAuto,
   auto,
+  autoLabel,
 }: {
   pockets: Pocket[];
   activeId: string | null;
-  wide: boolean;
+  diagram: { quad: Vec2[]; dots: MapDot[]; aspect: number } | null;
   onPick: (id: string) => void;
   onAuto: () => void;
   auto: boolean;
+  autoLabel: string;
 }) {
+  const dots: MapDot[] = diagram?.dots.length
+    ? diagram.dots
+    : pockets.map((pocket) => ({
+        id: pocket.id,
+        name: pocket.name,
+        ...(FALLBACK_DOT[pocket.id] ?? { x: 0.5, y: 0.5 }),
+      }));
+  const aspect = diagram?.aspect ?? (pockets.some((pocket) => pocket.id === "near-side") ? 1.7 : 0.84);
+  const height = 92;
+  const width = Math.max(78, Math.min(168, Math.round(height * aspect)));
   return (
     <div className="pocket-picker" data-testid="pocket-picker">
-      <div className={`mini-table ${wide ? "wide" : "tall"}`} role="group" aria-label="Pockets">
-        {pockets.map((pocket) => (
+      <div className="mini-table" style={{ width, height }} role="group" aria-label="Pockets">
+        {diagram ? (
+          <svg className="mini-quad" viewBox="0 0 100 100" aria-hidden="true">
+            <polygon
+              points={diagram.quad.map((point) => `${point.x * 100},${point.y * 100}`).join(" ")}
+              fill="#0e6a4c"
+              stroke="rgba(244,239,228,0.75)"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+          </svg>
+        ) : null}
+        {dots.map((dot) => (
           <button
-            key={pocket.id}
+            key={dot.id}
             type="button"
-            className={`pocket-dot ${pocket.kind} ${pocket.id}`}
-            data-testid={`pocket-${pocket.id}`}
-            aria-pressed={activeId === pocket.id}
-            aria-label={pocket.name}
-            onClick={() => onPick(pocket.id)}
+            className="pocket-dot"
+            style={{ left: `${dot.x * 100}%`, top: `${dot.y * 100}%` }}
+            data-testid={`pocket-${dot.id}`}
+            aria-pressed={activeId === dot.id}
+            aria-label={dot.name}
+            onClick={() => onPick(dot.id)}
           />
         ))}
       </div>
       <button className="text-btn" type="button" aria-pressed={auto} onClick={onAuto}>
-        {auto ? "Auto pocket" : "Use auto"}
+        {autoLabel}
       </button>
     </div>
   );

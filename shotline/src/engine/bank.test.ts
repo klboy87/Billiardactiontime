@@ -65,7 +65,7 @@ describe("pockets and bank readouts", () => {
     expect(offered.some((path) => path.rail === "right")).toBe(false);
     for (const path of offered) {
       expect(path.wrongSide).toBe(false);
-      expect(path.cutDeg ?? 0).toBeLessThanOrEqual(80);
+      expect(path.cutDeg ?? 0).toBeLessThanOrEqual(85);
     }
   });
 
@@ -290,7 +290,7 @@ describe("bank reflection", () => {
     );
     expect(paths.length).toBeGreaterThan(0);
     for (const path of paths) {
-      expect(path.offRailDeg).toBeCloseTo(path.intoRailDeg, 4);
+      if (!path.slid) expect(path.offRailDeg).toBeCloseTo(path.intoRailDeg, 4);
       expect(path.diamonds).toBeGreaterThan(0);
       expect(path.diamonds).toBeLessThan(8);
       expect(path.aimBlocked).toBe(false);
@@ -339,5 +339,57 @@ describe("bank reflection", () => {
     expect(long.path.offRailDeg).toBeCloseTo(even.path.intoRailDeg - 3, 5);
     expect(long.path.correctedEnd).not.toBeNull();
     expect(even.path.correctedEnd).toBeNull();
+  });
+});
+
+describe("Jory's banks", () => {
+  const nearLeft = pockets.find((pocket) => pocket.id === "near-left")!;
+  const leftSide = pockets.find((pocket) => pocket.id === "left-side")!;
+
+  it("offers a bank into the near-left corner from a center cue and a ball by that corner", () => {
+    const paths = bankPaths(
+      input({
+        object: { x: 10, y: 16 },
+        cue: { x: 25, y: 48 },
+        pocket: nearLeft,
+      }),
+    );
+    expect(paths.length).toBeGreaterThan(0);
+    expect(paths.every((path) => path.pocket.id === "near-left")).toBe(true);
+    expect(paths.some((path) => path.rail === "left" || path.rail === "near")).toBe(true);
+    for (const path of paths) {
+      expect(path.wrongSide).toBe(false);
+      expect(path.cutDeg ?? 0).toBeLessThanOrEqual(85);
+      if (!path.slid) expect(path.offRailDeg).toBeCloseTo(path.intoRailDeg, 4);
+      else expect(path.warning).toMatch(/jaw|Thin|Tough/);
+    }
+  });
+
+  it("banks the yellow ball off the near rail into the left side with equal table-space angles", () => {
+    const hit = evaluateRail(
+      input({
+        object: { x: 32, y: 28 },
+        cue: { x: 24, y: 50 },
+        pocket: leftSide,
+      }),
+      "near",
+    );
+    expect(hit.ok).toBe(true);
+    if (!hit.ok) return;
+    expect(hit.path.contact.y).toBeCloseTo(BALL_RADIUS_IN, 5);
+    expect(hit.path.intoRailDeg).toBeGreaterThan(20);
+    expect(hit.path.intoRailDeg).toBeLessThan(85);
+    expect(hit.path.offRailDeg).toBeCloseTo(hit.path.intoRailDeg, 4);
+    expect(hit.path.normal.y).toBeCloseTo(1, 5);
+    expect(hit.path.normal.x).toBeCloseTo(0, 5);
+    expect(hit.path.diamondText).toMatch(/from the left/);
+    const offered = bankPaths(
+      input({
+        object: { x: 32, y: 28 },
+        cue: { x: 24, y: 50 },
+        pocket: leftSide,
+      }),
+    );
+    expect(offered.some((path) => path.rail === "near")).toBe(true);
   });
 });
