@@ -1122,6 +1122,16 @@
       <h2>Where Visitors Come From <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.days || 30} days · ${tr.visitors} visitors</span></h2>
       ${tr.sources.length ? `<table class="t"><thead><tr><th>Source</th><th></th><th style="text-align:right">Visitors</th></tr></thead><tbody>${barRows(tr.sources, 'source', 'visitors')}</tbody></table>`
         : '<p class="muted">No visits recorded yet. Sources show up here as people visit.</p>'}
+      ${(() => {
+        const g = pv.geo; if (!g) return '';
+        const tbl = (rows, label) => rows.length ? `<table class="t"><thead><tr><th>${label}</th><th style="text-align:right">Today</th><th style="text-align:right">7 days</th><th style="text-align:right">30 days</th><th style="width:30%"></th></tr></thead><tbody>${(() => { const max = Math.max(1, ...rows.map(r => r.month)); return rows.map(r => `<tr><td>${esc(r.name)}</td><td style="text-align:right">${r.today}</td><td style="text-align:right">${r.week}</td><td style="text-align:right"><b>${r.month}</b></td><td><div style="background:currentColor;opacity:.35;height:10px;border-radius:5px;width:${Math.max(2, Math.round(r.month / max * 100))}%"></div></td></tr>`).join(''); })()}</tbody></table>` : '<p class="muted">None yet.</p>';
+        const t = g.totals || {}, m = t.month || { located: 0, visitors: 0 };
+        return `<h2>🌎 Where Visitors Are From <span class="muted" style="font-size:.7em;font-weight:400">${m.located} located visitors in the last 30 days</span></h2>
+          ${!g.ready && !m.located ? '<p class="muted">Getting the location database ready (it downloads automatically, about a minute after the site starts). Visitor locations will start showing here right after.</p>' : ''}
+          <h3 style="margin:10px 0 6px">US states</h3>${tbl(g.states, 'State')}
+          <h3 style="margin:16px 0 6px">Countries</h3>${tbl(g.countries, 'Country')}
+          <p class="muted" style="font-size:.85em">Each visitor counts once a day. Locations come from the visitor's internet connection, so they're close but not exact (phones sometimes show the carrier's home state). Counting started ${esc(g.since || 'today')}${m.visitors ? `; ${m.visitors - m.located} of the ${m.visitors} visitors in the last 30 days couldn't be located (most from before location tracking started)` : ''}. No addresses are stored. <a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a>.</p>`;
+      })()}
       <p class="muted" style="font-size:.85em">Tip: add <code>?utm_source=newsletter</code> to links in your newsletter (for example <code>billiardactiontime.com/?utm_source=newsletter</code>) so those visits show as Newsletter instead of Direct.</p>
       <h2>Most Viewed Pages <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.days || 30} days</span></h2>
       ${tr.pages.length ? `<table class="t"><thead><tr><th>Page</th><th></th><th style="text-align:right">Views</th></tr></thead><tbody>${barRows(tr.pages, 'label', 'views')}</tbody></table>`

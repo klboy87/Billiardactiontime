@@ -129,7 +129,7 @@ export function validateSubmission(b) {
 
 // ---- the server ------------------------------------------------------------
 const INDEXNOW_KEY = '7c1f4a9e2b6d48d3a05e9f1c3b8d2e6a';   // public by design: served at /<key>.txt to prove we own the site
-export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
+export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null } = {}) {
   const hits = new Map();
   const limited = ip => {
     const now = Date.now(), list = (hits.get(ip) || []).filter(t => now - t < 3_600_000);
@@ -165,12 +165,21 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
       if (isBot(req.headers['user-agent'])) return;
       const day = D.todayIso();
       const visitor = visitorId(req, day);
+      noteGeo(req, day, visitor);
       pendingViews.set(day + '|' + visitor, [day, visitor]);
       let utm = '', campaign = '';
       try { const q = new URL(req.url, 'http://x').searchParams; utm = q.get('utm_source') || ''; campaign = q.get('utm_campaign') || ''; } catch {}
       if (page) recordPage(req, day, visitor, page, { ref: req.headers.referer, utm, campaign });
       if (article && pendingArticles.size < 50_000) pendingArticles.set(day + '|' + visitor + '|' + article, [day, visitor, article]);
     } catch {}
+  }
+  // Visitor locations (country, state) waiting to be saved; geoSeen avoids looking up the same visitor twice.
+  const pendingGeo = new Map(), geoSeen = new Set();
+  function noteGeo(req, day, visitor) {   // location once per visitor per day
+    const vk = day + '|' + visitor;
+    if (!geo || geoSeen.has(vk) || pendingGeo.size >= 50_000) return;
+    geoSeen.add(vk); if (geoSeen.size > 200_000) geoSeen.clear();
+    try { const loc = geo.locate(clientIp(req)); if (loc) pendingGeo.set(vk, [day, visitor, loc.country, loc.countryName, loc.region]); } catch {}
   }
   // Which article each visitor read (for "Most read this week" in the weekly email).
   const pendingArticles = new Map();
@@ -197,6 +206,11 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     } catch { return null; }
   }
   function flushPageviews() {
+    if (pendingGeo.size) {
+      const g = [...pendingGeo.values()];
+      pendingGeo.clear();
+      try { D.recordVisitGeoBulk(db, g); } catch (e) { log('location flush failed: ' + (e.message || e)); }
+    }
     if (pendingCampaigns.size) {
       const camps = [...pendingCampaigns.values()];
       pendingCampaigns.clear();
@@ -297,6 +311,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
       const page = typeof b?.page === 'string' ? pageFromHash(b.page) : null;
       if (page && !isBot(req.headers['user-agent'])) {
         const day = D.todayIso(), visitor = visitorId(req, day);
+        noteGeo(req, day, visitor);
         pendingViews.set(day + '|' + visitor, [day, visitor]);
         recordPage(req, day, visitor, page, { ref: typeof b.ref === 'string' ? b.ref.slice(0, 500) : '', utm: typeof b.utm === 'string' ? b.utm : '', campaign: typeof b.campaign === 'string' ? b.campaign : '' });
       }
@@ -743,7 +758,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
         flushPageviews();
         const traffic = D.visitBreakdown(db);
         traffic.pages = traffic.pages.map(r => ({ ...r, label: PAGES[r.page] || r.page }));
-        return json(req, res, 200, { ...D.pageviewCounts(db), traffic, sponsorClicks: D.sponsorClickStats(db), shotLine: D.shotLineStats(db) });
+        return json(req, res, 200, { ...D.pageviewCounts(db), traffic, sponsorClicks: D.sponsorClickStats(db), shotLine: D.shotLineStats(db), geo: { ...D.visitGeoStats(db), ready: !!geo?.ready?.() } });
       }
       if (m === 'POST' && p === '/api/admin/shotline-invites/remove') {
         const b = (await readJson(req)) || {};

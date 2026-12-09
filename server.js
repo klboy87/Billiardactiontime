@@ -3,13 +3,17 @@ import { openDb } from './src/db.js';
 import { createApp } from './src/app.js';
 import { applyDataFixes } from './src/datafixes.js';
 import { makeListLogger } from './src/maillist.js';
+import { startGeo } from './src/geoip.js';
+import path from 'node:path';
 
 loadEnvFile();
 const cfg = getConfig();
 if (!cfg.adminToken || cfg.adminToken.startsWith('change-me')) console.warn('Warning: set a real ADMIN_TOKEN in .env before going live.');
 const db = openDb(cfg.dbPath);
 applyDataFixes(db, m => console.log(new Date().toISOString(), m));
-const server = createApp(db, cfg, { log: m => console.log(new Date().toISOString(), m) });
+// Visitor locations for the admin (downloads the free DB-IP database into the data folder; GEOIP=off turns it off).
+const geo = process.env.GEOIP === 'off' ? null : startGeo(path.dirname(path.resolve(cfg.dbPath)), { log: m => console.log(new Date().toISOString(), m) });
+const server = createApp(db, cfg, { log: m => console.log(new Date().toISOString(), m), geo });
 
 server.listen(cfg.port, () => console.log(`Billiard Action Time running at ${cfg.publicUrl} (port ${cfg.port})`));
 

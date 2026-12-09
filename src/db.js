@@ -119,6 +119,13 @@ CREATE TABLE IF NOT EXISTS sponsor_clicks (
 CREATE INDEX IF NOT EXISTS idx_sponsor_clicks_day ON sponsor_clicks(day);
 -- Shot Line app invite list (Dec 2026). Kept apart from the daily email list on purpose: the owner sends
 -- the invite to these people separately. "spot" is where they signed up (home, invite page).
+-- Visitor location (country + US state/region) per visitor per day, from our own IP lookup (src/geoip.js).
+-- The IP address itself is never stored.
+CREATE TABLE IF NOT EXISTS visit_geo (
+  day TEXT NOT NULL, visitor TEXT NOT NULL, country TEXT, country_name TEXT, region TEXT,
+  PRIMARY KEY (day, visitor)
+);
+CREATE INDEX IF NOT EXISTS idx_visit_geo_day ON visit_geo(day);
 CREATE TABLE IF NOT EXISTS shotline_invites (
   email TEXT PRIMARY KEY, spot TEXT, visitor TEXT, day TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -484,6 +491,36 @@ export function pageviewCounts(db, todayStr = todayIso()) {
 }
 
 // ---- page + traffic-source tracking (fed by the browser beacon at /api/track) ----
+export function recordVisitGeoBulk(db, entries) {
+  if (!entries.length) return;
+  tx(db, () => {
+    const stmt = db.prepare('INSERT OR IGNORE INTO visit_geo (day, visitor, country, country_name, region) VALUES (?,?,?,?,?)');
+    for (const [day, visitor, country, countryName, region] of entries) stmt.run(day, visitor, country, countryName, region);
+  });
+}
+// Where visitors are from, for the admin dashboard: countries and US states for today, 7 and 30 days.
+export function visitGeoStats(db, { todayStr = todayIso() } = {}) {
+  const daysAgo = n => { const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  const ranges = { today: todayStr, week: daysAgo(6), month: daysAgo(29) };
+  const group = (col, where) => {
+    const out = new Map();
+    for (const [k, from] of Object.entries(ranges)) {
+      for (const r of db.prepare(`SELECT ${col} name, COUNT(*) n FROM visit_geo WHERE day >= ? AND ${where} GROUP BY ${col}`).all(from)) {
+        const row = out.get(r.name) || { name: r.name, today: 0, week: 0, month: 0 };
+        row[k] = Number(r.n); out.set(r.name, row);
+      }
+    }
+    return [...out.values()].sort((a, b) => b.month - a.month || b.week - a.week || String(a.name).localeCompare(String(b.name)));
+  };
+  const totals = {};
+  for (const [k, from] of Object.entries(ranges)) {
+    const located = Number(db.prepare(`SELECT COUNT(*) n FROM visit_geo WHERE day >= ? AND country IS NOT NULL`).get(from).n);
+    const all = Number(db.prepare(`SELECT COUNT(*) n FROM (SELECT DISTINCT day, visitor FROM visits WHERE day >= ?)`).get(from).n);
+    totals[k] = { located, visitors: all };
+  }
+  const first = db.prepare(`SELECT MIN(day) d FROM visit_geo`).get().d || null;
+  return { totals, countries: group('country_name', 'country IS NOT NULL').slice(0, 40), states: group('region', "country = 'US' AND region IS NOT NULL").slice(0, 60), since: first };
+}
 export function recordVisitsBulk(db, entries) {
   if (!entries.length) return;
   tx(db, () => {
