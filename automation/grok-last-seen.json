@@ -1,6 +1,6 @@
 {
- "lastUpdated": "Dec 8, 2026, 8:45 AM ET (+ Grok comment 8:45 AM ET)",
- "checkedAt": "2026-12-08T19:15:00Z",
+ "lastUpdated": "Dec 8, 2026, 7:40 PM ET",
+ "checkedAt": "2026-12-09T02:20:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -261,6 +261,34 @@
   {
    "title": "52 Check Jacksonville dates (14-20 vs 15-20)",
    "status": "Dec 8 AM: not done, could not open probilliardseries.com"
+  },
+  {
+   "title": "26 Sevilla champion (unofficial, two sources)",
+   "status": "done Dec 8 PM (4bb6473): Kledio Kaci beat Eklent Kaci 13-10, sources Ncue Media + bidbil.pl; 'races to 9' dropped"
+  },
+  {
+   "title": "47 Sevilla winner's share 10,000",
+   "status": "done Dec 8 PM (4bb6473): '$10,000 per Ncue Media' (euro wording not verified, so not used)"
+  },
+  {
+   "title": "49 Railway trial expired, nothing deploying",
+   "status": "fixed by the owner (plan chosen + repo reconnected); pushes deploy on their own again, 8-ball article 200"
+  },
+  {
+   "title": "50 Duplicate listings",
+   "status": "live: sitemap has only one Paolino's Dec 8 page"
+  },
+  {
+   "title": "51 Chinese Taipei Open line",
+   "status": "skipped: WNT site lists the Chinese Taipei Open as Jan 6-10, 2027, not Dec 10-13, 2026"
+  },
+  {
+   "title": "52 Jacksonville dates",
+   "status": "checked: probilliardseries.com says Dec 14-20, matches the post; no change"
+  },
+  {
+   "title": "53 /version.json build check",
+   "status": "done Dec 8 PM (4bb6473): live, shows commit + build time; AUTOMATION.md tells routines to compare after each push"
   }
  ]
 }
