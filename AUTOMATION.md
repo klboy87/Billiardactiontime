@@ -62,7 +62,7 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 - Quick check: `node --check src/blog.js src/activity.js src/app.js`.
 
 ## Learnings
-(Review 2026-12-07. Facebook Nov 30-Dec 7 via Windsor, ~39 posts, all on Billiard Action Time 101659817843047; Billiardaction 849318714932168 returns no posts. Windsor lags ~1 day.)
+(Review 2026-12-09, adds to Dec 7 review. Dec 2-8 Facebook via Windsor, 36 posts, 0 link clicks all week; best Dec 4-8 post reached only 920. Facebook Nov 30-Dec 7 via Windsor, ~39 posts, all on Billiard Action Time 101659817843047; Billiardaction 849318714932168 returns no posts. Windsor lags ~1 day.)
 - BREAKOUTS were all Dec 1-3: long Efren/Strickland/Bustamante comeback or money "story" posts (Dec 1 Strickland 240K reach, 1,446 reactions, 109 comments; Dec 2 Bustamante Cardiff 85K / 319; Dec 3 IPT Reno $500K 49K / 371; Dec 2 World 8-Ball 13K / 116).
 - Since Dec 3 the same format has NOT repeated it: Dec 3 IPT King of the Hill 1.5K, Dec 4 Tokyo 909, Derby City 211-238, Hohmann $350K 354. Treat Dec 1-3 as a one-off viral spike. Do not assume every Efren story will travel; stop re-posting the same Efren comeback template daily.
 - What the breakouts shared: emotional human stakes (a dead daughter, a 4-0 deficit, a rival's meltdown) plus a big number in line one, not just a prize amount. Try new people/emotional arcs (Bustamante, Strickland, Sigel, Hohmann childhood or underdog stories) rather than another Efren tournament recap.
@@ -76,6 +76,9 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 - Blog pace is on target: 2 a day (Dec 5-7: 6 articles, all 200, in sitemap, 1,486 URLs, /learn-pool/ hub live). Keep evergreen beginner guides; add search-style titles ("Efren Reyes biggest wins").
 - Railway watch paths were cleared on Dec 6, 2026 (they had made Railway skip nearly every push). Every push to main should now deploy on its own within a few minutes. If a deployment ever shows SKIPPED again, redeploy via Railway (project spectacular-vitality a2eaea26..., service 88b3806f-64a5-4e52-a3d8-a39e4867adcb) and check that the service's Watch Paths are still empty.
 - Dec 8-9, 2026: pushes stopped deploying because Railway lost its GitHub link (auto-deploy showed canEnable false, reason NO_INSTALLATION) and the trial had expired. A paid plan was chosen and the repo was reconnected in the service's Settings > Source (Disconnect, then Connect Repo, branch main). If pushes stop deploying again, check those two things first; until fixed, trigger the deploy by hand through Railway.
+- Dec 9 review: Dec 4-8 had no breakout. Best were a 2001 Tokyo Efren story (920 reach, 14 reactions) and short Efren/how-to clips (130-400). Everything else (Pro Billiard Series results, Sevilla winner 37, calendar post 84, tool promo 278) got 0 reactions. Only the long human-stakes stories with a big number in line one ever moved; keep 1 a day of those with NEW people/arcs, rest are low-cost filler.
+- The Dec 7 off-brand post ("#broke #christmas #gingerbreadhouse #elmo", 62 reach) should not happen; every post must be about pool. The "Caption:/Hashtags:" bug has not repeated since Dec 7.
+- Posts for sites/tools (Dec 8 "Snap a Photo, See the Shot") did not drive visits (0 clicks). Don't count on Facebook for site traffic; SEO articles are the traffic engine.
 - Never link or embed YouTube (channel removed Nov 30); text credit to Sharkstream is fine. No Instagram posting (owner stop).
 - Confirm image URLs return 200 on the live site before posting to Facebook.
 - Log every social post with type and slug; story posts still are not logged, so the review cannot tie them to a routine.
