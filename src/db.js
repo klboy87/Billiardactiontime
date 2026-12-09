@@ -506,7 +506,7 @@ export function recordSponsorClick(db, { day, visitor, sponsor, page }) {
 // Sponsor ad clicks for the admin dashboard: per sponsor, people who clicked (one per day each) and total clicks,
 // today / last 7 days / last N days, clicks per day, and the pages people clicked from.
 // Our own banners (counted through /go/ like sponsors) are reported on their own, not with the sponsors.
-const OWN_BANNERS = ['shotline', 'shotline-signup'];
+const OWN_BANNERS = ['shotline', 'shotline-signup', 'shotline-share', 'shotline-share-visit'];
 export function sponsorClickStats(db, { days = 30, dailyDays = 14, todayStr = todayIso() } = {}) {
   const daysAgo = n => { const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
   const since = daysAgo(days - 1), week = daysAgo(6), dailySince = daysAgo(dailyDays - 1);
@@ -563,7 +563,13 @@ export function shotLineStats(db, { todayStr = todayIso() } = {}) {
   const fromBanner = Number(db.prepare(`SELECT COUNT(*) n FROM shotline_invites i WHERE EXISTS (SELECT 1 FROM sponsor_clicks c WHERE c.sponsor = 'shotline' AND c.visitor = i.visitor AND c.day = i.day)`).get().n);
   const first = db.prepare(`SELECT MIN(day) d FROM sponsor_clicks WHERE sponsor = 'shotline'`).get().d;
   const list = db.prepare(`SELECT email, spot, created_at FROM shotline_invites ORDER BY created_at DESC`).all().map(r => ({ email: r.email, spot: r.spot, createdAt: r.created_at }));
-  return { ...out, daily, bySpot, fromBanner, countingSince: first || null, list };
+  // Shares: how many times the Share button was used and how (stored in the page column as /share:<how>),
+  // and how many people opened a shared link.
+  const shareBy = db.prepare(`SELECT page, SUM(clicks) n FROM sponsor_clicks WHERE sponsor = 'shotline-share' GROUP BY page ORDER BY n DESC`).all()
+    .map(r => ({ method: String(r.page).replace(/^\/share:/, ''), count: Number(r.n) }));
+  const shares = {};
+  for (const [k, from] of Object.entries(ranges)) { const a = counts('shotline-share', from), v = counts('shotline-share-visit', from); shares[k] = { people: a.people, shares: a.clicks, visits: v.people }; }
+  return { ...out, daily, bySpot, fromBanner, countingSince: first || null, list, shares, shareBy };
 }
 
 export function campaignForVisitor(db, day, visitor) {

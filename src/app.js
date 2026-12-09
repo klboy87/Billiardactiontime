@@ -282,7 +282,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     // Outbound clicks on Amazon gear links (sent by /track-out.js): counted with the sponsor ad clicks.
     if (m === 'POST' && p === '/api/track-out') {
       const b = await readJson(req, 2000).catch(() => null);
-      const kind = b?.kind === 'amazon' || b?.kind === 'shotline-signup' ? b.kind : null;   // shotline-signup: a click on a Shot Line sign-up link or button
+      const kind = ['amazon', 'shotline-signup', 'shotline-share'].includes(b?.kind) ? b.kind : null;   // shotline-signup: a click on a Shot Line sign-up link or button
       if (kind && !isBot(req.headers['user-agent']) && !limitedBy(outHits, clientIp(req), 60, 3_600_000)) {
         try {
           const day = D.todayIso();
@@ -863,7 +863,10 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     if ((m === 'GET' || m === 'HEAD') && (p === '/sponsor' || p === '/sponsor/' || p === '/advertise/')) return moved('/advertise');
     // The Staking Board was replaced by Tournament Results (Dec 2026).
     if ((m === 'GET' || m === 'HEAD') && (p === '/stakes' || p === '/stakes/')) return moved('/tournament-results');
-    if ((m === 'GET' || m === 'HEAD') && (p === SHOT_LINE_PATH || p === SHOT_LINE_PATH + '/')) { if (p !== SHOT_LINE_PATH) return moved(SHOT_LINE_PATH); SEO.ensureFooter(db); trackVisit(req, 'shot-line'); return html(200, shotLinePage(cfg)); }
+    if ((m === 'GET' || m === 'HEAD') && (p === SHOT_LINE_PATH || p === SHOT_LINE_PATH + '/')) { if (p !== SHOT_LINE_PATH) return moved(SHOT_LINE_PATH); SEO.ensureFooter(db); trackVisit(req, 'shot-line');
+      // Someone opened a link that was shared with the Share button (?ref=share): count it for the admin.
+      if (m === 'GET' && url.searchParams.get('ref') === 'share' && !isBot(req.headers['user-agent'])) { try { const day = D.todayIso(); D.recordSponsorClick(db, { day, visitor: visitorId(req, day), sponsor: 'shotline-share-visit', page: '/shot-line' }); } catch {} }
+      return html(200, shotLinePage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && p === '/advertise') {
       SEO.ensureFooter(db); trackVisit(req, 'advertise');
       const all = SEO.listedTournaments(db), up = all.filter(t => t.date >= D.todayIso());
