@@ -14,17 +14,27 @@ const FEATURES = [
   ['🔒', 'Private and works offline', 'Your picture never leaves your phone. Add it to your home screen and it opens full screen, even with no signal in the pool room.']
 ];
 
+const GALLERY = [['bank-57', 'Bank shot: 57° into the rail and 57° off it, contact 2.5 diamonds from the near end, with the ghost ball for the cue ball.'], ['kick-1-rail', 'One-rail kick: Shot Line finds the spot on the rail to hit so the cue ball comes back to your target.'], ['kick-2-rails', 'Two-rail kick around the ball in the way, with the angle at each rail.'], ['kick-3-rails', 'Three-rail kick: the numbered rings show each rail in order.'], ['kick-4-rails', 'Four-rail kick that goes the long way around.'], ['kick-5-rails', 'Five-rail kick. Tap Solution to flip through the other ways to get there.'], ['kick-6-rails', 'Six-rail zig-zag down the table to the end spot.'], ['kick-7-rails', 'Seven-rail kick: as many rails as you want, up to 10.'], ['no-bank', 'It tells you straight when there is no makeable one-rail bank, so you don\'t waste the shot.']];
+const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 export function shotLinePage(cfg) {
   const body = `<div class="sl-page">
   <section class="sl-hero">
     <div class="sl-hero-txt">
-      <p class="sl-kicker">New app · Invite only</p>
+      <p class="sl-kicker">Coming soon · Invite only</p>
       <h1>Shot Line: aim any shot with your phone</h1>
+      <p class="sl-soon"><b>Coming soon.</b> Shot Line isn't released yet. Join the invite list now and we'll email your invite the day it comes out.</p>
       <p class="lead">Point your camera at the table and Shot Line draws the aim line, the ghost ball, the cut angle and the cue ball's path. Built by the Billiard Action Time team.</p>
-      <p class="sl-invite-note"><b>It's invite only.</b> When it's released, invites go out by email, and only to people who signed up. Sign up below to get yours.</p>
-      <a class="btn btn-gold" href="#invite">Get my invite →</a>
+      <p class="sl-invite-note"><b>It's invite only.</b> When it's released, invites go out by email, and only to people who signed up. Nothing is sent today: you'll hear from us on release day.</p>
+      <a class="btn btn-gold" href="#invite">Join the invite list →</a>
     </div>
-    <figure class="sl-phone"><img src="/sponsors/shot-line-phone.jpg" width="390" height="664" alt="Shot Line on a phone: a 9-foot table with the aim line to the far-left corner, the ghost ball, and a 23 degree cut to the left"></figure>
+    <figure class="sl-phone"><img src="/sponsors/shot-line-real-bank-57.jpg" width="540" height="985" alt="Shot Line on a phone in a pool room: a bank shot 57 degrees into and off the rail, with the ghost ball"></figure>
+  </section>
+
+  <section class="sec" id="examples">
+    <h2>See what it looks like</h2>
+    <p class="muted">Real screenshots from a phone in a pool room: point it at the table, tap your balls, and the lines are drawn right on the picture.</p>
+    <div class="sl-gallery">${GALLERY.map(([f, cap]) => `<figure><img src="/sponsors/shot-line-real-${f}.jpg" width="540" height="985" loading="lazy" alt="Shot Line screenshot. ${esc(cap)}"><figcaption>${esc(cap)}</figcaption></figure>`).join('')}</div>
   </section>
 
   <section class="sec">
@@ -41,16 +51,16 @@ export function shotLinePage(cfg) {
   </section>
 
   <section class="sec sl-signup" id="invite">
-    <h2>Get your invite</h2>
-    <p>Shot Line is free. Invites go out by email when it's released, and only to people who sign up here. We'll only email you about Shot Line.</p>
-    <form class="sub-form sl-form" data-invite-form data-spot="invite-page"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-green" type="submit">Send me the invite</button></form>
+    <h2>Join the invite list</h2>
+    <p><b>Shot Line is coming soon and isn't released yet.</b> Sign up now to save your spot. We'll email your invite when it comes out, and only to people on this list. Shot Line is free, and we'll only email you about Shot Line.</p>
+    <form class="sub-form sl-form" data-invite-form data-spot="invite-page"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-green" type="submit">Save my spot</button></form>
     <p class="sub-msg" data-invite-msg aria-live="polite"></p>
     
   </section>
 </div>`;
   return layout(cfg, {
-    title: 'Shot Line: Pool Aiming App for Your Phone (Invite Only) | Billiard Action Time',
-    description: 'Shot Line uses your phone camera to draw the aim line, ghost ball, cut angle, banks and cue ball path on a real pool table. Invite only: sign up to get yours.',
+    title: 'Shot Line: Pool Aiming App for Your Phone (Coming Soon, Invite Only) | Billiard Action Time',
+    description: 'Shot Line uses your phone camera to draw the aim line, ghost ball, cut angle, banks and cue ball path on a real pool table. Coming soon and invite only: join the list to get yours.',
     path: SHOT_LINE_PATH, body, ogImage: cfg.publicUrl + '/sponsors/shot-line-straight.jpg', scripts: ['/shot-line-invite.js']
   });
 }

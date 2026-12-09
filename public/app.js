@@ -198,12 +198,12 @@
       <section class="sl-home" aria-labelledby="slHomeTitle">
         <a class="sl-home-pic" href="/shot-line" aria-hidden="true" tabindex="-1"><img src="/sponsors/shot-line-straight.jpg" width="780" height="610" alt=""></a>
         <div class="sl-home-txt">
-          <p class="sl-kicker">🎯 New app · Invite only</p>
+          <p class="sl-kicker">🎯 Coming soon · Invite only</p>
           <h2 id="slHomeTitle">Shot Line: aim any shot with your phone</h2>
-          <p>Point your camera at the table and see the aim line, ghost ball, cut angle, banks and where the cue ball goes. <b>Invites go out by email when it's released, only to people who sign up.</b></p>
-          <form class="sub-form sl-form" data-invite-form data-spot="home"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-gold" type="submit">Get my invite</button></form>
+          <p>Point your camera at the table and see the aim line, ghost ball, cut angle, banks and where the cue ball goes. <b>It isn't released yet.</b> Join the invite list now and we'll email your invite when it comes out, only to people who sign up.</p>
+          <form class="sub-form sl-form" data-invite-form data-spot="home"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-gold" type="submit">Join the invite list</button></form>
           <p class="sub-msg" data-invite-msg aria-live="polite"></p>
-          <a class="sl-more" href="/shot-line">See what it does →</a>
+          <a class="sl-more" href="/shot-line">See real screenshots →</a>
         </div>
       </section>
       <section class="hero">

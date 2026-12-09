@@ -5,7 +5,7 @@
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function done(form, msg) {
     form.hidden = true;
-    if (msg) msg.textContent = "✓ You're on the list! Your Shot Line invite will come to your email when it's released.";
+    if (msg) msg.textContent = "✓ You're on the invite list! Shot Line isn't out yet, so nothing comes today. We'll email your invite when it's released.";
   }
   function wire() {
     document.querySelectorAll('form[data-invite-form]').forEach(function (form) {
@@ -22,6 +22,11 @@
           .catch(function (err) { if (msg) msg.textContent = '⚠ ' + err.message; btn.disabled = false; });
       });
     });
+  }
+  // On the invite page, hide the site's general daily-email box so nobody mistakes it for the invite list.
+  if (/^\/shot-line\/?$/.test(location.pathname)) {
+    var hide = function () { document.querySelectorAll('[data-sub-top]').forEach(function (el) { el.hidden = true; el.style.display = 'none'; }); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hide); else hide();
   }
   window.batWireInvite = wire;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();

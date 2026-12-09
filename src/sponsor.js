@@ -3,7 +3,7 @@
 export const SPONSOR_URL = 'https://lh-inventions.square.site/';
 // Sponsors' real store links. The banner links to /go/<key> on our site, which counts the click
 // (shown on the admin dashboard) and then sends the visitor straight on to the store.
-export const SPONSORS = { bridgemates: { name: 'BridgeMates', url: SPONSOR_URL }, shotline: { name: 'Shot Line app (our own banner)', url: '/shot-line#invite' } };
+export const SPONSORS = { bridgemates: { name: 'BridgeMates', url: SPONSOR_URL }, shotline: { name: 'Shot Line app (our own banner)', url: '/shot-line' } };
 
 export function sponsorBannerHtml() {
   return `<a class="spn" href="/go/bridgemates" target="_blank" rel="sponsored noopener nofollow" aria-label="BridgeMates — shop bridge heads and cue accessories (opens the LH Inventions store)">
@@ -21,12 +21,12 @@ ${shotLineBannerHtml()}
 // Our own Shot Line app, shown like a sponsor banner: screenshots + "Get the invite". The click is counted
 // (/go/shotline, on the admin dashboard) and lands on the invite sign-up at /shot-line.
 export function shotLineBannerHtml() {
-  return `<a class="spn spn-sl" href="/go/shotline" aria-label="New: Shot Line, the aiming app for your phone. Invite only, sign up to get the invite">
+  return `<a class="spn spn-sl" href="/go/shotline" aria-label="Coming soon: Shot Line, the aiming app for your phone. Invite only: see examples and join the invite list">
   <span class="wrap spn-in">
     <span class="spn-sl-badge" aria-hidden="true">🎯</span>
-    <span class="spn-txt"><span class="spn-tag">New app · Invite only</span><strong>Shot Line</strong><span class="spn-sub">Point your phone at the table: aim line, cut angle, banks &amp; cue ball path</span></span>
-    <span class="spn-pics" aria-hidden="true"><img src="/sponsors/shot-line-straight-sq.jpg" width="56" height="56" alt="" loading="lazy"><img src="/sponsors/shot-line-bank-sq.jpg" width="56" height="56" alt="" loading="lazy"><img src="/sponsors/shot-line-readout-sq.jpg" width="56" height="56" alt="" loading="lazy"></span>
-    <span class="spn-cta">Get the invite →</span>
+    <span class="spn-txt"><span class="spn-tag">Coming soon · Invite only</span><strong>Shot Line</strong><span class="spn-sub">Point your phone at the table: aim line, cut angle, banks &amp; cue ball path</span></span>
+    <span class="spn-pics" aria-hidden="true"><img src="/sponsors/shot-line-real-bank-sq.jpg" width="56" height="56" alt="" loading="lazy"><img src="/sponsors/shot-line-real-kick4-sq.jpg" width="56" height="56" alt="" loading="lazy"><img src="/sponsors/shot-line-real-kick6-sq.jpg" width="56" height="56" alt="" loading="lazy"></span>
+    <span class="spn-cta">See it &amp; join the list →</span>
   </span>
 </a>`;
 }
