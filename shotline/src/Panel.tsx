@@ -14,6 +14,14 @@ export type KickStep = "start" | "rail" | "end";
 
 export type Tool = "cue" | "object" | "extra" | "pocket";
 
+function RetakeButton({ onRetake }: { onRetake: () => void }) {
+  return (
+    <button type="button" data-testid="retake" onClick={onRetake}>
+      Retake
+    </button>
+  );
+}
+
 const STEPS = [
   { title: "Near-left pocket", body: "Tap the corner closest to you, on your left." },
   { title: "Near-right pocket", body: "Now the other near corner, on your right." },
@@ -85,6 +93,7 @@ export function Panel({
   onTimer,
   liveTrack = false,
   onLiveTrack,
+  onRetake,
 }: {
   calibrated: boolean;
   corners: number;
@@ -149,6 +158,7 @@ export function Panel({
   onTimer?: (timer: SelfTimer) => void;
   liveTrack?: boolean;
   onLiveTrack?: () => void;
+  onRetake?: () => void;
 }) {
   const [controlsOpen, setControlsOpen] = useState(false);
   if (holdingLive) {
@@ -215,6 +225,11 @@ export function Panel({
             {TABLE_SPECS[tableSize].label} table
           </button>
         </div>
+        {onRetake ? (
+          <div className="mode with-retake">
+            <RetakeButton onRetake={onRetake} />
+          </div>
+        ) : null}
         <div className="cal-actions">
           <button className="text-btn" type="button" onClick={onUndo} disabled={corners === 0}>
             Undo
@@ -250,16 +265,19 @@ export function Panel({
       >
         {controlsOpen ? "Hide controls" : "Controls"}
       </button>
-      <div className="mode" role="radiogroup" aria-label="Straight shot, bank, or kick">
-        <button type="button" aria-pressed={mode === "straight"} onClick={() => onMode("straight")}>
-          Straight
-        </button>
-        <button type="button" data-testid="mode-bank" aria-pressed={mode === "bank"} onClick={() => onMode("bank")}>
-          Bank
-        </button>
-        <button type="button" data-testid="mode-kick" aria-pressed={mode === "kick"} onClick={() => onMode("kick")}>
-          Kick
-        </button>
+      <div className={`mode${onRetake ? " with-retake" : ""}`}>
+        {onRetake ? <RetakeButton onRetake={onRetake} /> : null}
+        <div className="mode-shots" role="radiogroup" aria-label="Straight shot, bank, or kick">
+          <button type="button" aria-pressed={mode === "straight"} onClick={() => onMode("straight")}>
+            Straight
+          </button>
+          <button type="button" data-testid="mode-bank" aria-pressed={mode === "bank"} onClick={() => onMode("bank")}>
+            Bank
+          </button>
+          <button type="button" data-testid="mode-kick" aria-pressed={mode === "kick"} onClick={() => onMode("kick")}>
+            Kick
+          </button>
+        </div>
       </div>
       <div className="steps" role="radiogroup" aria-label="What the next tap sets">
         {mode === "kick"
