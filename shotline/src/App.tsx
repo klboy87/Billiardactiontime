@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { openRearCamera } from "./camera.ts";
+import { loadCapture } from "./capture.ts";
 import { Home } from "./Home.tsx";
 import { Session, type Source } from "./Session.tsx";
 import type { TableSizeId } from "./engine/table.ts";
@@ -14,9 +15,32 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>(demo ? { name: "session", source: { kind: "sample" } } : { name: "home" });
   const [cameraError, setCameraError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [booting, setBooting] = useState(!demo);
+
+  useEffect(() => {
+    if (demo) return;
+    let cancel = false;
+    loadCapture()
+      .then((saved) => {
+        if (cancel) return;
+        if (saved) setScreen({ name: "session", source: { kind: "kept", url: saved.url } });
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancel) setBooting(false);
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [demo]);
 
   async function openCamera() {
     setCameraError("");
+    const saved = await loadCapture().catch(() => null);
+    if (saved) {
+      setScreen({ name: "session", source: { kind: "kept", url: saved.url } });
+      return;
+    }
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       setCameraError("This browser only opens the camera on HTTPS, or on localhost. A photo still works.");
       return;
@@ -48,8 +72,17 @@ export default function App() {
     });
   }
 
+  if (booting) return <main className="home" />;
+
   if (screen.name === "session") {
-    return <Session source={screen.source} initialSize={tableSize} onBack={back} />;
+    return (
+      <Session
+        source={screen.source}
+        initialSize={tableSize}
+        onBack={back}
+        onRetake={() => void openCamera()}
+      />
+    );
   }
 
   return (

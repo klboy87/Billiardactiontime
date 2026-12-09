@@ -227,6 +227,93 @@ a { color: var(--brass); }
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+.capture-stack {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.capture-stack > * { pointer-events: auto; }
+.capture-label {
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(9, 11, 13, 0.78);
+  color: var(--ivory);
+  font-size: 14px;
+  font-weight: 650;
+}
+.shutter {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 4px solid #f4efe4;
+  background: radial-gradient(circle at 50% 45%, #fff 0 46%, #d7d1c6 47% 100%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.shutter:active { transform: scale(0.96); }
+.retake-btn {
+  min-width: 148px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--ivory);
+  color: #16130e;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.count-overlay, .scan-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: rgba(5, 6, 7, 0.28);
+}
+.count-overlay strong {
+  font-family: var(--display);
+  font-size: 144px;
+  line-height: 1;
+  color: white;
+  text-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+}
+.scan-line {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(244, 239, 228, 0.9);
+  box-shadow: 0 0 18px rgba(244, 239, 228, 0.8);
+  animation: scan 0.9s ease-in-out infinite alternate;
+}
+@keyframes scan {
+  from { top: 12%; }
+  to { top: 78%; }
+}
+.scan-overlay p, .track-toggle {
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(9, 11, 13, 0.78);
+  color: var(--ivory);
+}
+.track-toggle {
+  position: absolute;
+  z-index: 4;
+  top: calc(64px + env(safe-area-inset-top));
+  left: 12px;
+  border: 1px solid rgba(244, 239, 228, 0.2);
+}
+.track-toggle[aria-pressed="true"] { background: var(--brass); color: #1c140b; }
 
 .panel {
   background: rgba(10, 12, 16, 0.94);
