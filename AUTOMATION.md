@@ -74,6 +74,7 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 - Best times so far: stories 17:36-21:45 UTC. Post 4-6 times a day, not more; weak posts dilute reach.
 - Blog pace is on target: 2 a day (Dec 5-7: 6 articles, all 200, in sitemap, 1,486 URLs, /learn-pool/ hub live). Keep evergreen beginner guides; add search-style titles ("Efren Reyes biggest wins").
 - Railway watch paths were cleared on Dec 6, 2026 (they had made Railway skip nearly every push). Every push to main should now deploy on its own within a few minutes. If a deployment ever shows SKIPPED again, redeploy via Railway (project spectacular-vitality a2eaea26..., service 88b3806f-64a5-4e52-a3d8-a39e4867adcb) and check that the service's Watch Paths are still empty.
+- Dec 8-9, 2026: pushes stopped deploying because Railway lost its GitHub link (auto-deploy showed canEnable false, reason NO_INSTALLATION) and the trial had expired. A paid plan was chosen and the repo was reconnected in the service's Settings > Source (Disconnect, then Connect Repo, branch main). If pushes stop deploying again, check those two things first; until fixed, trigger the deploy by hand through Railway.
 - Never link or embed YouTube (channel removed Nov 30); text credit to Sharkstream is fine. No Instagram posting (owner stop).
 - Confirm image URLs return 200 on the live site before posting to Facebook.
 - Log every social post with type and slug; story posts still are not logged, so the review cannot tie them to a routine.
