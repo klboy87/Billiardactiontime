@@ -28,6 +28,16 @@
     var hide = function () { document.querySelectorAll('[data-sub-top]').forEach(function (el) { el.hidden = true; el.style.display = 'none'; }); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hide); else hide();
   }
+  // Count clicks on Shot Line sign-up links and buttons (admin dashboard: "Clicked to sign up"). Nothing personal is sent.
+  function beacon() {
+    var body = JSON.stringify({ kind: 'shotline-signup', page: location.pathname.slice(0, 120) });
+    try { if (navigator.sendBeacon && navigator.sendBeacon('/api/track-out', new Blob([body], { type: 'application/json' }))) return; } catch (e) {}
+    try { fetch('/api/track-out', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }); } catch (e) {}
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-sl-signup], form[data-invite-form] button[type="submit"]') : null;
+    if (t) beacon();
+  }, true);
   window.batWireInvite = wire;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 })();

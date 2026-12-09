@@ -506,7 +506,7 @@ export function recordSponsorClick(db, { day, visitor, sponsor, page }) {
 // Sponsor ad clicks for the admin dashboard: per sponsor, people who clicked (one per day each) and total clicks,
 // today / last 7 days / last N days, clicks per day, and the pages people clicked from.
 // Our own banners (counted through /go/ like sponsors) are reported on their own, not with the sponsors.
-const OWN_BANNERS = ['shotline'];
+const OWN_BANNERS = ['shotline', 'shotline-signup'];
 export function sponsorClickStats(db, { days = 30, dailyDays = 14, todayStr = todayIso() } = {}) {
   const daysAgo = n => { const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
   const since = daysAgo(days - 1), week = daysAgo(6), dailySince = daysAgo(dailyDays - 1);
@@ -541,13 +541,23 @@ export function removeShotLineInvite(db, email) {
 export function shotLineStats(db, { todayStr = todayIso() } = {}) {
   const daysAgo = n => { const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
   const ranges = { today: todayStr, week: daysAgo(6), month: daysAgo(29), allTime: '0000-00-00' };
-  const clicks = from => { const r = db.prepare(`SELECT COUNT(DISTINCT day || '|' || visitor) people, COALESCE(SUM(clicks), 0) clicks FROM sponsor_clicks WHERE sponsor = 'shotline' AND day >= ?`).get(from); return { people: Number(r.people), clicks: Number(r.clicks) }; };
+  // kind 'shotline' = the banner, 'shotline-signup' = a sign-up link or button. A person is one visitor on one day,
+  // so "clicked more than once" means the same person clicked it again that day.
+  const counts = (kind, from) => {
+    const r = db.prepare(`SELECT COUNT(*) people, COALESCE(SUM(n), 0) clicks, COALESCE(SUM(n = 1), 0) once, COALESCE(SUM(n = 2), 0) twice, COALESCE(SUM(n >= 3), 0) more, COALESCE(MAX(n), 0) top
+      FROM (SELECT day, visitor, SUM(clicks) n FROM sponsor_clicks WHERE sponsor = ? AND day >= ? GROUP BY day, visitor)`).get(kind, from);
+    return { people: Number(r.people), clicks: Number(r.clicks), once: Number(r.once), twice: Number(r.twice), threePlus: Number(r.more), repeat: Number(r.twice) + Number(r.more), most: Number(r.top) };
+  };
+  const clicks = from => counts('shotline', from);
   const views = from => Number(db.prepare(`SELECT COUNT(*) n FROM visits WHERE page = 'shot-line' AND day >= ?`).get(from).n);
   const signups = from => Number(db.prepare(`SELECT COUNT(*) n FROM shotline_invites WHERE day >= ?`).get(from).n);
   const out = {};
-  for (const [k, from] of Object.entries(ranges)) out[k] = { bannerPeople: clicks(from).people, bannerClicks: clicks(from).clicks, pageVisitors: views(from), signups: signups(from) };
+  for (const [k, from] of Object.entries(ranges)) {
+    const bn = clicks(from), su = counts('shotline-signup', from);
+    out[k] = { bannerPeople: bn.people, bannerClicks: bn.clicks, bannerRepeat: bn, signupClickPeople: su.people, signupClicks: su.clicks, signupRepeat: su, pageVisitors: views(from), signups: signups(from) };
+  }
   const daily = [];
-  for (let i = 13; i >= 0; i--) { const d = daysAgo(i); daily.push({ day: d, bannerPeople: clicks(d).people - (i ? clicks(daysAgo(i - 1)).people : 0), signups: signups(d) - (i ? signups(daysAgo(i - 1)) : 0) }); }
+  for (let i = 13; i >= 0; i--) { const d = daysAgo(i); daily.push({ day: d, bannerPeople: clicks(d).people - (i ? clicks(daysAgo(i - 1)).people : 0), signupClickPeople: counts('shotline-signup', d).people - (i ? counts('shotline-signup', daysAgo(i - 1)).people : 0), signups: signups(d) - (i ? signups(daysAgo(i - 1)) : 0) }); }
   const bySpot = db.prepare(`SELECT COALESCE(spot, 'other') spot, COUNT(*) n FROM shotline_invites GROUP BY spot ORDER BY n DESC`).all().map(r => ({ spot: r.spot, count: Number(r.n) }));
   // People who clicked the banner and then signed up (same visitor, same day).
   const fromBanner = Number(db.prepare(`SELECT COUNT(*) n FROM shotline_invites i WHERE EXISTS (SELECT 1 FROM sponsor_clicks c WHERE c.sponsor = 'shotline' AND c.visitor = i.visitor AND c.day = i.day)`).get().n);

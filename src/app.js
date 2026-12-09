@@ -282,7 +282,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     // Outbound clicks on Amazon gear links (sent by /track-out.js): counted with the sponsor ad clicks.
     if (m === 'POST' && p === '/api/track-out') {
       const b = await readJson(req, 2000).catch(() => null);
-      const kind = b?.kind === 'amazon' ? 'amazon' : null;
+      const kind = b?.kind === 'amazon' || b?.kind === 'shotline-signup' ? b.kind : null;   // shotline-signup: a click on a Shot Line sign-up link or button
       if (kind && !isBot(req.headers['user-agent']) && !limitedBy(outHits, clientIp(req), 60, 3_600_000)) {
         try {
           const day = D.todayIso();

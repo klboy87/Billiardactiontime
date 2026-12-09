@@ -26,7 +26,7 @@ export function shotLinePage(cfg) {
       <p class="sl-soon"><b>Coming soon.</b> Shot Line isn't released yet. Join the invite list now and we'll email your invite the day it comes out.</p>
       <p class="lead">Point your camera at the table and Shot Line draws the aim line, the ghost ball, the cut angle and the cue ball's path. Built by the Billiard Action Time team.</p>
       <p class="sl-invite-note"><b>It's invite only.</b> When it's released, invites go out by email, and only to people who signed up. Nothing is sent today: you'll hear from us on release day.</p>
-      <a class="btn btn-gold" href="#invite">Join the invite list →</a>
+      <a class="btn btn-gold" href="#invite" data-sl-signup>Join the invite list →</a>
     </div>
     <figure class="sl-phone"><img src="/sponsors/shot-line-real-bank-57.jpg" width="540" height="985" alt="Shot Line on a phone in a pool room: a bank shot 57 degrees into and off the rail, with the ghost ball"></figure>
   </section>
