@@ -1,0 +1,28 @@
+/* Shot Line invite sign-up: any <form data-invite-form> adds the email to the Shot Line invite list
+   (its own list on the admin dashboard, not the daily email list). data-spot says where they signed up. */
+(function () {
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function done(form, msg) {
+    form.hidden = true;
+    if (msg) msg.textContent = "✓ You're on the list! Your Shot Line invite will come to your email when it's released.";
+  }
+  function wire() {
+    document.querySelectorAll('form[data-invite-form]').forEach(function (form) {
+      if (form.dataset.wired) return; form.dataset.wired = '1';
+      var msg = form.parentNode.querySelector('[data-invite-msg]');
+      if (get('bat_invite')) { done(form, msg); return; }
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var btn = form.querySelector('button'), email = form.querySelector('input').value;
+        btn.disabled = true;
+        fetch('/api/shotline-invite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, spot: form.getAttribute('data-spot') || 'other' }) })
+          .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong'); }); })
+          .then(function () { set('bat_invite', '1'); done(form, msg); })
+          .catch(function (err) { if (msg) msg.textContent = '⚠ ' + err.message; btn.disabled = false; });
+      });
+    });
+  }
+  window.batWireInvite = wire;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+})();

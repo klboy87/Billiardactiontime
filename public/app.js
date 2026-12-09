@@ -195,6 +195,17 @@
 
   routes['/'] = async () => {
     app.innerHTML = `${Date.now() < Date.UTC(2026, 10, 27, 18) ? '<p class="card mosconi-pick-card" style="margin:12px 0;padding:10px 14px;border:2px solid #1f4fa3;font-weight:700"><a href="/mosconi-cup-2026#pick-the-winner">🏆 Pick the Mosconi Cup winner: Europe or USA? →</a></p>' : ''}
+      <section class="sl-home" aria-labelledby="slHomeTitle">
+        <a class="sl-home-pic" href="/shot-line" aria-hidden="true" tabindex="-1"><img src="/sponsors/shot-line-straight.jpg" width="780" height="610" alt=""></a>
+        <div class="sl-home-txt">
+          <p class="sl-kicker">🎯 New app · Invite only</p>
+          <h2 id="slHomeTitle">Shot Line: aim any shot with your phone</h2>
+          <p>Point your camera at the table and see the aim line, ghost ball, cut angle, banks and where the cue ball goes. <b>Invites go out by email when it's released, only to people who sign up.</b></p>
+          <form class="sub-form sl-form" data-invite-form data-spot="home"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-gold" type="submit">Get my invite</button></form>
+          <p class="sub-msg" data-invite-msg aria-live="polite"></p>
+          <a class="sl-more" href="/shot-line">See what it does →</a>
+        </div>
+      </section>
       <section class="hero">
         <div class="hero-in">
           <h1>Find your next pool tournament</h1>
@@ -267,6 +278,7 @@
       </section>`;
 
     homeMoneySpot();
+    if (window.batWireInvite) window.batWireInvite();
     (() => {   // home email signup: one step, remembered so subscribers don't see it again
       const box = document.getElementById('homeSub'), form = document.getElementById('homeSubForm'), msg = document.getElementById('homeSubMsg');
       try { if (localStorage.getItem('bat_subscribed')) { box.hidden = true; return; } } catch {}
@@ -1072,6 +1084,25 @@
         <table class="t"><thead><tr><th>Day</th><th></th><th style="text-align:right">People</th></tr></thead><tbody>${barRows(x.daily.slice().reverse().map(d => ({ ...d, label: dayLabel(d.day) })), 'label', 'people')}</tbody></table>
         ${x.pages.length ? `<p class="muted" style="margin:8px 0 4px;font-size:.85em">Pages they clicked from (last ${sc.days} days):</p><table class="t"><tbody>${barRows(x.pages, 'page', 'people')}</tbody></table>` : ''}`).join('')
         : `<p class="muted">No clicks yet. Every click on the BridgeMates banner and on Amazon gear links is counted here from now on (one person counts once a day; bots are ignored).</p>`}`;
+    // Shot Line app: banner clicks and invite sign-ups, kept apart from sponsors and from the daily email list.
+    const sl = pv.shotLine || null;
+    const spotNames = { home: 'Home page box', 'invite-page': 'Invite page (/shot-line)', other: 'Other' };
+    const shotLineHtml = sl ? `
+      <section class="card" id="slAdmin" style="border:2px solid var(--gold);padding:14px 16px;margin:16px 0">
+        <h2 style="margin-top:0">🎯 Shot Line Invites <span class="muted" style="font-size:.7em;font-weight:400">its own list, not on the daily email list</span></h2>
+        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><strong style="font-size:2.6em;line-height:1" id="slCount">${sl.allTime.signups}</strong><span style="font-size:1.1em;font-weight:700">${sl.allTime.signups === 1 ? 'person has' : 'people have'} signed up for the invite</span></div>
+        <table class="t" style="margin-top:10px"><thead><tr><th></th><th style="text-align:right">Clicked the banner</th><th style="text-align:right">Visited the invite page</th><th style="text-align:right">Signed up</th></tr></thead><tbody>
+          ${[['Today', sl.today], ['Last 7 days', sl.week], ['Last 30 days', sl.month], ['All time', sl.allTime]].map(([l, v]) => `<tr><td><b>${l}</b></td><td style="text-align:right">${v.bannerPeople} <span class="muted" style="font-size:.8em">(${v.bannerClicks} click${v.bannerClicks === 1 ? '' : 's'})</span></td><td style="text-align:right">${v.pageVisitors}</td><td style="text-align:right"><b>${v.signups}</b></td></tr>`).join('')}
+        </tbody></table>
+        <p class="muted" style="font-size:.85em">${sl.fromBanner} of the sign-ups clicked the banner first (same day). Banner clicks count one person once a day; bots are ignored.${sl.countingSince ? ` Banner counting started ${esc(sl.countingSince)}.` : ''}</p>
+        ${sl.bySpot.length ? `<p class="muted" style="margin:8px 0 4px;font-size:.85em">Where they signed up:</p><table class="t"><tbody>${sl.bySpot.map(r => `<tr><td>${esc(spotNames[r.spot] || r.spot)}</td><td style="text-align:right">${r.count}</td></tr>`).join('')}</tbody></table>` : ''}
+        <details style="margin-top:8px"><summary><b>Per day (last 14 days)</b></summary><table class="t"><thead><tr><th>Day</th><th style="text-align:right">Banner clicks (people)</th><th style="text-align:right">Sign-ups</th></tr></thead><tbody>${sl.daily.slice().reverse().map(d => `<tr><td>${dayLabel(d.day)}</td><td style="text-align:right">${d.bannerPeople}</td><td style="text-align:right">${d.signups}</td></tr>`).join('')}</tbody></table></details>
+        <p style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 6px"><button class="btn btn-green btn-sm" type="button" id="slCsv">⬇ Download the list (CSV)</button><button class="btn btn-out btn-sm" type="button" id="slEmails">Copy all emails (for BCC)</button></p>
+        <p class="sub-msg" id="slMsg" aria-live="polite"></p>
+        <details><summary><b>See the list (${sl.list.length})</b></summary>
+          ${sl.list.length ? `<table class="t"><thead><tr><th>Email</th><th>Signed up</th><th>Where</th><th></th></tr></thead><tbody id="slList">${sl.list.map(r => `<tr><td>${esc(r.email)}</td><td>${esc((r.createdAt || '').slice(0, 16))}</td><td>${esc(spotNames[r.spot] || r.spot || '')}</td><td><button class="btn btn-out btn-sm" type="button" data-sl-remove="${esc(r.email)}">Remove</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted">Nobody yet. Sign-ups from the home page box and the invite page show up here.</p>'}
+        </details>
+      </section>` : '';
     const trafficHtml = sponsorHtml + `
       <h2>Where Visitors Come From <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.days || 30} days · ${tr.visitors} visitors</span></h2>
       ${tr.sources.length ? `<table class="t"><thead><tr><th>Source</th><th></th><th style="text-align:right">Visitors</th></tr></thead><tbody>${barRows(tr.sources, 'source', 'visitors')}</tbody></table>`
@@ -1102,6 +1133,7 @@
         <div class="stat"><strong>${pv.monthly}</strong><span>Last 30 Days</span></div>
         <div class="stat"><strong>${pv.total}</strong><span>All-Time</span></div>
       </div>
+      ${shotLineHtml}
       ${trafficHtml}
       <h2>Listings</h2>
       <div class="stats">
@@ -1209,6 +1241,34 @@
       <h2>Recent Sync Runs</h2>
       <table class="t"><thead><tr><th>Started</th><th>Status</th><th>Fetched</th><th>Inserted</th><th>Updated</th><th>Removed</th></tr></thead>
       <tbody>${(summary.recentRuns || []).map(r => `<tr><td>${esc((r.started_at || '').replace('T', ' ').slice(0, 19))}</td><td>${esc(r.status)}</td><td>${r.fetched ?? 0}</td><td>${r.inserted ?? 0}</td><td>${r.updated ?? 0}</td><td>${r.removed ?? 0}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No sync runs yet.</td></tr>'}</tbody></table>`;
+
+    if (sl) {   // Shot Line invite list: download, copy for BCC, remove
+      let slList = sl.list.slice();
+      const slMsg = t => { const el = document.getElementById('slMsg'); if (el) el.textContent = t; };
+      document.getElementById('slCsv').addEventListener('click', () => {
+        if (!slList.length) return slMsg('Nobody on the list yet.');
+        const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const csv = 'email,signed_up,where\n' + slList.map(r => [r.email, r.createdAt, spotNames[r.spot] || r.spot || ''].map(q).join(',')).join('\n') + '\n';
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+        a.download = `shot-line-invites-${localIso(new Date())}.csv`; document.body.appendChild(a); a.click(); a.remove();
+        slMsg(`✓ Downloaded ${slList.length} email${slList.length === 1 ? '' : 's'}.`);
+      });
+      document.getElementById('slEmails').addEventListener('click', async () => {
+        if (!slList.length) return slMsg('Nobody on the list yet.');
+        const text = slList.map(r => r.email).join(', ');
+        try { await navigator.clipboard.writeText(text); slMsg(`✓ Copied ${slList.length} emails. Paste them into BCC.`); } catch { window.prompt('Copy this:', text); }
+      });
+      document.getElementById('slAdmin').addEventListener('click', async e => {
+        const email = e.target.getAttribute && e.target.getAttribute('data-sl-remove');
+        if (!email || !confirm(`Remove ${email} from the Shot Line invite list?`)) return;
+        try {
+          await api('/api/admin/shotline-invites/remove', { method: 'POST', body: { email } });
+          slList = slList.filter(r => r.email !== email); e.target.closest('tr').remove();
+          document.getElementById('slCount').textContent = slList.length; slMsg('✓ Removed ' + email);
+        } catch (err) { slMsg('⚠ ' + err.message); }
+      });
+    }
 
     document.getElementById('logoutBtn').addEventListener('click', () => {
       const finish = () => { localStorage.removeItem('bat_admin_token'); render(); };

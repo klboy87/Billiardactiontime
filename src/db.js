@@ -117,6 +117,11 @@ CREATE TABLE IF NOT EXISTS sponsor_clicks (
   PRIMARY KEY (day, visitor, sponsor, page)
 );
 CREATE INDEX IF NOT EXISTS idx_sponsor_clicks_day ON sponsor_clicks(day);
+-- Shot Line app invite list (Dec 2026). Kept apart from the daily email list on purpose: the owner sends
+-- the invite to these people separately. "spot" is where they signed up (home, invite page).
+CREATE TABLE IF NOT EXISTS shotline_invites (
+  email TEXT PRIMARY KEY, spot TEXT, visitor TEXT, day TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 -- Staking Board: players offer pieces of their action; backers claim pieces. The site only keeps
 -- the record -- money is held by the named stakeholder and paid between people off the site.
 CREATE TABLE IF NOT EXISTS stakes (
@@ -500,6 +505,8 @@ export function recordSponsorClick(db, { day, visitor, sponsor, page }) {
 }
 // Sponsor ad clicks for the admin dashboard: per sponsor, people who clicked (one per day each) and total clicks,
 // today / last 7 days / last N days, clicks per day, and the pages people clicked from.
+// Our own banners (counted through /go/ like sponsors) are reported on their own, not with the sponsors.
+const OWN_BANNERS = ['shotline'];
 export function sponsorClickStats(db, { days = 30, dailyDays = 14, todayStr = todayIso() } = {}) {
   const daysAgo = n => { const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
   const since = daysAgo(days - 1), week = daysAgo(6), dailySince = daysAgo(dailyDays - 1);
@@ -507,7 +514,7 @@ export function sponsorClickStats(db, { days = 30, dailyDays = 14, todayStr = to
     const r = db.prepare(`SELECT COUNT(DISTINCT day || '|' || visitor) people, COALESCE(SUM(clicks), 0) clicks FROM sponsor_clicks WHERE sponsor = ? AND day >= ?`).get(sponsor, from);
     return { people: Number(r.people), clicks: Number(r.clicks) };
   };
-  const sponsors = db.prepare(`SELECT DISTINCT sponsor FROM sponsor_clicks`).all().map(r => r.sponsor);
+  const sponsors = db.prepare(`SELECT DISTINCT sponsor FROM sponsor_clicks WHERE sponsor NOT IN (${OWN_BANNERS.map(() => '?').join(',')})`).all(...OWN_BANNERS).map(r => r.sponsor);
   const allTime = s => { const r = db.prepare(`SELECT COUNT(DISTINCT day || '|' || visitor) people, COALESCE(SUM(clicks), 0) clicks, MIN(day) first FROM sponsor_clicks WHERE sponsor = ?`).get(s); return { people: Number(r.people), clicks: Number(r.clicks), since: r.first }; };
   const visitors = Number(db.prepare(`SELECT COUNT(*) n FROM (SELECT DISTINCT day, visitor FROM visits WHERE day >= ?)`).get(since).n);
   return {
@@ -521,6 +528,32 @@ export function sponsorClickStats(db, { days = 30, dailyDays = 14, todayStr = to
       return { sponsor: s, today: sum(s, todayStr), week: sum(s, week), period: sum(s, since), allTime: allTime(s), daily, pages };
     })
   };
+}
+
+// Shot Line invite list. Returns true if the email is new to the list.
+export function addShotLineInvite(db, { email, spot, visitor, day }) {
+  return db.prepare('INSERT OR IGNORE INTO shotline_invites (email, spot, visitor, day) VALUES (?,?,?,?)').run(email, spot || null, visitor || null, day).changes > 0;
+}
+export function removeShotLineInvite(db, email) {
+  return db.prepare('DELETE FROM shotline_invites WHERE email = ?').run(email).changes > 0;
+}
+// Shot Line for the admin dashboard: banner clicks (people per day), invite page visitors, and sign-ups.
+export function shotLineStats(db, { todayStr = todayIso() } = {}) {
+  const daysAgo = n => { const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  const ranges = { today: todayStr, week: daysAgo(6), month: daysAgo(29), allTime: '0000-00-00' };
+  const clicks = from => { const r = db.prepare(`SELECT COUNT(DISTINCT day || '|' || visitor) people, COALESCE(SUM(clicks), 0) clicks FROM sponsor_clicks WHERE sponsor = 'shotline' AND day >= ?`).get(from); return { people: Number(r.people), clicks: Number(r.clicks) }; };
+  const views = from => Number(db.prepare(`SELECT COUNT(*) n FROM visits WHERE page = 'shot-line' AND day >= ?`).get(from).n);
+  const signups = from => Number(db.prepare(`SELECT COUNT(*) n FROM shotline_invites WHERE day >= ?`).get(from).n);
+  const out = {};
+  for (const [k, from] of Object.entries(ranges)) out[k] = { bannerPeople: clicks(from).people, bannerClicks: clicks(from).clicks, pageVisitors: views(from), signups: signups(from) };
+  const daily = [];
+  for (let i = 13; i >= 0; i--) { const d = daysAgo(i); daily.push({ day: d, bannerPeople: clicks(d).people - (i ? clicks(daysAgo(i - 1)).people : 0), signups: signups(d) - (i ? signups(daysAgo(i - 1)) : 0) }); }
+  const bySpot = db.prepare(`SELECT COALESCE(spot, 'other') spot, COUNT(*) n FROM shotline_invites GROUP BY spot ORDER BY n DESC`).all().map(r => ({ spot: r.spot, count: Number(r.n) }));
+  // People who clicked the banner and then signed up (same visitor, same day).
+  const fromBanner = Number(db.prepare(`SELECT COUNT(*) n FROM shotline_invites i WHERE EXISTS (SELECT 1 FROM sponsor_clicks c WHERE c.sponsor = 'shotline' AND c.visitor = i.visitor AND c.day = i.day)`).get().n);
+  const first = db.prepare(`SELECT MIN(day) d FROM sponsor_clicks WHERE sponsor = 'shotline'`).get().d;
+  const list = db.prepare(`SELECT email, spot, created_at FROM shotline_invites ORDER BY created_at DESC`).all().map(r => ({ email: r.email, spot: r.spot, createdAt: r.created_at }));
+  return { ...out, daily, bySpot, fromBanner, countingSince: first || null, list };
 }
 
 export function campaignForVisitor(db, day, visitor) {

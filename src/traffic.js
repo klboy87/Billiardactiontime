@@ -16,7 +16,7 @@ export const PAGES = {
   scan: 'Flyer Scanner', claim: 'Claim a Tournament', report: 'Report a Problem', alerts: 'Alerts',
   newsletter: 'Newsletter', account: 'My Account', games: 'Games', results: 'Results', scout: 'Scout',
   stakes: 'Staking Board', stake: 'Staking Match', 'stake-post': 'Post Your Action',
-  'tournament-results': 'Tournament Results', 'tournament-results-post': 'Post Tournament Results',
+  'tournament-results': 'Tournament Results', 'shot-line': 'Shot Line App (invite page)', 'tournament-results-post': 'Post Tournament Results',
   matches: 'Match Finder', 'match-post': 'Match Finder: Post', 'match-view': 'Match Finder: Post Details',
   auctions: 'Calcutta Auctions', 'auction-new': 'Create an Auction', 'auction-room': 'Auction Room',
   // server-rendered pages (what Google and shared links open first)

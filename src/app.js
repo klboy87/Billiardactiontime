@@ -32,6 +32,7 @@ import * as M from './matches.js';
 import * as MM from './moneymatches.js';
 import * as MP from './moneypages.js';
 import { sponsorBannerHtml, SPONSORS } from './sponsor.js';
+import { shotLinePage, SHOT_LINE_PATH } from './shotlinepage.js';
 import { appPageFor, fillShell } from './apppages.js';
 import { FONT_LINKS, socialLinksHtml, youtubeShortsHtml } from './social.js';
 import { buildNewsletter } from './newsletter.js';
@@ -359,6 +360,18 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
       if (r.value.subscribe) D.addSubscriber(db, r.value.email, 'mail-club');
       log('mailing address added');
       return json(req, res, 201, { ok: true, subscribed: r.value.subscribe });
+    }
+    // Shot Line invite sign-up: its own list (not the daily email list), sent out separately by the owner.
+    if (m === 'POST' && p === '/api/shotline-invite') {
+      if (limited(clientIp(req) + ':form')) return json(req, res, 429, { error: 'Too many requests. Try again later.' });
+      const b = (await readJson(req)) || {};
+      const email = clean(b.email).toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return json(req, res, 400, { error: 'Enter a valid email address' });
+      if (!isBot(req.headers['user-agent'])) {
+        const day = D.todayIso(), spot = ['home', 'invite-page'].includes(b.spot) ? b.spot : 'other';
+        if (D.addShotLineInvite(db, { email, spot, visitor: visitorId(req, day), day })) log('shot line invite sign-up');
+      }
+      return json(req, res, 200, { ok: true });
     }
     if (m === 'POST' && (p === '/api/claims' || p === '/api/reports' || p === '/api/subscribe')) {
       if (limited(clientIp(req) + ':form')) return json(req, res, 429, { error: 'Too many requests. Try again later.' });
@@ -730,7 +743,12 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
         flushPageviews();
         const traffic = D.visitBreakdown(db);
         traffic.pages = traffic.pages.map(r => ({ ...r, label: PAGES[r.page] || r.page }));
-        return json(req, res, 200, { ...D.pageviewCounts(db), traffic, sponsorClicks: D.sponsorClickStats(db) });
+        return json(req, res, 200, { ...D.pageviewCounts(db), traffic, sponsorClicks: D.sponsorClickStats(db), shotLine: D.shotLineStats(db) });
+      }
+      if (m === 'POST' && p === '/api/admin/shotline-invites/remove') {
+        const b = (await readJson(req)) || {};
+        const ok = D.removeShotLineInvite(db, clean(b.email).toLowerCase());
+        return json(req, res, ok ? 200 : 404, ok ? { ok: true } : { error: 'Not on the list' });
       }
       if (m === 'GET' && p === '/api/admin/subscribers') return json(req, res, 200, { subscribers: D.listSubscribers(db) }, { 'Cache-Control': 'no-store' });
       if (m === 'POST' && p === '/api/admin/subscribers/remove') {
@@ -845,6 +863,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     if ((m === 'GET' || m === 'HEAD') && (p === '/sponsor' || p === '/sponsor/' || p === '/advertise/')) return moved('/advertise');
     // The Staking Board was replaced by Tournament Results (Dec 2026).
     if ((m === 'GET' || m === 'HEAD') && (p === '/stakes' || p === '/stakes/')) return moved('/tournament-results');
+    if ((m === 'GET' || m === 'HEAD') && (p === SHOT_LINE_PATH || p === SHOT_LINE_PATH + '/')) { if (p !== SHOT_LINE_PATH) return moved(SHOT_LINE_PATH); SEO.ensureFooter(db); trackVisit(req, 'shot-line'); return html(200, shotLinePage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && p === '/advertise') {
       SEO.ensureFooter(db); trackVisit(req, 'advertise');
       const all = SEO.listedTournaments(db), up = all.filter(t => t.date >= D.todayIso());
@@ -1023,7 +1042,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {} } = {}) {
     if (m === 'GET' && p === '/sitemap.xml') return send(req, res, 200, SEO.sitemapXml(db, cfg, (() => {
       const { upcoming, results } = MM.listPublic(db), all = [...upcoming, ...results];
       const players = new Set(all.flatMap(mm => [MM.playerSlug(mm.player1), MM.playerSlug(mm.player2)]).filter(Boolean));
-       return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: '/gear/', pri: '0.7' }, { path: GIFT_GUIDE_PATH, pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: '/terms', pri: '0.3' },
+       return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: SHOT_LINE_PATH, pri: '0.7' }, { path: '/gear/', pri: '0.7' }, { path: GIFT_GUIDE_PATH, pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: '/terms', pri: '0.3' },
         { path: '/money-matches/', pri: '0.8' }, ...upcoming.map(mm => ({ path: mm.path, lastmod: mm.updatedAt.slice(0, 10), pri: '0.7' })),   // past matches stay off the sitemap (same rule as tournaments)
         ...[...players].map(s => ({ path: `/money-matches/player/${s}`, pri: '0.4' }))];
     })()), { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });

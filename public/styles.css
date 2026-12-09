@@ -696,3 +696,40 @@ table.t tr.noline td{border-bottom:0}
 .email-pop-no{margin-top:4px;border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px;cursor:pointer;padding:8px}
 @keyframes emailPopIn{from{opacity:0}to{opacity:1}}
 .email-pop-box .email-pop-fine{margin:6px 0 0;font-size:12.5px;color:var(--muted)}
+
+/* Shot Line app: banner under the sponsor, home announcement, /shot-line page (Dec 2026) */
+.spn-sl{position:relative;background:linear-gradient(90deg,#0b2a1b 0%,#0f3b26 50%,#1a6a40 100%);border-top:3px solid var(--gold);border-bottom:3px solid var(--gold);overflow:hidden}
+.spn-sl::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.14) 45%,transparent 60%);transform:translateX(-100%);animation:slShine 4.5s ease-in-out infinite;pointer-events:none}
+@keyframes slShine{0%,55%{transform:translateX(-100%)}85%,100%{transform:translateX(100%)}}
+.spn-sl .spn-in{min-height:72px}
+.spn-sl .spn-tag{display:inline-block;align-self:flex-start;background:var(--red);color:#fff;padding:3px 7px;border-radius:999px;letter-spacing:.1em;margin-bottom:5px}
+.spn-sl .spn-txt strong{font-size:24px;color:#f3c34a}
+.spn-sl .spn-sub{color:#e6f0ea}
+.spn-sl .spn-pics img{width:64px;height:64px;border:2px solid #f3c34a}
+.spn-sl .spn-cta{font-size:15px;padding:12px 16px;box-shadow:0 0 0 0 rgba(243,195,74,.7);animation:slPulse 2s ease-out infinite}
+@keyframes slPulse{0%{box-shadow:0 0 0 0 rgba(243,195,74,.7)}70%{box-shadow:0 0 0 12px rgba(243,195,74,0)}100%{box-shadow:0 0 0 0 rgba(243,195,74,0)}}
+.spn-sl-badge{flex:none;width:60px;height:60px;border-radius:14px;background:#0b0c0f;border:2px solid #f3c34a;display:grid;place-items:center;font-size:32px}
+@media (max-width:640px){.spn-sl-badge{display:none}.spn-sl .spn-pics{display:flex;order:-1;margin-left:0}.spn-sl .spn-pics img{width:52px;height:52px}.spn-sl .spn-pics img:nth-child(n+2){display:none}.spn-sl .spn-txt strong{font-size:20px}.spn-sl .spn-sub{display:-webkit-box}.spn-sl .spn-cta{padding:9px 11px;font-size:13px}}
+@media (max-width:380px){.spn-sl .spn-sub{display:none}}
+@media (prefers-reduced-motion:reduce){.spn-sl::after,.spn-sl .spn-cta{animation:none}}
+.sl-kicker{font:700 12px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin:0 0 8px}
+.sl-home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:center;margin:12px 0 4px;padding:16px;border-radius:16px;background:linear-gradient(135deg,#0b0c0f 0%,#0f3b26 100%);color:#fff;border:2px solid var(--gold)}
+.sl-home-pic img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #2c2c33}
+.sl-home h2{color:#fff;margin:0 0 8px;font-size:clamp(22px,3.4vw,32px);line-height:1.1}
+.sl-home p{color:#d9e4dd;margin:0 0 10px}.sl-home p b{color:#fff}
+.sl-form{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.sl-form input{flex:1 1 200px;min-width:0;padding:11px 12px;border-radius:10px;border:1px solid #c9c9d2;font-size:16px}
+.sl-home .sub-msg{color:#f2c14e;font-weight:700}
+.sl-more{color:#f2c14e!important;font-weight:700}
+@media (max-width:720px){.sl-home{grid-template-columns:1fr;padding:12px}.sl-home-pic{order:2}}
+.sl-hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:center;margin:8px 0 10px}
+.sl-hero h1{margin:0 0 10px}
+.sl-invite-note{background:#fff7df;border:1px solid #f2c14e;border-radius:10px;padding:10px 12px}
+.sl-phone{margin:0;justify-self:center}.sl-phone img{display:block;width:100%;max-width:300px;height:auto;border-radius:28px;border:8px solid #111;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.sl-feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.sl-feat h3{margin:6px 0 4px}.sl-ic{font-size:28px}
+.sl-shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.sl-shots figure{margin:0}.sl-shots img{display:block;width:100%;height:auto;border-radius:12px}
+.sl-shots figcaption{font-size:.92em;margin-top:6px}
+.sl-signup{background:var(--card,#fff);border:2px solid var(--gold);border-radius:14px;padding:16px}
+@media (max-width:720px){.sl-hero{grid-template-columns:1fr}.sl-phone img{max-width:240px}}
