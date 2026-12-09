@@ -346,7 +346,7 @@ describe("bank reflection", () => {
   });
 });
 
-describe("Jory's banks", () => {
+describe("owner-reported banks", () => {
   const nearLeft = pockets.find((pocket) => pocket.id === "near-left")!;
   const leftSide = pockets.find((pocket) => pocket.id === "left-side")!;
 

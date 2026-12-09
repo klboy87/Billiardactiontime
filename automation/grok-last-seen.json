@@ -104,7 +104,7 @@
   },
   {
    "title": "URGENT B Publish approved affiliate gift guide /holiday-gift-guide-pool-players (drop Cyber Monday page)",
-   "status": "done Dec 7 PM on Jory go to Jan 1 (c209b0b): live, no prices (his choice)"
+   "status": "done Dec 7 PM on the owner go to Jan 1 (c209b0b): live, no prices (his choice)"
   },
   {
    "title": "20 Link 8-ball strategy + mechanical bridge posts into funnel",
@@ -163,7 +163,7 @@
    "status": "done Dec 4 (commit 9de0015)"
   },
   {
-   "title": "33 /mail-club needs Jory's confirmation",
+   "title": "33 /mail-club needs the owner's confirmation",
    "status": "needs owner decision; nothing changed"
   },
   {
@@ -175,7 +175,7 @@
    "status": "checked Dec 4: no empty pages found; sitemap already lists only venues/events/city pages with upcoming events; no change needed"
   },
   {
-   "title": "36 Off-list email pop-up: keep off the site until Jory says yes",
+   "title": "36 Off-list email pop-up: keep off the site until the owner says yes",
    "status": "done Dec 5 (commit 1028566): pop-up code kept but switched off by default; one-line change turns it on"
   },
   {
@@ -196,14 +196,14 @@
   },
   {
    "title": "42 Gentler mobile pop-up (Escape closes, bottom bar on phones, skip first search visit)",
-   "status": "skipped: Grok says it needs Jory's yes"
+   "status": "skipped: Grok says it needs the owner's yes"
   },
   {
    "title": "43 Confirm Railway watch-path fix holds through Dec 8, then drop manual redeploy step",
    "status": "Dec 7 PM: ff13e25 deployed on its own (~30 s); keep watching to Dec 8"
   },
   {
-   "title": "HOLD note: pop-up turned on site-wide (2c20f94/54074cc) - Jory asked to confirm",
+   "title": "HOLD note: pop-up turned on site-wide (2c20f94/54074cc) - the owner asked to confirm",
    "status": "needs owner confirmation; left as is"
   },
   {
@@ -219,12 +219,12 @@
    "status": "done Dec 7 AM (commit 5734b73); says Monday Dec 7 (Grok wrote Sunday, but Dec 7 is a Monday)"
   },
   {
-   "title": "Grok note Dec 7 9:35 AM ET: publish nothing new without Jory's direct OK; no home link to /learn-pool/",
-   "status": "followed: nothing new shipped. Conflict: home link (item 45, 5734b73) was already live before the note; left as is, Jory to decide keep or remove"
+   "title": "Grok note Dec 7 9:35 AM ET: publish nothing new without the owner's direct OK; no home link to /learn-pool/",
+   "status": "followed: nothing new shipped. Conflict: home link (item 45, 5734b73) was already live before the note; left as is, the owner to decide keep or remove"
   },
   {
-   "title": "46 Tournament Results page: Jory to confirm, then empty state, venue links, form privacy/spam, result pages",
-   "status": "a-c done Dec 7 PM (c209b0b); d not yet (no approved results); page kept per Jory"
+   "title": "46 Tournament Results page: The owner to confirm, then empty state, venue links, form privacy/spam, result pages",
+   "status": "a-c done Dec 7 PM (c209b0b); d not yet (no approved results); page kept per the owner"
   },
   {
    "title": "47 Sevilla prize fund line",
@@ -235,7 +235,7 @@
    "status": "done Dec 7 PM (c209b0b): Hanoi box live"
   },
   {
-   "title": "Jory go Dec 7 ~10 PM ET: OK until Jan 1 (site list items, gift guide + links, keep Tournament Results + Learn Pool link; not pop-up changes)",
+   "title": "The owner go Dec 7 ~10 PM ET: OK until Jan 1 (site list items, gift guide + links, keep Tournament Results + Learn Pool link; not pop-up changes)",
    "status": "recorded in issue comment"
   },
   {
@@ -248,7 +248,7 @@
   },
   {
    "title": "49 Railway skipped daily feed push bc25fd0",
-   "status": "Dec 8 AM: not fixed; pushes no longer reach Railway, reconnect blocked; needs Jory"
+   "status": "Dec 8 AM: not fixed; pushes no longer reach Railway, reconnect blocked; needs the owner"
   },
   {
    "title": "50 Duplicate listings from Northern Ohio guide import",
