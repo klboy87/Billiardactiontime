@@ -15,6 +15,8 @@ import { renderShareCard, renderSiteShareCard, renderHeadlineCard, moneyMatchCon
 
 // Drawing a card takes a fraction of a second, so keep the most recent ones in memory.
 const cardCache = new Map();
+// Commit Railway built from (it sets RAILWAY_GIT_COMMIT_SHA) and when this process started.
+const BUILD_INFO = Object.freeze({ commit: process.env.RAILWAY_GIT_COMMIT_SHA || 'unknown', built: new Date().toISOString() });
 function cachedCard(key, make) {
   if (cardCache.has(key)) { const v = cardCache.get(key); cardCache.delete(key); cardCache.set(key, v); return v; }
   const png = make();
@@ -288,6 +290,9 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     }
 
     if (m === 'GET' && p === '/api/health') return json(req, res, 200, { ok: true });
+
+    // Which build is live (Grok item 53): lets routines spot a push that never deployed.
+    if (m === 'GET' && p === '/version.json') return json(req, res, 200, BUILD_INFO, { 'Cache-Control': 'no-store' });
 
     if (m === 'GET' && p === '/api/config') return json(req, res, 200, { scan: !!cfg.anthropicKey });
 
