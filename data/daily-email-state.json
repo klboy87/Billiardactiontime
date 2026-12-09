@@ -143,7 +143,9 @@
     "30-day-pool-training-plan",
     "one-pocket",
     "how-to-improve-your-pool-stroke",
-    "straight-pool-rules"
+    "straight-pool-rules",
+    "pool-position-play",
+    "pool-tournament-etiquette"
   ],
   "log": [
     {
@@ -284,6 +286,13 @@
       "picks": [
         "how-to-improve-your-pool-stroke",
         "straight-pool-rules"
+      ]
+    },
+    {
+      "date": "2026-12-09",
+      "picks": [
+        "pool-position-play",
+        "pool-tournament-etiquette"
       ]
     }
   ]
