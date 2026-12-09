@@ -7,6 +7,7 @@ import { SPEEDS, type ShotRead, type Speed, type Spin } from "./engine/shot.ts";
 import type { Filming, Pocket, TableSizeId } from "./engine/table.ts";
 import { TABLE_SPECS } from "./engine/table.ts";
 import type { Vec2 } from "./engine/vec.ts";
+import type { SelfTimer } from "./capture.ts";
 
 export type ShotMode = "straight" | "bank" | "kick";
 export type KickStep = "start" | "rail" | "end";
@@ -70,8 +71,6 @@ export function Panel({
   onSpeed,
   spin,
   onSpin,
-  frozen,
-  onFreeze,
   onDetect,
   detecting,
   detectNote,
@@ -81,6 +80,11 @@ export function Panel({
   canRecord,
   editingCorners,
   onEditCorners,
+  holdingLive = false,
+  timer = "off",
+  onTimer,
+  liveTrack = false,
+  onLiveTrack,
 }: {
   calibrated: boolean;
   corners: number;
@@ -131,8 +135,6 @@ export function Panel({
   onSpeed: (speed: Speed) => void;
   spin: Spin;
   onSpin: (spin: Spin) => void;
-  frozen: boolean;
-  onFreeze: () => void;
   onDetect: () => void;
   detecting: boolean;
   detectNote: string;
@@ -142,8 +144,45 @@ export function Panel({
   canRecord: boolean;
   editingCorners: boolean;
   onEditCorners: () => void;
+  holdingLive?: boolean;
+  timer?: SelfTimer;
+  onTimer?: (timer: SelfTimer) => void;
+  liveTrack?: boolean;
+  onLiveTrack?: () => void;
 }) {
   const [controlsOpen, setControlsOpen] = useState(false);
+  if (holdingLive) {
+    const choices: { id: SelfTimer; label: string }[] = [
+      { id: "off", label: "Off" },
+      { id: 3, label: "3" },
+      { id: 5, label: "5" },
+      { id: 10, label: "10" },
+    ];
+    return (
+      <section className="panel cal" aria-label="Capture the table">
+        <p className="step">Camera</p>
+        <h2>Line up the table</h2>
+        <p>Hold the phone steady and tap the shutter. Shot Line keeps the sharpest moment, then you can lower the phone and mark the shot.</p>
+        <p className="section-label">Self-timer</p>
+        <div className="choice-row" role="radiogroup" aria-label="Self-timer">
+          {choices.map((choice) => (
+            <button
+              key={String(choice.id)}
+              type="button"
+              data-testid={`self-timer-${choice.id}`}
+              aria-pressed={timer === choice.id}
+              onClick={() => onTimer?.(choice.id)}
+            >
+              {choice.label}
+            </button>
+          ))}
+        </div>
+        <button className="text-btn" type="button" data-testid="live-track" aria-pressed={liveTrack} onClick={onLiveTrack}>
+          {liveTrack ? "Live track on (beta)" : "Live track (beta)"}
+        </button>
+      </section>
+    );
+  }
   if (!calibrated) {
     const step = STEPS[Math.min(corners, 3)];
     return (
@@ -416,9 +455,6 @@ export function Panel({
         <ToolButton tool="pocket" current={tool} onTool={onTool} label="Pocket" />
         <button type="button" onClick={onDetect} disabled={detecting}>
           {detecting ? "Looking" : "Find"}
-        </button>
-        <button type="button" onClick={onFreeze} aria-pressed={frozen}>
-          {frozen ? "Live" : "Hold"}
         </button>
         {canRecord ? (
           <button type="button" onClick={onRecord} aria-pressed={recording}>

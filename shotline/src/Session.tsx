@@ -1,9 +1,24 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { openRearCamera } from "./camera.ts";
+import {
+  INITIAL_CAPTURE,
+  clearCapture,
+  freezeCue,
+  readSelfTimer,
+  reduceCapture,
+  saveCapture,
+  saveCaptureMarks,
+  takePendingMarks,
+  writeSelfTimer,
+  type CaptureState,
+  type SavedMarks,
+  type SelfTimer,
+} from "./capture.ts";
 import { drawOverlay } from "./draw.ts";
 import { bankShotRead, banksForTarget, describeReject, evaluateRail, RAIL_NAME, type BankPath, type RailId } from "./engine/bank.ts";
 import { kickFromContact, nearestRail, pocketEndPoint, solveKick, type KickPath, type KickRails } from "./engine/kick.ts";
 import { pocketMap } from "./engine/map.ts";
+import { chooseFrame, deltaOf, sharpnessOf, type ScoredFrame } from "./engine/frames.ts";
 import { detectBalls, detectColorBalls, type Raster } from "./engine/detect.ts";
 import { cutHeadline, outcomeCopy } from "./engine/format.ts";
 import { applyH, calibrationHomography, isConvexQuad, type Mat3 } from "./engine/homography.ts";
@@ -19,6 +34,7 @@ import {
   type TableSizeId,
 } from "./engine/table.ts";
 import { stepAfterPlace, tapTarget } from "./selection.ts";
+import { detectClothQuad, followTable, lockTable, type TrackLock } from "./engine/track.ts";
 import { dist, type Vec2 } from "./engine/vec.ts";
 import { IconBack, IconSave, IconSliders } from "./icons.tsx";
 import { Panel, type KickStep, type ShotMode, type Tool } from "./Panel.tsx";
@@ -26,7 +42,8 @@ import { Panel, type KickStep, type ShotMode, type Tool } from "./Panel.tsx";
 export type Source =
   | { kind: "camera"; stream: MediaStream }
   | { kind: "image"; url: string }
-  | { kind: "sample" };
+  | { kind: "sample" }
+  | { kind: "kept"; url: string };
 
 type SampleFile = {
   image: string;
@@ -55,10 +72,12 @@ export function Session({
   source,
   initialSize,
   onBack,
+  onRetake,
 }: {
   source: Source;
   initialSize: TableSizeId;
   onBack: () => void;
+  onRetake?: () => void;
 }) {
   const [tableSize, setTableSize] = useState<TableSizeId>(initialSize);
   const [filming, setFilming] = useState<Filming | "auto">("auto");
@@ -86,7 +105,13 @@ export function Session({
   const [throwOn, setThrowOn] = useState(false);
   const [tool, setTool] = useState<Tool>("cue");
   const [stepLocked, setStepLocked] = useState(false);
-  const [frozen, setFrozen] = useState(false);
+  const [capture, setCapture] = useState<CaptureState>(() => ({
+    ...INITIAL_CAPTURE,
+    phase: source.kind === "kept" ? "still" : "live",
+    timer: readSelfTimer(),
+  }));
+  const [liveTrack, setLiveTrack] = useState(false);
+  const [trackLost, setTrackLost] = useState(false);
   const [mediaReady, setMediaReady] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [detectNote, setDetectNote] = useState("");
@@ -112,7 +137,35 @@ export function Session({
   const imageRef = useRef<HTMLImageElement | null>(null);
   const snapRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(source.kind === "camera" ? source.stream : null);
-  const frozenRef = useRef(false);
+  const frozenRef = useRef(source.kind === "kept");
+  const captureRef = useRef(capture);
+  captureRef.current = capture;
+  const liveTrackRef = useRef(liveTrack);
+  liveTrackRef.current = liveTrack;
+  const lostRef = useRef(false);
+  const countTimer = useRef(0);
+  const modelRef = useRef<TrackLock | null>(null);
+  const bufferRef = useRef<ScoredFrame<HTMLCanvasElement>[]>([]);
+  const gridRef = useRef<Float32Array | null>(null);
+  const sampleAt = useRef(0);
+  const trackAt = useRef(0);
+  const cornerPush = useRef(0);
+  const tableSizeRef = useRef(tableSize);
+  tableSizeRef.current = tableSize;
+  const filmingRef = useRef(filming);
+  filmingRef.current = filming;
+  const pocketFitRef = useRef(pocketFit);
+  pocketFitRef.current = pocketFit;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const pocketIdRef = useRef(pocketId);
+  pocketIdRef.current = pocketId;
+  const railIdRef = useRef(railId);
+  railIdRef.current = railId;
+  const objectRef = useRef(objectBall);
+  objectRef.current = objectBall;
+  const extrasRef = useRef(extras);
+  extrasRef.current = extras;
   const pointerRef = useRef<PointerDrag | null>(null);
   const recordRef = useRef<{ rec: MediaRecorder; chunks: Blob[]; timer: number } | null>(null);
   const paintRef = useRef<() => void>(() => {});
@@ -392,6 +445,42 @@ export function Session({
   }, [source]);
 
   useEffect(() => {
+    if (source.kind !== "kept") return;
+    const marks = takePendingMarks();
+    if (marks) applyMarks(marks);
+  }, [source]);
+
+  useEffect(() => {
+    if (capture.phase !== "still") return;
+    if (source.kind !== "camera" && source.kind !== "kept") return;
+    const marks: SavedMarks = {
+      corners,
+      cue,
+      object: objectBall,
+      extras,
+      tableSize,
+      filming,
+      pocketFit,
+      mode,
+      pocketId,
+      railId,
+      kickStart,
+      kickEnd,
+      kickRails,
+      kickStep,
+      correction,
+    };
+    const handle = window.setTimeout(() => {
+      void saveCaptureMarks(marks);
+    }, 250);
+    return () => window.clearTimeout(handle);
+  }, [capture.phase, source.kind, corners, cue, objectBall, extras, mode, pocketId, railId, tableSize, filming, pocketFit, kickStart, kickEnd, kickRails, kickStep, correction]);
+
+  useEffect(() => {
+    return () => window.clearInterval(countTimer.current);
+  }, []);
+
+  useEffect(() => {
     let frame = 0;
     const loop = () => {
       frame = requestAnimationFrame(loop);
@@ -443,6 +532,8 @@ export function Session({
       ctx.drawImage(snapRef.current, rect.x, rect.y, rect.w, rect.h);
     } else if (source.kind === "camera" && video) {
       ctx.drawImage(video, rect.x, rect.y, rect.w, rect.h);
+      rememberLiveFrame(video);
+      followLiveTable(video);
     } else if (image) {
       ctx.drawImage(image, rect.x, rect.y, rect.w, rect.h);
     }
@@ -452,9 +543,10 @@ export function Session({
       if (!matrix) return { x: Number.NaN, y: Number.NaN };
       return imageToCss(applyH(matrix, point));
     };
+    const lost = lostRef.current && liveTrackRef.current && !frozenRef.current;
     drawOverlay(ctx, {
       project,
-      cornersCss: cornersRef.current.map(imageToCss),
+      cornersCss: lost ? [] : cornersRef.current.map(imageToCss),
       calibrating: !calibrated,
       xIn: frameRef.current.xIn,
       yIn: frameRef.current.yIn,
@@ -463,11 +555,11 @@ export function Session({
       cue,
       objectBall,
       extras,
-      shot,
-      bank: mode === "bank" ? bank : null,
-      banks: mode === "bank" ? bankOptions : [],
-      showAllRails: mode === "bank" && showAllRails,
-      kick: mode === "kick" ? kickPath : null,
+      shot: lost ? null : shot,
+      bank: lost ? null : mode === "bank" ? bank : null,
+      banks: lost ? [] : mode === "bank" ? bankOptions : [],
+      showAllRails: mode === "bank" && showAllRails && !lost,
+      kick: lost ? null : mode === "kick" ? kickPath : null,
       kickStart: mode === "kick" ? kickStart : null,
       kickEnd: mode === "kick" ? kickEnd : null,
       viewW: cssW,
@@ -477,6 +569,7 @@ export function Session({
   paintRef.current = paint;
 
   function mediaSize() {
+    if (frozenRef.current && snapRef.current) return { srcW: snapRef.current.width, srcH: snapRef.current.height };
     const video = videoRef.current;
     const image = imageRef.current;
     return {
@@ -833,7 +926,10 @@ export function Session({
     if (wasPinch || !pointer || pointer.id !== event.pointerId) return;
     const point = localPoint(event);
     if (pointer.moved && pointer.drag) return;
+    if (pointer.drag?.kind === "corner") modelRef.current = null;
     if (!calibrated) {
+      const markingLive = liveTrackRef.current && captureRef.current.phase === "live";
+      if (source.kind === "camera" && captureRef.current.phase !== "still" && !markingLive) return;
       if (pointer.drag?.kind === "corner" || pointer.grab?.kind === "corner") return;
       const image = cssToImage(point.x, point.y);
       if (!imageOnPicture(image)) {
@@ -919,6 +1015,7 @@ export function Session({
   }
 
   function cleanFrame(): HTMLCanvasElement | null {
+    if (frozenRef.current && snapRef.current) return cloneCanvas(snapRef.current);
     const video = videoRef.current;
     const image = imageRef.current;
     const srcW = (source.kind === "camera" ? video?.videoWidth : image?.naturalWidth) || 0;
@@ -935,19 +1032,260 @@ export function Session({
     return copy;
   }
 
-  function toggleFreeze() {
-    if (frozenRef.current) {
-      frozenRef.current = false;
-      setFrozen(false);
-      videoRef.current?.play().catch(() => {});
+  function applyCapture(next: CaptureState) {
+    captureRef.current = next;
+    setCapture(next);
+    frozenRef.current = next.phase === "still";
+  }
+
+  function currentMarks(patch: Partial<SavedMarks> = {}): SavedMarks {
+    return {
+      corners: cornersRef.current,
+      cue: cueRef.current,
+      object: objectRef.current,
+      extras: extrasRef.current,
+      tableSize: tableSizeRef.current,
+      filming: filmingRef.current,
+      pocketFit: pocketFitRef.current,
+      mode: modeRef.current,
+      pocketId: pocketIdRef.current,
+      railId: railIdRef.current,
+      kickStart,
+      kickEnd,
+      kickRails,
+      kickStep,
+      correction,
+      ...patch,
+    };
+  }
+
+  function applyMarks(marks: SavedMarks) {
+    setCorners(marks.corners);
+    cornersRef.current = marks.corners;
+    setCue(marks.cue);
+    setObjectBall(marks.object);
+    setExtras(marks.extras);
+    setTableSize(marks.tableSize);
+    setFilming(marks.filming);
+    setPocketFit(marks.pocketFit);
+    setMode(marks.mode);
+    setPocketId(marks.pocketId);
+    setRailId(marks.railId as typeof railId);
+    setKickStart(marks.kickStart);
+    setKickEnd(marks.kickEnd);
+    setKickRails(marks.kickRails);
+    setKickStep(marks.kickStep);
+    setCorrection(marks.correction);
+  }
+
+  function rememberLiveFrame(video: HTMLVideoElement) {
+    const phase = captureRef.current.phase;
+    if (phase !== "live" && phase !== "counting") return;
+    const now = performance.now();
+    if (now - sampleAt.current < 90) return;
+    if (video.videoWidth < 2 || video.videoHeight < 2) return;
+    sampleAt.current = now;
+    const capW = Math.min(video.videoWidth, 1600);
+    const capH = Math.max(2, Math.round(video.videoHeight * (capW / video.videoWidth)));
+    const full = document.createElement("canvas");
+    full.width = capW;
+    full.height = capH;
+    const ctx = full.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, capW, capH);
+    const cols = 48;
+    const rows = 64;
+    const tiny = document.createElement("canvas");
+    tiny.width = cols;
+    tiny.height = rows;
+    const tinyCtx = tiny.getContext("2d", { willReadFrequently: true });
+    if (!tinyCtx) return;
+    tinyCtx.drawImage(full, 0, 0, cols, rows);
+    const pixels = tinyCtx.getImageData(0, 0, cols, rows).data;
+    const grid = new Float32Array(cols * rows);
+    for (let i = 0; i < grid.length; i++) {
+      const offset = i * 4;
+      grid[i] = 0.299 * pixels[offset] + 0.587 * pixels[offset + 1] + 0.114 * pixels[offset + 2];
+    }
+    const delta = gridRef.current ? deltaOf(gridRef.current, grid) : 0;
+    gridRef.current = grid;
+    bufferRef.current.push({ item: full, delta, sharp: sharpnessOf(grid, cols, rows), at: now });
+    bufferRef.current = bufferRef.current.filter((frame) => now - frame.at <= 650);
+  }
+
+  function followLiveTable(video: HTMLVideoElement) {
+    if (!liveTrackRef.current || frozenRef.current || captureRef.current.phase !== "live") return;
+    if (cornersRef.current.length !== 4) return;
+    const now = performance.now();
+    if (now - trackAt.current < 70) return;
+    trackAt.current = now;
+    const maxW = 420;
+    const scale = Math.min(1, maxW / video.videoWidth);
+    const w = Math.max(2, Math.round(video.videoWidth * scale));
+    const h = Math.max(2, Math.round(video.videoHeight * scale));
+    const scratch = document.createElement("canvas");
+    scratch.width = w;
+    scratch.height = h;
+    const ctx = scratch.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, w, h);
+    const pixels = ctx.getImageData(0, 0, w, h);
+    const raster: Raster = { width: w, height: h, data: pixels.data };
+    const small = cornersRef.current.map((point) => ({ x: point.x * scale, y: point.y * scale }));
+    if (!modelRef.current) modelRef.current = lockTable(raster, small, 22);
+    const lock = lostRef.current ? { ...modelRef.current, search: 48 } : modelRef.current;
+    const step = followTable(raster, lock, small);
+    if (step.lost) {
+      if (!lostRef.current) {
+        lostRef.current = true;
+        setTrackLost(true);
+      }
       return;
     }
-    const copy = cleanFrame();
-    if (!copy) return;
-    snapRef.current = copy;
+    if (lostRef.current) {
+      lostRef.current = false;
+      setTrackLost(false);
+    }
+    const full = step.corners.map((point) => ({ x: point.x / scale, y: point.y / scale }));
+    cornersRef.current = full;
+    const mapped = calibrationHomography(full, frameRef.current.xIn, frameRef.current.yIn);
+    frameRef.current.toImage = mapped.toImage;
+    frameRef.current.toTable = mapped.toTable;
+    if (now - cornerPush.current > 160) {
+      cornerPush.current = now;
+      setCorners(full);
+    }
+  }
+
+  function beginShutter() {
+    if (source.kind !== "camera") return;
+    const next = reduceCapture(captureRef.current, { type: "shutter" });
+    applyCapture(next);
+    if (next.phase === "counting" && next.left) runCountdown(next.left);
+    if (next.phase === "scanning") void runScan();
+  }
+
+  function runCountdown(seconds: number) {
+    window.clearInterval(countTimer.current);
+    const end = performance.now() + seconds * 1000;
+    countTimer.current = window.setInterval(() => {
+      const left = Math.ceil((end - performance.now()) / 1000);
+      if (left <= 0) {
+        window.clearInterval(countTimer.current);
+        const scanning = reduceCapture(captureRef.current, { type: "count-done" });
+        applyCapture(scanning);
+        void runScan();
+        return;
+      }
+      const ticking = { ...captureRef.current, left };
+      captureRef.current = ticking;
+      setCapture(ticking);
+    }, 80);
+  }
+
+  function chooseTimer(timer: SelfTimer) {
+    window.clearInterval(countTimer.current);
+    writeSelfTimer(timer);
+    applyCapture(reduceCapture(captureRef.current, { type: "set-timer", timer }));
+  }
+
+  async function runScan() {
+    const started = performance.now();
+    const chosen = chooseFrame(bufferRef.current, started) ?? cleanFrame();
+    const wait = Math.max(0, 700 - (performance.now() - started));
+    await new Promise((resolve) => window.setTimeout(resolve, wait));
+    if (captureRef.current.phase !== "scanning") return;
+    if (!chosen) {
+      applyCapture(reduceCapture(captureRef.current, { type: "retake" }));
+      return;
+    }
+    commitStill(chosen);
+  }
+
+  function commitStill(canvas: HTMLCanvasElement) {
+    snapRef.current = canvas;
     frozenRef.current = true;
-    videoRef.current?.pause();
-    setFrozen(true);
+    const raster = canvasRaster(canvas);
+    const found = raster ? detectClothQuad(raster) : null;
+    let nextCorners = cornersRef.current;
+    let cueMark = cueRef.current;
+    let objectMark = objectRef.current;
+    let extraMarks = extrasRef.current;
+    if (found && raster) {
+      nextCorners = found;
+      cornersRef.current = found;
+      setCorners(found);
+      const view = tableInches(tableSizeRef.current, found);
+      try {
+        const mapped = calibrationHomography(found, view.xIn, view.yIn);
+        const radius = ballRadiusPx(mapped.toImage, view.xIn, view.yIn);
+        const blobs = detectColorBalls(raster, found, radius);
+        const ranked = [...blobs].sort((a, b) => Number(b.cueLikely) - Number(a.cueLikely) || b.luma - a.luma);
+        const placed: Vec2[] = [];
+        for (const ball of ranked) {
+          const table = applyH(mapped.toTable, ball.image);
+          if (!Number.isFinite(table.x) || table.x < 0 || table.y < 0 || table.x > view.xIn || table.y > view.yIn) continue;
+          const next = clampToTable(table, view.xIn, view.yIn);
+          if (placed.some((other) => dist(other, next) < BALL_RADIUS_IN * 1.4)) continue;
+          placed.push(next);
+        }
+        if (placed[0]) {
+          cueMark = placed[0];
+          setCue(placed[0]);
+        }
+        if (placed[1]) {
+          objectMark = placed[1];
+          setObjectBall(placed[1]);
+          setTool("pocket");
+        }
+        if (placed.length > 2) {
+          extraMarks = placed.slice(2, 6);
+          setExtras(extraMarks);
+        }
+      } catch {
+        /* The still is kept even if the balls aren't found. */
+      }
+    }
+    applyCapture(reduceCapture(captureRef.current, { type: "scan-done" }));
+    freezeCue();
+    const marks = currentMarks({ corners: nextCorners, cue: cueMark, object: objectMark, extras: extraMarks });
+    canvas.toBlob((blob) => {
+      if (blob) void saveCapture(blob, marks);
+    }, "image/jpeg", 0.86);
+  }
+
+  function toggleTrack() {
+    window.clearInterval(countTimer.current);
+    setLiveTrack((on) => {
+      if (!on) {
+        modelRef.current = null;
+        if (captureRef.current.phase === "counting") {
+          const back = { ...captureRef.current, phase: "live" as const, left: null };
+          captureRef.current = back;
+          setCapture(back);
+        }
+      }
+      return !on;
+    });
+  }
+
+  async function retake() {
+    window.clearInterval(countTimer.current);
+    snapRef.current = null;
+    modelRef.current = null;
+    bufferRef.current = [];
+    gridRef.current = null;
+    lostRef.current = false;
+    setTrackLost(false);
+    setLiveTrack(false);
+    setMode("straight");
+    setCorners([]);
+    cornersRef.current = [];
+    resetBalls();
+    applyCapture(reduceCapture({ ...captureRef.current, phase: "still" }, { type: "retake" }));
+    await clearCapture();
+    if (source.kind === "kept") onRetake?.();
+    else videoRef.current?.play().catch(() => {});
   }
 
   async function onDetect() {
@@ -1078,10 +1416,6 @@ export function Session({
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
-      if (frozenRef.current) {
-        frozenRef.current = false;
-        setFrozen(false);
-      }
     } catch {
       setLoadError("Couldn't switch cameras.");
     }
@@ -1093,7 +1427,11 @@ export function Session({
     onBack();
   }
 
-  const coach = !mediaReady
+  const showShutter = source.kind === "camera" && capture.phase === "live" && !liveTrack;
+  const showRetake = capture.phase === "still" && (source.kind === "camera" || source.kind === "kept");
+  const coach = trackLost && liveTrack
+    ? "Lost table, hold steady."
+    : !mediaReady
     ? source.kind === "camera"
       ? "Starting the camera…"
       : "Opening the picture…"
@@ -1130,7 +1468,7 @@ export function Session({
         : coach;
 
   return (
-    <div className={`session ${stageOnly ? "stage-only" : ""}`} data-ready={mediaReady && (mode === "kick" ? Boolean(kickPath) : Boolean(shot)) ? "yes" : "no"} data-testid="session" data-step={mode === "kick" ? kickStep : tool}>
+    <div className={`session ${stageOnly ? "stage-only" : ""}`} data-ready={mediaReady && (mode === "kick" ? Boolean(kickPath) : Boolean(shot)) ? "yes" : "no"} data-testid="session" data-capture={source.kind === "camera" || source.kind === "kept" ? capture.phase : "photo"} data-step={mode === "kick" ? kickStep : tool}>
       <div className="stage" ref={stageRef} data-testid="stage">
         <canvas
           ref={canvasRef}
@@ -1162,9 +1500,37 @@ export function Session({
           </button>
         </header>
         {loadError ? <p className="coach">{loadError}</p> : null}
-        {!shot && !loadError && coach ? <p className="coach">{coach}</p> : null}
-        {frozen ? <p className="hold-chip">Held</p> : null}
+        {!shot && !loadError && coach && capture.phase !== "counting" && capture.phase !== "scanning" && !(source.kind === "camera" && capture.phase === "live" && !liveTrack) ? <p className="coach">{coach}</p> : null}
         {recording ? <p className="hold-chip" style={{ left: 12, right: "auto" }}>Rec {recordSeconds}s</p> : null}
+        {source.kind === "camera" && liveTrack && capture.phase !== "still" ? (
+          <button className="track-toggle" type="button" data-testid="live-track-stage" aria-pressed={liveTrack} onClick={toggleTrack}>
+            Live track (beta)
+          </button>
+        ) : null}
+        {capture.phase === "counting" && capture.left ? (
+          <div className="count-overlay" aria-live="assertive">
+            <strong>{capture.left}</strong>
+          </div>
+        ) : null}
+        {capture.phase === "scanning" ? (
+          <div className="scan-overlay">
+            <i className="scan-line" />
+            <p>Scanning the table</p>
+          </div>
+        ) : null}
+        {showShutter ? (
+          <div className="capture-stack">
+            <p className="capture-label">Hold steady, tap to capture</p>
+            <button className="shutter" type="button" data-testid="shutter" aria-label="Capture the table" onClick={beginShutter} />
+          </div>
+        ) : null}
+        {showRetake ? (
+          <div className="capture-stack">
+            <button className="retake-btn" type="button" data-testid="retake" onClick={() => void retake()}>
+              Retake
+            </button>
+          </div>
+        ) : null}
       </div>
       <Panel
         calibrated={calibrated}
@@ -1181,12 +1547,12 @@ export function Session({
         hasObject={objectBall !== null}
         mode={mode}
         onMode={(next) => {
+          // Switching Straight, Bank, or Kick must not drop the still.
           setMode(next);
           if (next === "bank") setRailId("auto");
           if (next === "kick") {
             setKickStart((current) => current ?? cue);
             setKickStep((current) => (current === "start" && cue ? "rail" : current));
-            if (source.kind === "camera" && !frozenRef.current) toggleFreeze();
           }
         }}
         bank={bank}
@@ -1251,11 +1617,14 @@ export function Session({
         onSpeed={setSpeed}
         spin={spin}
         onSpin={setSpin}
-        frozen={frozen}
-        onFreeze={toggleFreeze}
         onDetect={onDetect}
         detecting={detecting}
-        detectNote={detectNote || (calibrated && source.kind === "camera" ? "If the frame slips off the rails, open setup and switch end or side." : "")}
+        detectNote={detectNote}
+        holdingLive={source.kind === "camera" && capture.phase !== "still" && !liveTrack}
+        timer={capture.timer}
+        onTimer={chooseTimer}
+        liveTrack={liveTrack}
+        onLiveTrack={toggleTrack}
         recording={recording}
         recordSeconds={recordSeconds}
         onRecord={toggleRecord}
@@ -1384,6 +1753,21 @@ function shareText(shot: ShotRead | null, bank: BankPath | null) {
   if (!shot) return "Shot Line · Billiard Action Time";
   const head = cutHeadline(shot);
   return `${shot.pocket.name} · ${head.deg} ${head.rest} · ${head.frac}. ${outcomeCopy(shot).text}`;
+}
+
+function cloneCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
+  const copy = document.createElement("canvas");
+  copy.width = source.width;
+  copy.height = source.height;
+  copy.getContext("2d")?.drawImage(source, 0, 0);
+  return copy;
+}
+
+function canvasRaster(source: HTMLCanvasElement): Raster | null {
+  const ctx = source.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  const pixels = ctx.getImageData(0, 0, source.width, source.height);
+  return { width: source.width, height: source.height, data: pixels.data };
 }
 
 function downloadBlob(blob: Blob, name: string) {
