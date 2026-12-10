@@ -145,7 +145,9 @@
     "how-to-improve-your-pool-stroke",
     "straight-pool-rules",
     "pool-position-play",
-    "pool-tournament-etiquette"
+    "pool-tournament-etiquette",
+    "how-to-practice-pool-alone",
+    "pool-table-sizes"
   ],
   "log": [
     {
@@ -293,6 +295,13 @@
       "picks": [
         "pool-position-play",
         "pool-tournament-etiquette"
+      ]
+    },
+    {
+      "date": "2026-12-10",
+      "picks": [
+        "how-to-practice-pool-alone",
+        "pool-table-sizes"
       ]
     }
   ]
