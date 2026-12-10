@@ -181,7 +181,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     const vk = day + '|' + visitor;
     if (!geo || geoSeen.has(vk) || pendingGeo.size >= 50_000) return;
     geoSeen.add(vk); if (geoSeen.size > 200_000) geoSeen.clear();
-    try { const loc = geo.locate(clientIp(req)); if (loc) pendingGeo.set(vk, [day, visitor, loc.country, loc.countryName, loc.region]); } catch {}
+    try { const loc = geo.locate(clientIp(req)); if (loc) pendingGeo.set(vk, [day, visitor, loc.country, loc.countryName, loc.region, loc.org, loc.hosting]); } catch {}
   }
   // Which article each visitor read (for "Most read this week" in the weekly email).
   const pendingArticles = new Map();

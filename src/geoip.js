@@ -144,36 +144,59 @@ export function locate(db, ip) {
   };
 }
 
-// Keeps a current copy of the database in dataDir/geo (downloads at most once a month; never blocks the site).
+// Networks that are cloud/hosting companies rather than homes or phones. Bots that pretend to be a normal
+// browser come from these, and they show up as "Virginia" or "California" because that is where the data
+// centers are. Matched against the network owner name from the DB-IP ASN Lite database.
+const HOSTING = /amazon|aws|google llc|google cloud|microsoft|azure|oracle|digitalocean|linode|akamai|ovh|hetzner|alibaba|tencent|huawei|contabo|vultr|choopa|constant company|m247|datacamp|cdn77|leaseweb|egihosting|hostinger|hostroyale|ionos|1&1|godaddy|rackspace|softlayer|ibm|scaleway|online s\.a\.s|netcup|hostwinds|psychz|quadranet|colocrossing|cogent|zenlayer|gcore|g-core|servers\.com|serverion|webglobe|hosting|cloud|data ?center|datacenter|server|vps|colo|dedicated|facebook|meta platforms|censys|shodan|internet measurement|security|scanner/i;
+// Real people behind a privacy relay (iCloud Private Relay, Cloudflare WARP) are not hosting.
+const NOT_HOSTING = /cloudflare|apple inc|icloud/i;
+export function isHostingOrg(org) { return !!org && HOSTING.test(org) && !NOT_HOSTING.test(org); }
+
+// Keeps current copies of the two databases in dataDir/geo (downloads at most once a month; never blocks the site).
 export function startGeo(dataDir, { log = () => {}, fetchFn = fetch } = {}) {
-  const dir = path.join(dataDir, 'geo'), file = path.join(dir, 'dbip-city-lite.mmdb');
-  const state = { db: null, busy: false };
-  const open = () => { try { const next = new MMDB(file); const old = state.db; state.db = next; if (old) old.close(); log('geo: location database ready'); } catch (e) { log('geo: could not open database: ' + e.message); } };
-  async function refresh() {
-    if (state.busy) return;
+  const dir = path.join(dataDir, 'geo');
+  const dbs = {
+    city: { file: path.join(dir, 'dbip-city-lite.mmdb'), url: m => `https://download.db-ip.com/free/dbip-city-lite-${m}.mmdb.gz`, db: null },
+    asn: { file: path.join(dir, 'dbip-asn-lite.mmdb'), url: m => `https://download.db-ip.com/free/dbip-asn-lite-${m}.mmdb.gz`, db: null }
+  };
+  let busy = false;
+  const open = (k) => { const d = dbs[k]; try { const next = new MMDB(d.file); const old = d.db; d.db = next; if (old) old.close(); log(`geo: ${k} database ready`); } catch (e) { log(`geo: could not open ${k} database: ` + e.message); } };
+  async function refreshOne(k) {
+    const d = dbs[k];
     let age = Infinity;
-    try { age = Date.now() - fs.statSync(file).mtimeMs; } catch {}
-    if (!state.db && age < Infinity) open();
+    try { age = Date.now() - fs.statSync(d.file).mtimeMs; } catch {}
+    if (!d.db && age < Infinity) open(k);
     if (age < 32 * 864e5) return;
-    state.busy = true;
-    try {
-      fs.mkdirSync(dir, { recursive: true });
-      const months = [0, 1].map(back => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 7); });
-      for (const m of months) {
-        const res = await fetchFn(`https://download.db-ip.com/free/dbip-city-lite-${m}.mmdb.gz`);
-        if (!res.ok || !res.body) continue;
-        const tmp = file + '.tmp';
-        await pipeline(Readable.fromWeb(res.body), zlib.createGunzip(), fs.createWriteStream(tmp));
-        new MMDB(tmp).close();                      // make sure it reads before swapping it in
-        fs.renameSync(tmp, file);
-        log('geo: downloaded location database ' + m);
-        open();
-        break;
-      }
-    } catch (e) { log('geo: download failed: ' + e.message); }
-    finally { state.busy = false; }
+    fs.mkdirSync(dir, { recursive: true });
+    const months = [0, 1].map(back => { const t = new Date(); t.setUTCDate(1); t.setUTCMonth(t.getUTCMonth() - back); return t.toISOString().slice(0, 7); });
+    for (const m of months) {
+      const res = await fetchFn(d.url(m));
+      if (!res.ok || !res.body) continue;
+      const tmp = d.file + '.tmp';
+      await pipeline(Readable.fromWeb(res.body), zlib.createGunzip(), fs.createWriteStream(tmp));
+      new MMDB(tmp).close();                      // make sure it reads before swapping it in
+      fs.renameSync(tmp, d.file);
+      log(`geo: downloaded ${k} database ${m}`);
+      open(k);
+      break;
+    }
+  }
+  async function refresh() {
+    if (busy) return;
+    busy = true;
+    for (const k of Object.keys(dbs)) { try { await refreshOne(k); } catch (e) { log(`geo: ${k} download failed: ` + e.message); } }
+    busy = false;
   }
   refresh();
   const t = setInterval(refresh, 24 * 3600 * 1000); t.unref?.();
-  return { locate: ip => locate(state.db, ip), ready: () => !!state.db };
+  return {
+    locate: ip => {
+      const loc = locate(dbs.city.db, ip);
+      if (!loc) return null;
+      let org = null;
+      try { org = dbs.asn.db?.lookup(ip)?.autonomous_system_organization || null; } catch {}
+      return { ...loc, org, hosting: dbs.asn.db ? isHostingOrg(org) : null };
+    },
+    ready: () => !!dbs.city.db && !!dbs.asn.db
+  };
 }

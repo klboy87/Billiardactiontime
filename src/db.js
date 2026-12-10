@@ -214,7 +214,8 @@ export function openDb(file) {
   db.exec(MONEY_SCHEMA);
   db.exec(RESULTS_SCHEMA);
   // Columns added after launch: add them to databases created before they existed.
-  for (const sql of ['ALTER TABLE auctions ADD COLUMN ends_ms INTEGER', 'ALTER TABLE auctions ADD COLUMN starts_ms INTEGER',
+  for (const sql of ['ALTER TABLE visit_geo ADD COLUMN org TEXT', 'ALTER TABLE visit_geo ADD COLUMN hosting INTEGER',   // network owner; 1 = cloud/hosting (bots), 0 = home/phone
+    'ALTER TABLE auctions ADD COLUMN ends_ms INTEGER', 'ALTER TABLE auctions ADD COLUMN starts_ms INTEGER',
     'ALTER TABLE stakes ADD COLUMN prev_status TEXT',
     'ALTER TABLE auctions ADD COLUMN prev_status TEXT',                          // status before it was archived                            // status before it was archived
     'ALTER TABLE stake_pieces ADD COLUMN paid_in INTEGER NOT NULL DEFAULT 0',   // backer paid for their piece
@@ -494,8 +495,8 @@ export function pageviewCounts(db, todayStr = todayIso()) {
 export function recordVisitGeoBulk(db, entries) {
   if (!entries.length) return;
   tx(db, () => {
-    const stmt = db.prepare('INSERT OR IGNORE INTO visit_geo (day, visitor, country, country_name, region) VALUES (?,?,?,?,?)');
-    for (const [day, visitor, country, countryName, region] of entries) stmt.run(day, visitor, country, countryName, region);
+    const stmt = db.prepare('INSERT OR IGNORE INTO visit_geo (day, visitor, country, country_name, region, org, hosting) VALUES (?,?,?,?,?,?,?)');
+    for (const [day, visitor, country, countryName, region, org, hosting] of entries) stmt.run(day, visitor, country, countryName, region, org ?? null, hosting == null ? null : hosting ? 1 : 0);
   });
 }
 // Where visitors are from, for the admin dashboard: countries and US states for today, 7 and 30 days.
@@ -505,7 +506,7 @@ export function visitGeoStats(db, { todayStr = todayIso() } = {}) {
   const group = (col, where) => {
     const out = new Map();
     for (const [k, from] of Object.entries(ranges)) {
-      for (const r of db.prepare(`SELECT ${col} name, COUNT(*) n FROM visit_geo WHERE day >= ? AND ${where} GROUP BY ${col}`).all(from)) {
+      for (const r of db.prepare(`SELECT ${col} name, COUNT(*) n FROM visit_geo WHERE day >= ? AND hosting = 0 AND ${where} GROUP BY ${col}`).all(from)) {
         const row = out.get(r.name) || { name: r.name, today: 0, week: 0, month: 0 };
         row[k] = Number(r.n); out.set(r.name, row);
       }
@@ -514,12 +515,15 @@ export function visitGeoStats(db, { todayStr = todayIso() } = {}) {
   };
   const totals = {};
   for (const [k, from] of Object.entries(ranges)) {
-    const located = Number(db.prepare(`SELECT COUNT(*) n FROM visit_geo WHERE day >= ? AND country IS NOT NULL`).get(from).n);
+    const located = Number(db.prepare(`SELECT COUNT(*) n FROM visit_geo WHERE day >= ? AND country IS NOT NULL AND hosting = 0`).get(from).n);
+    const cloud = Number(db.prepare(`SELECT COUNT(*) n FROM visit_geo WHERE day >= ? AND hosting = 1`).get(from).n);
     const all = Number(db.prepare(`SELECT COUNT(*) n FROM (SELECT DISTINCT day, visitor FROM visits WHERE day >= ?)`).get(from).n);
-    totals[k] = { located, visitors: all };
+    totals[k] = { located, cloud, visitors: all };
   }
-  const first = db.prepare(`SELECT MIN(day) d FROM visit_geo`).get().d || null;
-  return { totals, countries: group('country_name', 'country IS NOT NULL').slice(0, 40), states: group('region', "country = 'US' AND region IS NOT NULL").slice(0, 60), since: first };
+  const first = db.prepare(`SELECT MIN(day) d FROM visit_geo WHERE hosting IS NOT NULL`).get().d || null;
+  // Cloud/hosting networks seen in the last 30 days (the bots that were filtered out), for transparency.
+  const cloudOrgs = db.prepare(`SELECT org, COUNT(*) n FROM visit_geo WHERE day >= ? AND hosting = 1 GROUP BY org ORDER BY n DESC LIMIT 8`).all(ranges.month).map(r => ({ org: r.org, count: Number(r.n) }));
+  return { totals, cloudOrgs, countries: group('country_name', 'country IS NOT NULL').slice(0, 40), states: group('region', "country = 'US' AND region IS NOT NULL").slice(0, 60), since: first };
 }
 export function recordVisitsBulk(db, entries) {
   if (!entries.length) return;
