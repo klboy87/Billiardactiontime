@@ -57,7 +57,7 @@ export function toolsIndexPage(cfg) {
   <ul style="list-style:none;padding:0;display:grid;gap:14px">${TOOLS.map(t => `<li class="card" style="padding:14px 18px"><a href="/tools/${t.slug}"><b>${t.title}</b></a><br><span class="muted">${t.desc}</span></li>`).join('')}
   <li class="card" style="padding:14px 18px"><a href="/tools/brackets/"><b>Printable Double Elimination Brackets</b></a><br><span class="muted">Blank 8, 16, 32 and 64-player brackets with numbered matches and losers-side drop spots. Print or save as PDF.</span></li></ul>
   <p>Looking for how-tos? See our <a href="/guides/">guides</a> on brackets, payouts, handicaps and game rules.</p>`;
-  return layout(cfg, { title: 'Free Pool Tournament Tools: Brackets, Payout & Fargo Race Calculators | Billiard Action Time', description: 'Free tools for pool tournament directors and players: printable double elimination brackets, payout calculator, Fargo handicap race calculator and an online Calcutta auction.', path: '/tools/', body });
+  return layout(cfg, { title: 'Free Pool Tournament Tools: Brackets, Payout & Fargo Race Calculators | Billiard Action Time', description: 'Free tools for pool tournament directors and players: printable double elimination brackets, a payout calculator and a Fargo handicap race calculator.', path: '/tools/', body });
 }
 
 export function toolPage(cfg, slug) {
