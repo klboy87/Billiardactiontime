@@ -518,7 +518,8 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
 
     // ---- Live / Calcutta auctions ----
     if (m === 'GET' && p === '/api/auctions') return json(req, res, 200, { auctions: A.listedAuctions(db) }, { 'Cache-Control': 'no-cache' });
-    if (m === 'POST' && p === '/api/auctions') {
+    if (m === 'POST' && p === '/api/auctions') return json(req, res, 410, { error: 'Calcutta auctions have been retired.' });
+    if (false) {
       if (limited(clientIp(req) + ':auction')) return json(req, res, 429, { error: 'Too many auctions created. Try again in an hour.' });
       const v = A.validateAuction(await readJson(req, 50_000));
       if (v.error) return json(req, res, 400, { error: v.error });
@@ -577,7 +578,8 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       try { return json(req, res, 200, { fields: await readMoneyFlyer(b.image, cfg, { fetchFn }) }); }
       catch (e) { return json(req, res, 502, { error: e.message }); }
     }
-    if (m === 'POST' && p === '/api/money-matches') {
+    if (m === 'POST' && p === '/api/money-matches') return json(req, res, 410, { error: 'Money Matches have been retired.' });
+    if (false) {
       const isAdmin = tokenOk(req, cfg.adminToken);
       if (!isAdmin && limitedBy(joinHits, clientIp(req) + ':mmpost', 5, 3_600_000)) return json(req, res, 429, { error: 'Too many posts. Try again in an hour.' });
       const v = MM.validate(await readJson(req, 3_500_000));
@@ -617,7 +619,8 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
 
     // ---- Match Finder ----
     if (m === 'GET' && p === '/api/matches') return json(req, res, 200, { posts: M.listOpen(db) }, { 'Cache-Control': 'no-store' });
-    if (m === 'POST' && p === '/api/matches') {
+    if (m === 'POST' && p === '/api/matches') return json(req, res, 410, { error: 'Match Finder has been retired.' });
+    if (false) {
       if (limitedBy(joinHits, clientIp(req) + ':match', 6, 3_600_000)) return json(req, res, 429, { error: 'Too many posts. Try again in an hour.' });
       const v = M.validatePost(await readJson(req, 10_000));
       if (v.error) return json(req, res, 400, { error: v.error });
@@ -916,6 +919,10 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     // Links built from a missing value ("…/null", "…/undefined") were being crawled: send them to the page above.
     if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^(.*?)\/(?:null|undefined)\/?$/))) return moved(x[1] === '/tournament' ? '/tournaments/' : x[1] || '/');
     if ((m === 'GET' || m === 'HEAD') && (p === '/tournament' || p === '/tournament/')) return moved('/tournaments/');
+    if ((m === 'GET' || m === 'HEAD') && (p === '/scan' || p === '/scan/')) return moved('/post');   // flyer scanner page retired (Dec 2026)
+    // Match Finder, Calcutta auctions and Money Matches were retired (Dec 2026): send old links and search results home.
+    if ((m === 'GET' || m === 'HEAD') && /^\/money-match(?:es)?(?:\/.*)?$/.test(p) && !/^\/money-match-flyer\//.test(p)) return moved('/');
+    if ((m === 'GET' || m === 'HEAD') && /^\/(?:matches|auctions|match\/\d+|a\/[A-Za-z0-9]{4,10})\/?$/.test(p)) return moved('/');
     if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/gear\/([a-z0-9-]{3,60})\/?$/))) { SEO.ensureFooter(db); const out = GR.buyingPage(cfg, x[1]); if (!out) return notFoundPage(); trackVisit(req, 'gear'); return html(200, out); }
     if ((m === 'GET' || m === 'HEAD') && (p === GIFT_GUIDE_PATH || p === GIFT_GUIDE_PATH + '/')) { if (p !== GIFT_GUIDE_PATH) return moved(GIFT_GUIDE_PATH); SEO.ensureFooter(db); trackVisit(req, 'gear'); return html(200, giftGuidePage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (p === '/gear' || p === '/gear/')) { if (p === '/gear') return moved('/gear/'); SEO.ensureFooter(db); trackVisit(req, 'gear'); return html(200, GR.gearPage(cfg)); }
@@ -1103,11 +1110,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     }
     if (m === 'GET' && (p === '/state' || p === '/state/')) return moved('/tournaments/');
     if (m === 'GET' && p === '/sitemap.xml') return send(req, res, 200, SEO.sitemapXml(db, cfg, (() => {
-      const { upcoming, results } = MM.listPublic(db), all = [...upcoming, ...results];
-      const players = new Set(all.flatMap(mm => [MM.playerSlug(mm.player1), MM.playerSlug(mm.player2)]).filter(Boolean));
-       return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: SHOT_LINE_PATH, pri: '0.7' }, { path: '/gear/', pri: '0.7' }, { path: GIFT_GUIDE_PATH, pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: '/terms', pri: '0.3' },
-        { path: '/money-matches/', pri: '0.8' }, ...upcoming.map(mm => ({ path: mm.path, lastmod: mm.updatedAt.slice(0, 10), pri: '0.7' })),   // past matches stay off the sitemap (same rule as tournaments)
-        ...[...players].map(s => ({ path: `/money-matches/player/${s}`, pri: '0.4' }))];
+      return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: SHOT_LINE_PATH, pri: '0.7' }, { path: '/gear/', pri: '0.7' }, { path: GIFT_GUIDE_PATH, pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: '/terms', pri: '0.3' },];
     })()), { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
     if (m === 'GET' && p === '/ads.txt' && !fs.existsSync(path.join(PUBLIC_DIR, 'ads.txt'))) {  // public/ads.txt wins when present
       const txt = SEO.adsTxt(cfg);

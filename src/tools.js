@@ -55,10 +55,9 @@ export function toolsIndexPage(cfg) {
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> <span>/</span> <span>Tools</span></nav>
   <div class="pagehead"><h1>Free Pool Tournament Tools</h1><p>Calculators for tournament directors and players. Free, no sign-up, and they work on your phone at the table.</p></div>
   <ul style="list-style:none;padding:0;display:grid;gap:14px">${TOOLS.map(t => `<li class="card" style="padding:14px 18px"><a href="/tools/${t.slug}"><b>${t.title}</b></a><br><span class="muted">${t.desc}</span></li>`).join('')}
-  <li class="card" style="padding:14px 18px"><a href="/tools/brackets/"><b>Printable Double Elimination Brackets</b></a><br><span class="muted">Blank 8, 16, 32 and 64-player brackets with numbered matches and losers-side drop spots. Print or save as PDF.</span></li>
-  <li class="card" style="padding:14px 18px"><a href="/auctions"><b>Online Calcutta Auction</b></a><br><span class="muted">Run a Calcutta from everyone's phones: live bidding, buy-backs and automatic payouts.</span></li></ul>
+  <li class="card" style="padding:14px 18px"><a href="/tools/brackets/"><b>Printable Double Elimination Brackets</b></a><br><span class="muted">Blank 8, 16, 32 and 64-player brackets with numbered matches and losers-side drop spots. Print or save as PDF.</span></li></ul>
   <p>Looking for how-tos? See our <a href="/guides/">guides</a> on brackets, payouts, handicaps and game rules.</p>`;
-  return layout(cfg, { title: 'Free Pool Tournament Tools: Brackets, Payout & Fargo Race Calculators | Billiard Action Time', description: 'Free tools for pool tournament directors and players: printable double elimination brackets, payout calculator, Fargo handicap race calculator and an online Calcutta auction.', path: '/tools/', body });
+  return layout(cfg, { title: 'Free Pool Tournament Tools: Brackets, Payout & Fargo Race Calculators | Billiard Action Time', description: 'Free tools for pool tournament directors and players: printable double elimination brackets, a payout calculator and a Fargo handicap race calculator.', path: '/tools/', body });
 }
 
 export function toolPage(cfg, slug) {
@@ -141,7 +140,6 @@ export function directorsPage(cfg) {
   const F = [
     ['🔗', 'A free badge for your website', 'Add a "Find pool tournaments" badge or link to your site so your players can find events near them.', '/link-to-us', 'Get the badge'],
     ['➕', 'Post your tournament free', 'Takes two minutes. Weekly event? Choose "Repeats every week" and post up to 12 weeks at once.', '/post', 'Post a tournament'],
-    ['📷', 'Snap the flyer instead', 'Take a photo of your flyer and the flyer scanner fills in the details for you.', '/scan', 'Scan a flyer'],
     ['📣', 'Ready-made share graphics', 'Every tournament gets its own page plus square, tall and wide graphics for Facebook, Instagram and TikTok.', '/tonight/', 'See examples'],
     ['🖥️', 'A schedule widget for your website', 'One line of code shows your upcoming tournaments on your own site and updates itself. Find it on your room\'s page.', '/pool-halls/', 'Find your room'],
     ['🖨️', 'A printable poster for your wall', 'Your weekly tournament nights in big type, ready to print and tape up by the door or the bar. It updates whenever your schedule does.', '/pool-halls/', 'Find your room'],
@@ -149,7 +147,6 @@ export function directorsPage(cfg) {
     ['🏆', 'Printable brackets with names', 'Double-elimination brackets for 8 to 64 players, filled in with a random draw and spread-out byes.', '/tools/brackets/', 'Print a bracket'],
     ['💵', 'Payout calculator', 'Prize pool, greens fee, added money and fair splits for any field size.', '/tools/payout-calculator', 'Work out payouts'],
     ['🔄', 'Round robin schedules', 'Everyone plays everyone, with table numbers and a standings sheet to print.', '/tools/round-robin-generator', 'Make a schedule'],
-    ['🔨', 'Online Calcutta auctions', 'Run the Calcutta from everyone\'s phones with automatic payout math.', '/auctions', 'Start a Calcutta'],
     ['✅', 'Claim your listing', 'Already listed? Claim it to keep the details right and get the verified badge.', '/claim', 'Claim a listing']
   ];
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> <span>/</span> <span>For Tournament Directors</span></nav>
