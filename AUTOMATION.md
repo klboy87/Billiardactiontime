@@ -62,7 +62,7 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 - Quick check: `node --check src/blog.js src/activity.js src/app.js`.
 
 ## Learnings
-(Review 2026-12-09, adds to Dec 7 review. Dec 2-8 Facebook via Windsor, 36 posts, 0 link clicks all week; best Dec 4-8 post reached only 920. Facebook Nov 30-Dec 7 via Windsor, ~39 posts, all on Billiard Action Time 101659817843047; Billiardaction 849318714932168 returns no posts. Windsor lags ~1 day.)
+(Review 2026-12-11, adds to Dec 9 review. Dec 4-10 Facebook via Windsor: 31 posts on Billiard Action Time 101659817843047, 0 link clicks again; Billiardaction 849318714932168 has no posts. Best post of the week 920 reach; most posts under 300. Windsor lags ~1 day.)
 - BREAKOUTS were all Dec 1-3: long Efren/Strickland/Bustamante comeback or money "story" posts (Dec 1 Strickland 240K reach, 1,446 reactions, 109 comments; Dec 2 Bustamante Cardiff 85K / 319; Dec 3 IPT Reno $500K 49K / 371; Dec 2 World 8-Ball 13K / 116).
 - Since Dec 3 the same format has NOT repeated it: Dec 3 IPT King of the Hill 1.5K, Dec 4 Tokyo 909, Derby City 211-238, Hohmann $350K 354. Treat Dec 1-3 as a one-off viral spike. Do not assume every Efren story will travel; stop re-posting the same Efren comeback template daily.
 - What the breakouts shared: emotional human stakes (a dead daughter, a 4-0 deficit, a rival's meltdown) plus a big number in line one, not just a prize amount. Try new people/emotional arcs (Bustamante, Strickland, Sigel, Hohmann childhood or underdog stories) rather than another Efren tournament recap.
@@ -82,3 +82,7 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 - Never link or embed YouTube (channel removed Nov 30); text credit to Sharkstream is fine. No Instagram posting (owner stop).
 - Confirm image URLs return 200 on the live site before posting to Facebook.
 - Log every social post with type and slug; story posts still are not logged, so the review cannot tie them to a routine.
+- Dec 11 review: the whole week had no breakout. Dec 4-10 top reach: Efren Tokyo story 920, Efren/Dechaine shot clips 260-400, Hohmann $350K story 373. Reach of article-link posts: 13-33 (stop shot 13, vision center 16, pro-pool guide 25). Link posts are the worst post type; the shortest, plain "Tricky Rack For The Killer" clip got 301 reach and 28 post clicks, the only clicks seen. Short clips of a named star beat everything else; try more non-Efren clips (Filler, Hohmann, Sigel).
+- Since Dec 8 no new human-stakes story with a big number has been posted; the last breakouts were Dec 1-3. Post one NEW-person story a day again (not Efren every time, not Mosconi, not Pro Billiard Series results), with the money/score in line one.
+- Posts with hashtags only and no sentence ("Kick shot #efrenreyes #usapool", 48 reach) and Shot Line/app promos (17) do poorly. Always write at least one full sentence and end with a real question.
+- Article-share posts: cut to at most 1 every 2 days, link in the first comment. Articles are fed by search, not Facebook; keep 2 a day (Dec 9-11: 5 articles, all 200, in sitemap, 2,153 URLs, /version.json matches latest commit).
