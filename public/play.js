@@ -52,6 +52,13 @@ document.addEventListener('click', function (e) {
   var dayNo = Math.floor((Date.parse(today + 'T00:00:00Z') - Date.parse('2026-10-14T00:00:00Z')) / 864e5) + 1;
   var seeded = function (str) { var h = 1779033703 ^ str.length; for (var i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
     return function () { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; };
+  // Days in a row the daily challenge was played, counting back from today (or yesterday if not played yet today).
+  var dailyStreak = function () {
+    var d = new Date(), n = 0, key = function (x) { return 'bat-daily-' + x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); };
+    if (!store.get(key(d))) d.setDate(d.getDate() - 1);
+    while (n < 3650 && store.get(key(d))) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  };
   var rnd = Math.random, daily = function () { return level === 'daily'; }, roundLen = function () { return daily() ? 5 : 10; };
   var rules = function () { return LEVELS[daily() ? 'normal' : level]; };
   var bestKey = function () { return 'bat-aim-best-' + level; };
@@ -98,7 +105,7 @@ document.addEventListener('click', function (e) {
   function status() {
     var best = Number(store.get(bestKey()) || 0);
     var dl = daily() ? store.get('bat-daily-' + today) : null;
-    ui.status.textContent = (daily() ? 'Daily #' + dayNo + ' · ' : '') + 'Shot ' + Math.min(S.n + 1, roundLen()) + ' of ' + roundLen() + ' · Score ' + S.score + ' · Streak ' + S.streak + (daily() ? (dl ? ' · Today: ' + dl.split('|')[0] + '/5' : '') : ' · Best ' + best);
+    ui.status.textContent = (daily() ? 'Daily #' + dayNo + ' · ' : '') + 'Shot ' + Math.min(S.n + 1, roundLen()) + ' of ' + roundLen() + ' · Score ' + S.score + ' · Streak ' + S.streak + (daily() ? (dl ? ' · Today: ' + dl.split('|')[0] + '/5' : '') + (dailyStreak() > 1 ? ' · 🔥 ' + dailyStreak() + '-day streak' : '') : ' · Best ' + best);
   }
   function animate(from, to, e, ms, done) {
     var t0 = null;
@@ -139,8 +146,10 @@ document.addEventListener('click', function (e) {
       var prior = store.get('bat-daily-' + today), first = !prior;
       if (first) store.set('bat-daily-' + today, S.made + '|' + S.marks);
       var shown = first ? S.made + '|' + S.marks : prior;
-      var share = 'Billiard Action Time Daily Aim #' + dayNo + ' 🎯 ' + shown.split('|')[0] + '/5\n' + shown.split('|')[1] + '\n' + location.origin + '/play/aim-trainer';
+      var streak = dailyStreak();
+      var share = 'Billiard Action Time Daily Aim #' + dayNo + ' 🎯 ' + shown.split('|')[0] + '/5' + (streak > 1 ? ' 🔥' + streak + '-day streak' : '') + '\n' + shown.split('|')[1] + '\n' + location.origin + '/play/aim-trainer';
       ui.msg.innerHTML += '<div class="aim-final"><b>Daily challenge #' + dayNo + ': ' + S.made + ' of 5.</b> ' + S.marks + (first ? '' : ' <span class="muted">(Your first try today counts: ' + prior.split('|')[0] + '/5.)</span>') +
+        '<p class="aim-streak" style="margin:8px 0 0;font-weight:700">' + (streak > 1 ? '🔥 ' + streak + '-day streak! Come back tomorrow to make it ' + (streak + 1) + '.' : '🔥 Day 1 of your streak. Come back tomorrow to make it 2.') + '</p>' +
         '<p style="margin:8px 0 0">New shots tomorrow. <button type="button" data-share-daily style="padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;font-size:15px">Copy result to share</button> <a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(location.origin + '/play/aim-trainer') + '">Share on Facebook</a></p></div>' + '<p class="muted" style="margin:8px 0 0">🎱 Ready for the real thing? <a href="/tonight/">Tournaments tonight</a> · <a href="/near">near you</a></p>';
       var sb = ui.msg.querySelector('[data-share-daily]');
       sb.addEventListener('click', function () { if (navigator.clipboard) navigator.clipboard.writeText(share).then(function () { sb.textContent = 'Copied!'; }, function () { sb.textContent = 'Copy failed'; }); });

@@ -223,6 +223,7 @@
           <p style="margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center">${new Date() < new Date('2026-12-01T08:00:00Z') ? '<a class="btn btn-gold" href="/mosconi-cup-2026">🏆 Mosconi Cup Nov 27–30: Teams &amp; How to Watch</a>' : ''}<a class="btn btn-gold" href="/tonight/" id="tonightBtn">🌙 Tournaments Tonight</a><a class="btn btn-gold" href="/this-weekend/">🔥 This Weekend →</a></p>
         </div>
       </section>
+      <section data-near-me hidden></section>
       <p class="muted" style="text-align:center;margin:10px 0 0">🎱 New to pool? <a href="/learn-pool/"><b>Start here → Learn Pool</b></a></p>
       <section class="subtop home-sub" id="homeSub"><div class="subtop-in"><p class="subtop-txt"><b>📬 Never miss a tournament.</b> <span>Get a daily pool tip and the best tournaments near you by email. Free, unsubscribe any time.</span></p>
         <form class="sub-form subtop-form" id="homeSubForm"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-green btn-sm" type="submit">Sign up</button></form><p class="sub-msg" id="homeSubMsg" aria-live="polite"></p></div></section>
@@ -281,6 +282,7 @@
 
     homeMoneySpot();
     if (window.batWireInvite) window.batWireInvite();
+    if (window.batNearMe) window.batNearMe();
     (() => {   // home email signup: one step, remembered so subscribers don't see it again
       const box = document.getElementById('homeSub'), form = document.getElementById('homeSubForm'), msg = document.getElementById('homeSubMsg');
       try { if (localStorage.getItem('bat_subscribed')) { box.hidden = true; return; } } catch {}
@@ -1086,6 +1088,18 @@
         <table class="t"><thead><tr><th>Day</th><th></th><th style="text-align:right">People</th></tr></thead><tbody>${barRows(x.daily.slice().reverse().map(d => ({ ...d, label: dayLabel(d.day) })), 'label', 'people')}</tbody></table>
         ${x.pages.length ? `<p class="muted" style="margin:8px 0 4px;font-size:.85em">Pages they clicked from (last ${sc.days} days):</p><table class="t"><tbody>${barRows(x.pages, 'page', 'people')}</tbody></table>` : ''}`).join('')
         : `<p class="muted">No clicks yet. Every click on the BridgeMates banner and on Amazon gear links is counted here from now on (one person counts once a day; bots are ignored).</p>`}`;
+    // How long people stay (from public/engage.js), real visitors only.
+    const en = pv.engage || null;
+    const secs = n => n >= 60 ? Math.floor(n / 60) + 'm ' + String(n % 60).padStart(2, '0') + 's' : n + 's';
+    const pageName = pg => pg === '/' ? 'Home page' : pg;
+    const engageHtml = en ? `
+      <h2>⏱️ How Long People Stay <span class="muted" style="font-size:.7em;font-weight:400">real visitors only${en.since ? ', counting since ' + esc(en.since) : ''}</span></h2>
+      <table class="t"><thead><tr><th></th><th style="text-align:right">Visitors</th><th style="text-align:right">Avg time on site</th><th style="text-align:right">Pages per visit</th><th style="text-align:right">Viewed 2+ pages</th></tr></thead><tbody>
+        ${[['Today', en.today], ['Last 7 days', en.week], ['Last 30 days', en.month]].map(([l, v]) => `<tr><td><b>${l}</b></td><td style="text-align:right">${v.visitors}</td><td style="text-align:right"><b>${secs(v.avgSeconds)}</b></td><td style="text-align:right">${v.pagesPerVisit}</td><td style="text-align:right">${v.morePagesPct}%</td></tr>`).join('')}
+      </tbody></table>
+      ${en.pages.length ? `<h3 style="margin:14px 0 6px">Pages people stay on longest <span class="muted" style="font-size:.75em;font-weight:400">last 30 days, 5+ visitors</span></h3><table class="t"><thead><tr><th>Page</th><th style="text-align:right">Visitors</th><th style="text-align:right">Avg time</th></tr></thead><tbody>${en.pages.map(r => `<tr><td style="word-break:break-all">${esc(pageName(r.page))}</td><td style="text-align:right">${r.visitors}</td><td style="text-align:right">${secs(r.avgSeconds)}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${en.exits.length ? `<h3 style="margin:14px 0 6px">Pages people leave from most <span class="muted" style="font-size:.75em;font-weight:400">last 30 days</span></h3><table class="t"><thead><tr><th>Page</th><th style="text-align:right">Left from here</th><th style="text-align:right">Of visitors on it</th></tr></thead><tbody>${en.exits.map(r => `<tr><td style="word-break:break-all">${esc(pageName(r.page))}</td><td style="text-align:right">${r.exits}</td><td style="text-align:right">${r.exitPct}%</td></tr>`).join('')}</tbody></table>` : ''}
+      <p class="muted" style="font-size:.85em">Time only counts while the page is open on screen. "Viewed 2+ pages" is the share of visitors who clicked on to a second page; higher is better. Bots and cloud networks are left out.${!en.month.visitors ? ' Numbers start showing as people visit.' : ''}</p>` : '';
     // Shot Line app: banner clicks and invite sign-ups, kept apart from sponsors and from the daily email list.
     const sl = pv.shotLine || null;
     const spotNames = { home: 'Home page box', 'invite-page': 'Invite page (/shot-line)', other: 'Other' };
@@ -1157,6 +1171,7 @@
         <div class="stat"><strong>${pv.monthly}</strong><span>Last 30 Days</span></div>
         <div class="stat"><strong>${pv.total}</strong><span>All-Time</span></div>
       </div>
+      ${engageHtml}
       ${shotLineHtml}
       ${trafficHtml}
       <h2>Listings</h2>
@@ -3025,6 +3040,7 @@
     const { pathPart, params, segs } = parseHash();
     window.scrollTo(0, 0);
     trackPage(pathPart);
+    try { window.dispatchEvent(new Event('bat:route')); } catch {}
     const shorts = document.getElementById('homeShorts');
     if (shorts) shorts.hidden = !(segs.length === 0 || pathPart === '/');
     // exact match first
