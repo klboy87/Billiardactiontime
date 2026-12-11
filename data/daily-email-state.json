@@ -147,7 +147,9 @@
     "pool-position-play",
     "pool-tournament-etiquette",
     "how-to-practice-pool-alone",
-    "pool-table-sizes"
+    "pool-table-sizes",
+    "pool-pre-shot-routine",
+    "find-pool-tournaments-near-you"
   ],
   "log": [
     {
@@ -302,6 +304,13 @@
       "picks": [
         "how-to-practice-pool-alone",
         "pool-table-sizes"
+      ]
+    },
+    {
+      "date": "2026-12-11",
+      "picks": [
+        "pool-pre-shot-routine",
+        "find-pool-tournaments-near-you"
       ]
     }
   ]
