@@ -228,7 +228,6 @@
       <section class="subtop home-sub" id="homeSub"><div class="subtop-in"><p class="subtop-txt"><b>📬 Never miss a tournament.</b> <span>Get a daily pool tip and the best tournaments near you by email. Free, unsubscribe any time.</span></p>
         <form class="sub-form subtop-form" id="homeSubForm"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-green btn-sm" type="submit">Sign up</button></form><p class="sub-msg" id="homeSubMsg" aria-live="polite"></p></div></section>
       <p class="muted" style="text-align:center;margin:10px 0 0">📬 Want real mail? <a href="/mail-club"><b>Get our monthly recap letter in your mailbox →</b></a></p>
-      <div id="mmSpot"></div>
       <section class="sec tiles">
         <a class="tile t-blue" href="#/search"><div class="ic">🔍</div><h3>Find a Tournament</h3></a>
         <a class="tile t-orange" href="#/calendar"><div class="ic">📅</div><h3>Find by Date</h3></a>
@@ -236,7 +235,6 @@
         <button class="tile t-purple" id="homeFlyerBtn" type="button"><div class="ic">📷</div><h3>Scan a Flyer</h3></button>
         <a class="tile t-green" href="#/post"><span class="free">FREE</span><div class="ic">➕</div><h3>Post a Tournament</h3></a>
         <a class="tile t-gold" href="/tournament-results"><span class="free">NEW</span><div class="ic">🏆</div><h3>Tournament Results</h3></a>
-        <a class="tile t-money" href="#/money"><span class="free">NEW</span><div class="ic">💰</div><h3>Money Matches</h3></a>
         <a class="tile t-blue" href="/pool-halls/"><span class="free">NEW</span><div class="ic">🏠</div><h3>Pool Halls</h3></a>
       </section>
       <input type="file" id="homeFlyerInput" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none">
@@ -280,7 +278,6 @@
         </div>
       </section>`;
 
-    homeMoneySpot();
     if (window.batWireInvite) window.batWireInvite();
     if (window.batNearMe) window.batNearMe();
     (() => {   // home email signup: one step, remembered so subscribers don't see it again
@@ -2055,7 +2052,8 @@
       } catch (err) { msg.innerHTML = errorBox(err.message); btn.disabled = false; }
     });
   }
-  routes['/money'] = async (params, id) => (id === 'new' ? moneyPostForm(params) : moneyList(params));
+  // Money Matches were retired (Dec 2026): old links land on the home page.
+  routes['/money'] = async () => { location.replace('/'); };
 
   // Admin: approve, feature, enter the final score, edit, delete (archive), repost, delete forever.
   function moneyAdminHtml(list) {
@@ -3075,7 +3073,6 @@
   });
 
   memberSince();
-  moneyTicker();
   window.addEventListener('hashchange', render);
   window.addEventListener('popstate', render);
   // Same-page navigation for links to the app's own sections: no full reload, just draw the new page.

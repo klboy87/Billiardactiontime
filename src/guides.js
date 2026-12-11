@@ -447,7 +447,7 @@ export function aboutPage(cfg) {
   <ul>
   <li><b>Tournament listings, updated every day.</b> We gather events from tournament directors, pool rooms, public tournament calendars and players' submissions, check them for duplicates and mistakes, and organize them by state, city, game and date.</li>
   <li><b>This weekend's tournaments.</b> One page per state that always shows the coming weekend.</li>
-  <li><b>Free tools for directors and players:</b> <a href="/post">free tournament posting</a> with share graphics, a <a href="/scan">flyer scanner</a> and the <a href="/money-matches/">Money Match</a> board.</li>
+  <li><b>Free tools for directors and players:</b> <a href="/post">free tournament posting</a> with share graphics and a <a href="/scan">flyer scanner</a>.</li>
   <li><b><a href="/guides/">Guides</a></b> on game rules, brackets, payouts, handicaps and running a tournament.</li>
   </ul>
   <h2>Accuracy</h2>

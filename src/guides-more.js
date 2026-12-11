@@ -474,7 +474,7 @@ export const MORE_GUIDES = [
 <li>Pay right away when you lose. Your reputation is worth more than any one game.</li>
 <li>Play within your budget. A game you can't afford to lose is a game you'll play badly.</li>
 </ul>
-<p>Looking for a game? See the <a href="/money-matches/">money matches</a> board, and learn the lingo in the <a href="/guides/pool-terms-glossary">pool glossary</a>.</p>`
+<p>Learn the lingo in the <a href="/guides/pool-terms-glossary">pool glossary</a>.</p>`
   },
   {
     slug: 'how-to-rack-pool-balls', title: 'How to Rack Pool Balls: 8-Ball, 9-Ball and 10-Ball (With Diagrams)',
@@ -1475,7 +1475,7 @@ ${table({ balls: [1, 2, 3, 4, 5, 6, 7, 8].map((n, i) => ({ x: 0.6 + i * 0.95, y:
 <li><b>Don't chase losses.</b> "Double or nothing" is how a small loss becomes a big one.</li>
 </ol>
 <h2>The better way to play for money</h2>
-<p>If you like playing for something, local tournaments are the fair way to do it: everyone pays the same entry, the bracket is public, and the best player on the day wins the pot. <a href="/tonight/">Find a tournament tonight</a>, or see the <a href="/money-matches/">money match board</a> for posted, public challenge matches. For the Hollywood version, watch our <a href="/guides/best-pool-movies">best pool movies</a>.</p>`
+<p>If you like playing for something, local tournaments are the fair way to do it: everyone pays the same entry, the bracket is public, and the best player on the day wins the pot. <a href="/tonight/">Find a tournament tonight</a>. For the Hollywood version, watch our <a href="/guides/best-pool-movies">best pool movies</a>.</p>`
   },
   {
     slug: 'pool-glove', title: 'Do You Need a Pool Glove? What They Do and How to Pick One',
