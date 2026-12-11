@@ -5,6 +5,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import * as D from './db.js';
+import { STATE_NAMES } from './normalize.js';
 import { GAMES, TABLE_SIZES, normalizeState, parseDate, parseTime, parseMoney, parseInteger, clean, detectLevel, zip5 } from './normalize.js';
 import { safeUrl } from './mapping.js';
 import { ingest, runSync } from './sync.js';
@@ -177,6 +178,8 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
   }
   // Visitor locations (country, state) waiting to be saved; geoSeen avoids looking up the same visitor twice.
   const pendingGeo = new Map(), geoSeen = new Set();
+  // Time on site (from /api/engage), added up in memory and saved with the other counts.
+  const pendingEngage = new Map();
   function noteGeo(req, day, visitor) {   // location once per visitor per day
     const vk = day + '|' + visitor;
     if (!geo || geoSeen.has(vk) || pendingGeo.size >= 50_000) return;
@@ -208,6 +211,11 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     } catch { return null; }
   }
   function flushPageviews() {
+    if (pendingEngage.size) {
+      const e = [...pendingEngage.values()];
+      pendingEngage.clear();
+      try { D.recordPageTimeBulk(db, e); } catch (err) { log('time-on-site flush failed: ' + (err.message || err)); }
+    }
     if (pendingGeo.size) {
       const g = [...pendingGeo.values()];
       pendingGeo.clear();
@@ -310,6 +318,38 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         } catch (e) { console.warn('outbound click not recorded:', e.message); }
       }
       return send(req, res, 204, '');
+    }
+    // Time on page (public/engage.js sends this when a page is left or hidden). Bots and cloud networks are ignored.
+    if (m === 'POST' && p === '/api/engage') {
+      const b = await readJson(req, 2000).catch(() => null);
+      const page = typeof b?.page === 'string' ? b.page.replace(/[?].*$/, '').replace(/[^\w\/#.-]/g, '').slice(0, 80) : '';
+      const ms = Math.max(0, Math.min(Number(b?.ms) || 0, 30 * 60_000));
+      if (page && page.startsWith('/') && !isBot(req.headers['user-agent']) && pendingEngage.size < 50_000) {
+        const loc = geo ? geo.locate(clientIp(req)) : null;
+        if (!loc?.hosting) {
+          const day = D.todayIso(), visitor = visitorId(req, day), k = day + '|' + visitor + '|' + page;
+          const e = pendingEngage.get(k) || { day, visitor, page, ms: 0, views: 0, last: 0 };
+          e.ms += Math.round(ms); e.views += b.view ? 1 : 0; e.last = Date.now();
+          pendingEngage.set(k, e);
+        }
+      }
+      return send(req, res, 204, '');
+    }
+    // Upcoming tournaments in the visitor's own state (from their location), for the "near you" boxes.
+    if (m === 'GET' && p === '/api/near-me') {
+      const loc = geo ? geo.locate(clientIp(req)) : null;
+      const st = loc && loc.country === 'US' && !loc.hosting ? Object.keys(STATE_NAMES).find(c => STATE_NAMES[c] === loc.region) : null;
+      if (!st) return json(req, res, 200, { state: null }, { 'Cache-Control': 'private, no-store' });
+      const today = D.todayIso(), end = new Date(Date.parse(today + 'T00:00:00Z') + 7 * 864e5).toISOString().slice(0, 10);
+      const all = SEO.listedTournaments(db).filter(t => t.venue.state === st && t.date >= today && t.date <= end)
+        .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || '')));
+      let results = [];
+      try { results = TR.listPublic(db, { state: st, limit: 3 }).results.map(r => ({ name: r.name, venue: r.venue, city: r.city, date: r.date, winner: r.places[0]?.name || '' })); } catch {}
+      return json(req, res, 200, {
+        state: st, stateName: STATE_NAMES[st], count: all.length, tonight: all.filter(t => t.date === today).length,
+        tournaments: all.slice(0, 6).map(t => ({ name: t.name, date: t.date, time: t.time || null, game: t.game || null, venue: t.venue.name, city: t.venue.city, path: SEO.tournamentPath(db, t) })),
+        statePath: SEO.legacyStatePath(st), tonightPath: SEO.tonightPath(st), results
+      }, { 'Cache-Control': 'private, no-store' });
     }
     if (m === 'POST' && p === '/api/track') {
       const b = await readJson(req, 4000).catch(() => null);
@@ -763,7 +803,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         flushPageviews();
         const traffic = D.visitBreakdown(db);
         traffic.pages = traffic.pages.map(r => ({ ...r, label: PAGES[r.page] || r.page }));
-        return json(req, res, 200, { ...D.pageviewCounts(db), traffic, sponsorClicks: D.sponsorClickStats(db), shotLine: D.shotLineStats(db), geo: { ...D.visitGeoStats(db), ready: !!geo?.ready?.() } });
+        return json(req, res, 200, { ...D.pageviewCounts(db), traffic, sponsorClicks: D.sponsorClickStats(db), shotLine: D.shotLineStats(db), engage: D.engagementStats(db), geo: { ...D.visitGeoStats(db), ready: !!geo?.ready?.() } });
       }
       if (m === 'POST' && p === '/api/admin/shotline-invites/remove') {
         const b = (await readJson(req)) || {};

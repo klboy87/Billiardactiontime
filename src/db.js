@@ -126,6 +126,13 @@ CREATE TABLE IF NOT EXISTS visit_geo (
   PRIMARY KEY (day, visitor)
 );
 CREATE INDEX IF NOT EXISTS idx_visit_geo_day ON visit_geo(day);
+-- Time on site: visible time and page views per visitor per page per day (from public/engage.js).
+-- last_at (ms) tells which page was the visitor's last that day (their exit page).
+CREATE TABLE IF NOT EXISTS page_time (
+  day TEXT NOT NULL, visitor TEXT NOT NULL, page TEXT NOT NULL, ms INTEGER NOT NULL DEFAULT 0, views INTEGER NOT NULL DEFAULT 0, last_at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, visitor, page)
+);
+CREATE INDEX IF NOT EXISTS idx_page_time_day ON page_time(day);
 CREATE TABLE IF NOT EXISTS shotline_invites (
   email TEXT PRIMARY KEY, spot TEXT, visitor TEXT, day TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -524,6 +531,36 @@ export function visitGeoStats(db, { todayStr = todayIso() } = {}) {
   // Cloud/hosting networks seen in the last 30 days (the bots that were filtered out), for transparency.
   const cloudOrgs = db.prepare(`SELECT org, COUNT(*) n FROM visit_geo WHERE day >= ? AND hosting = 1 GROUP BY org ORDER BY n DESC LIMIT 8`).all(ranges.month).map(r => ({ org: r.org, count: Number(r.n) }));
   return { totals, cloudOrgs, countries: group('country_name', 'country IS NOT NULL').slice(0, 40), states: group('region', "country = 'US' AND region IS NOT NULL").slice(0, 60), since: first };
+}
+export function recordPageTimeBulk(db, entries) {
+  if (!entries.length) return;
+  tx(db, () => {
+    const stmt = db.prepare(`INSERT INTO page_time (day, visitor, page, ms, views, last_at) VALUES (?,?,?,?,?,?)
+      ON CONFLICT(day, visitor, page) DO UPDATE SET ms = ms + excluded.ms, views = views + excluded.views, last_at = MAX(last_at, excluded.last_at)`);
+    for (const e of entries) stmt.run(e.day, e.visitor, e.page, e.ms, e.views, e.last);
+  });
+}
+// How long people stay, for the admin dashboard.
+export function engagementStats(db, { todayStr = todayIso() } = {}) {
+  const daysAgo = n => { const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  const ranges = { today: todayStr, week: daysAgo(6), month: daysAgo(29) };
+  const out = {};
+  for (const [k, from] of Object.entries(ranges)) {
+    const r = db.prepare(`SELECT COUNT(*) visitors, COALESCE(SUM(ms), 0) ms, COALESCE(SUM(views), 0) views, COALESCE(SUM(views >= 2), 0) multi
+      FROM (SELECT day, visitor, SUM(ms) ms, SUM(views) views FROM page_time WHERE day >= ? GROUP BY day, visitor)`).get(from);
+    const v = Number(r.visitors);
+    out[k] = { visitors: v, avgSeconds: v ? Math.round(Number(r.ms) / v / 1000) : 0, pagesPerVisit: v ? Math.round(Number(r.views) / v * 10) / 10 : 0, morePagesPct: v ? Math.round(Number(r.multi) * 100 / v) : 0 };
+  }
+  const from = ranges.month;
+  // Pages people stay on longest (at least 5 visitors), and the pages they most often leave from.
+  const pages = db.prepare(`SELECT page, COUNT(*) visitors, SUM(ms) ms FROM page_time WHERE day >= ? GROUP BY page HAVING COUNT(*) >= 5 ORDER BY SUM(ms) * 1.0 / COUNT(*) DESC LIMIT 12`).all(from)
+    .map(r => ({ page: r.page, visitors: Number(r.visitors), avgSeconds: Math.round(Number(r.ms) / Number(r.visitors) / 1000) }));
+  const exits = db.prepare(`WITH last AS (SELECT p.day, p.visitor, p.page FROM page_time p JOIN (SELECT day, visitor, MAX(last_at) m FROM page_time WHERE day >= ? GROUP BY day, visitor) x
+      ON x.day = p.day AND x.visitor = p.visitor AND x.m = p.last_at)
+    SELECT l.page, COUNT(*) exits, (SELECT COUNT(*) FROM page_time q WHERE q.page = l.page AND q.day >= ?) visitors FROM last l GROUP BY l.page HAVING visitors >= 5 ORDER BY exits DESC LIMIT 12`).all(from, from)
+    .map(r => ({ page: r.page, exits: Number(r.exits), visitors: Number(r.visitors), exitPct: Math.round(Number(r.exits) * 100 / Number(r.visitors)) }));
+  const since = db.prepare(`SELECT MIN(day) d FROM page_time`).get().d || null;
+  return { ...out, pages, exits, since };
 }
 export function recordVisitsBulk(db, entries) {
   if (!entries.length) return;

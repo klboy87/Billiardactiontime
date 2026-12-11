@@ -5,6 +5,7 @@ import { FONT_LINKS, socialLinksHtml, mosconiPickCardHtml } from './social.js';
 import * as D from './db.js';
 import { sponsorBannerHtml } from './sponsor.js';
 import { STATE_NAMES, slugify } from './normalize.js';
+import * as TR from './tresults.js';
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const GAME_SLUGS = { '9-Ball': '9-ball', '8-Ball': '8-ball', '10-Ball': '10-ball', 'One Pocket': 'one-pocket', Banks: 'banks', 'Straight Pool': 'straight-pool', 'Scotch Doubles': 'scotch-doubles' };
@@ -213,7 +214,7 @@ export function layout(cfg, { title, description, path, body, jsonld = [], noind
 <meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(ogImage || cfg.publicUrl + '/og.jpg')}">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(title)}"><meta name="twitter:image" content="${esc(ogImage || cfg.publicUrl + '/og.jpg')}">
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#144b2e"><meta name="google-site-verification" content="F6vvC84HY3rKsPU5LJiV4iqizZZBLCG8Rnp3LbGS8NQ">
-${FONT_LINKS}<link rel="stylesheet" href="/styles.css"><link rel="alternate" type="application/rss+xml" title="New pool tournaments" href="/feed.xml">${ld}<script src="/share.js" defer></script><script src="/email-popup.js" defer></script><script src="/track-out.js" defer></script>${scripts.map(src => `<script src="${esc(src)}" defer></script>`).join('')}${adsHead(cfg)}</head>
+${FONT_LINKS}<link rel="stylesheet" href="/styles.css"><link rel="alternate" type="application/rss+xml" title="New pool tournaments" href="/feed.xml">${ld}<script src="/share.js" defer></script><script src="/email-popup.js" defer></script><script src="/track-out.js" defer></script><script src="/engage.js" defer></script>${scripts.map(src => `<script src="${esc(src)}" defer></script>`).join('')}${adsHead(cfg)}</head>
 <body><a class="skip-link" href="#main">Skip to content</a><header class="hdr"><div class="wrap hdr-in"><a class="logo" href="/"><span>Billiard <em>Action</em> Time</span></a>
 <details class="mnav"><summary aria-label="Menu">☰</summary><div class="mnav-panel">
 <form action="/search" method="get" role="search" class="mnav-search"><input type="search" name="q" placeholder="Search city, room, game…" aria-label="Search tournaments"><button type="submit">Search</button></form>
@@ -224,7 +225,7 @@ ${socialLinksHtml('social-links mnav-social')}</div></details>
 ${sponsorBannerHtml()}
 <section class="subtop" data-sub-top aria-label="Email signup"><div class="wrap subtop-in"><p class="subtop-txt"><b>📬 Never miss a tournament.</b> <span>Get a daily pool tip and the best tournaments near you by email. Free.</span></p>
 <form class="sub-form subtop-form" data-sub action="/alerts" method="get"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-green btn-sm" type="submit">Sign up</button></form><p class="sub-msg" aria-live="polite"></p></div></section>
-<main id="main" class="wrap page seo">${body}${ALERT_CTA}${supportStrip(cfg)}</main>
+<main id="main" class="wrap page seo">${body}${/^\/(blog|guides|play|tools|learn-pool|gear|trick-shots)\/./.test(path) ? '<section data-near-me hidden class="sec"></section>' : ''}${ALERT_CTA}${supportStrip(cfg)}</main>
 ${footer(cfg)}</body></html>`;
 }
 // Voluntary ways to back the site: a tip page and a merch store. Each shows only once its link is set.
@@ -387,7 +388,8 @@ export function tournamentPage(db, cfg, t) {
     <div class="actbar"><a class="btn btn-out" href="${esc(maps)}" rel="noopener" target="_blank">Directions</a>
       ${t.registrationUrl ? `<a class="btn btn-blue" href="${esc(t.registrationUrl)}" rel="noopener nofollow" target="_blank">Register</a>` : ''}
       ${t.website ? `<a class="btn btn-out" href="${esc(t.website)}" rel="noopener nofollow" target="_blank">Website</a>` : ''}
-      <a class="btn btn-green" href="/#/t/${t.id}">Save / Share in the App</a>${ended ? '' : (() => { const n = D.goingCount(db, t.id); return `<button type="button" class="btn btn-out going-btn" data-going="${t.id}" data-count="${n}">👍 I'm going${n ? ` · ${n}` : ''}</button>`; })()}</div>
+      <button type="button" class="btn btn-green" data-save-t="${t.id}" hidden>☆ Save</button><a class="btn btn-out" href="/#/t/${t.id}">Open in the App</a>${ended ? '' : (() => { const n = D.goingCount(db, t.id); return `<button type="button" class="btn btn-out going-btn" data-going="${t.id}" data-count="${n}">👍 I'm going${n ? ` · ${n}` : ''}</button>`; })()}</div>
+    <p class="save-note muted" hidden style="font-size:13.5px;margin:6px 0 0">⭐ Saved on this phone. See all your saved tournaments in <a href="/account">My Account</a>.</p>
     ${ended ? '' : `<div class="actbar cal-bar" style="margin-top:8px"><span class="muted" style="align-self:center;font-size:14px">Add to calendar:</span><a class="btn btn-out" href="${esc(googleCalUrl(cfg, db, t))}" rel="noopener nofollow" target="_blank">Google</a><a class="btn btn-out" href="/t/${t.id}/event.ics" rel="nofollow" download>Apple / Outlook (.ics)</a></div><p class="muted" style="font-size:13.5px;margin:6px 0 0">Go every week? <a href="${venuePath(db, v)}">Subscribe to all tournaments at ${esc(v.name)}</a>.</p>`}
     ${t.hasFlyer ? `<img class="previewimg" src="/api/tournaments/${t.id}/flyer" alt="Flyer for ${esc(t.name)}" loading="lazy"><p class="muted" style="font-size:13.5px;margin:6px 0 0">Not sure what it all means? <a href="/guides/how-to-read-a-tournament-flyer">How to read a tournament flyer</a>.</p>` : ''}
     ${t.notes && !/^source:/i.test(t.notes) ? `<p style="margin-top:12px">${esc(t.notes.replace(/\s*Source:.*$/i, ''))}</p>` : ''}
@@ -407,6 +409,11 @@ export function tournamentPage(db, cfg, t) {
   })()}
   ${sameCity.length ? `<section class="sec seo-sec"><h2>More pool tournaments in ${esc(v.city)}</h2><ul class="seo-list">${mini(sameCity)}</ul><a href="${facetPath({ state: v.state, city: v.city })}">All ${esc(v.city)} tournaments →</a></section>` : ''}
   ${sameGameState.length ? `<section class="sec seo-sec"><h2>${esc(g)} tournaments elsewhere in ${esc(STATE_NAMES[v.state] || v.state)}</h2><ul class="seo-list">${mini(sameGameState)}</ul><a href="${facetPath({ state: v.state, game: t.game })}">All ${esc(g)} tournaments in ${esc(STATE_NAMES[v.state] || v.state)} →</a></section>` : ''}
+  ${(() => {   // recent results from this state, so players see who's been winning nearby
+    let res = [];
+    try { res = TR.listPublic(db, { state: v.state, limit: 4 }).results; } catch {}
+    return res.length ? `<section class="sec seo-sec"><h2>🏆 Recent results in ${esc(STATE_NAMES[v.state] || v.state)}</h2><ul class="seo-list">${res.map(r => `<li><a href="/tournament-results?state=${esc(v.state)}">${esc(r.name)}</a> <span class="muted">· ${esc(shortDate(r.date))} · ${esc(r.venue)}, ${esc(r.city)}${r.places[0] ? ' · won by ' + esc(r.places[0].name) : ''}</span></li>`).join('')}</ul><a href="/tournament-results?state=${esc(v.state)}">All ${esc(STATE_NAMES[v.state] || v.state)} results →</a> · <a href="${esc(postResultsHref(v))}">Post a result</a></section>` : '';
+  })()}
   <section class="sec seo-sec"><div class="chips">
     <a class="chip" href="${facetPath({ state: v.state })}">${esc(STATE_NAMES[v.state] || v.state)} tournaments</a>
     <a class="chip" href="${facetPath({ state: v.state, city: v.city })}">${esc(v.city)} tournaments</a>
