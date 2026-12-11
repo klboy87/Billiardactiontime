@@ -1524,13 +1524,6 @@ export function Session({
             <button className="shutter" type="button" data-testid="shutter" aria-label="Capture the table" onClick={beginShutter} />
           </div>
         ) : null}
-        {showRetake ? (
-          <div className="capture-stack">
-            <button className="retake-btn" type="button" data-testid="retake" onClick={() => void retake()}>
-              Retake
-            </button>
-          </div>
-        ) : null}
       </div>
       <Panel
         calibrated={calibrated}
@@ -1625,6 +1618,7 @@ export function Session({
         onTimer={chooseTimer}
         liveTrack={liveTrack}
         onLiveTrack={toggleTrack}
+        onRetake={showRetake ? () => void retake() : undefined}
         recording={recording}
         recordSeconds={recordSeconds}
         onRecord={toggleRecord}
