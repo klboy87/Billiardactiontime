@@ -478,7 +478,8 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
 
     // ---- Live / Calcutta auctions ----
     if (m === 'GET' && p === '/api/auctions') return json(req, res, 200, { auctions: A.listedAuctions(db) }, { 'Cache-Control': 'no-cache' });
-    if (m === 'POST' && p === '/api/auctions') {
+    if (m === 'POST' && p === '/api/auctions') return json(req, res, 410, { error: 'Calcutta auctions have been retired.' });
+    if (false) {
       if (limited(clientIp(req) + ':auction')) return json(req, res, 429, { error: 'Too many auctions created. Try again in an hour.' });
       const v = A.validateAuction(await readJson(req, 50_000));
       if (v.error) return json(req, res, 400, { error: v.error });
@@ -577,7 +578,8 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
 
     // ---- Match Finder ----
     if (m === 'GET' && p === '/api/matches') return json(req, res, 200, { posts: M.listOpen(db) }, { 'Cache-Control': 'no-store' });
-    if (m === 'POST' && p === '/api/matches') {
+    if (m === 'POST' && p === '/api/matches') return json(req, res, 410, { error: 'Match Finder has been retired.' });
+    if (false) {
       if (limitedBy(joinHits, clientIp(req) + ':match', 6, 3_600_000)) return json(req, res, 429, { error: 'Too many posts. Try again in an hour.' });
       const v = M.validatePost(await readJson(req, 10_000));
       if (v.error) return json(req, res, 400, { error: v.error });
@@ -876,6 +878,8 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     // Links built from a missing value ("…/null", "…/undefined") were being crawled: send them to the page above.
     if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^(.*?)\/(?:null|undefined)\/?$/))) return moved(x[1] === '/tournament' ? '/tournaments/' : x[1] || '/');
     if ((m === 'GET' || m === 'HEAD') && (p === '/tournament' || p === '/tournament/')) return moved('/tournaments/');
+    // Match Finder and Calcutta auctions were retired (Dec 2026): send old links and search results home.
+    if ((m === 'GET' || m === 'HEAD') && /^\/(?:matches|auctions|match\/\d+|a\/[A-Za-z0-9]{4,10})\/?$/.test(p)) return moved('/');
     if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/gear\/([a-z0-9-]{3,60})\/?$/))) { SEO.ensureFooter(db); const out = GR.buyingPage(cfg, x[1]); if (!out) return notFoundPage(); trackVisit(req, 'gear'); return html(200, out); }
     if ((m === 'GET' || m === 'HEAD') && (p === GIFT_GUIDE_PATH || p === GIFT_GUIDE_PATH + '/')) { if (p !== GIFT_GUIDE_PATH) return moved(GIFT_GUIDE_PATH); SEO.ensureFooter(db); trackVisit(req, 'gear'); return html(200, giftGuidePage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (p === '/gear' || p === '/gear/')) { if (p === '/gear') return moved('/gear/'); SEO.ensureFooter(db); trackVisit(req, 'gear'); return html(200, GR.gearPage(cfg)); }

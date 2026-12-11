@@ -235,8 +235,6 @@
         <button class="tile t-purple" id="homeFlyerBtn" type="button"><div class="ic">📷</div><h3>Scan a Flyer</h3></button>
         <a class="tile t-green" href="#/post"><span class="free">FREE</span><div class="ic">➕</div><h3>Post a Tournament</h3></a>
         <a class="tile t-gold" href="/tournament-results"><span class="free">NEW</span><div class="ic">🏆</div><h3>Tournament Results</h3></a>
-        <a class="tile t-red" href="#/auctions"><span class="free">NEW</span><div class="ic">🔨</div><h3>Calcutta Auctions</h3></a>
-        <a class="tile t-teal" href="#/matches"><span class="free">NEW</span><div class="ic">🎯</div><h3>Match Finder</h3></a>
         <a class="tile t-money" href="#/money"><span class="free">NEW</span><div class="ic">💰</div><h3>Money Matches</h3></a>
         <a class="tile t-blue" href="/pool-halls/"><span class="free">NEW</span><div class="ic">🏠</div><h3>Pool Halls</h3></a>
       </section>
@@ -2400,7 +2398,8 @@
     if (params.get('c')) document.getElementById('comments').scrollIntoView({ block: 'start' });
   }
 
-  routes['/matches'] = async (params, id) => (id === 'new' ? matchPostForm() : id && /^\d+$/.test(id) ? matchDetail(params, id) : matchBoard(params));
+  // Match Finder was retired (Dec 2026): old links land on the home page.
+  routes['/matches'] = async () => { location.replace('/'); };
 
   // ------------------------------------------------------------ CALCUTTA / LIVE AUCTIONS
   // Records only, like the Staking Board: the site never takes, holds or pays out money.
@@ -2816,8 +2815,8 @@
   }
   const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
 
-  routes['/auctions'] = async (params, id) => (id === 'new' ? auctionCreate() : auctionsHome());
-  routes['/a'] = async (params, code) => (code ? auctionRoom(params, code) : auctionsHome());
+  // Calcutta auctions were retired (Dec 2026): old links land on the home page.
+  routes['/auctions'] = routes['/a'] = async () => { location.replace('/'); };
 
   routes['/account'] = async () => {
     const since = memberSince();
@@ -2991,7 +2990,7 @@
   // -------------------------------------------------------------- router
   // Sections also live at real addresses (/calendar, /matches, …) so search engines can list them.
   // A "#/…" link still wins when present; otherwise the address itself picks the page.
-  const APP_PATHS = new Set(['search', 'calendar', 'games', 'venues', 'near', 'results', 'matches', 'stakes', 'tournament-results', 'auctions', 'post', 'scan', 'alerts', 'newsletter', 'scout', 'account', 'claim', 'report']);
+  const APP_PATHS = new Set(['search', 'calendar', 'games', 'venues', 'near', 'results', 'stakes', 'tournament-results', 'post', 'scan', 'alerts', 'newsletter', 'scout', 'account', 'claim', 'report']);
   function pathRoute() {
     const seg = location.pathname.split('/')[1] || '';
     return APP_PATHS.has(seg) ? location.pathname.replace(/\/+$/, '') + location.search : '/';

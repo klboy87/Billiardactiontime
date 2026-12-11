@@ -474,7 +474,7 @@ export const MORE_GUIDES = [
 <li>Pay right away when you lose. Your reputation is worth more than any one game.</li>
 <li>Play within your budget. A game you can't afford to lose is a game you'll play badly.</li>
 </ul>
-<p>Looking for a game? See the <a href="/money-matches/">money matches</a> board and the <a href="/matches">match finder</a>, and learn the lingo in the <a href="/guides/pool-terms-glossary">pool glossary</a>.</p>`
+<p>Looking for a game? See the <a href="/money-matches/">money matches</a> board, and learn the lingo in the <a href="/guides/pool-terms-glossary">pool glossary</a>.</p>`
   },
   {
     slug: 'how-to-rack-pool-balls', title: 'How to Rack Pool Balls: 8-Ball, 9-Ball and 10-Ball (With Diagrams)',

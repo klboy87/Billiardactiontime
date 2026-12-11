@@ -64,7 +64,7 @@ const BASE_GUIDES = [
 <h2>6. Promote it</h2>
 <p>Post the event on the room's social pages and in local pool groups at least a week ahead, and again the day before. <a href="/post">List it free on Billiard Action Time</a> — it gets its own page and a share graphic sized for Facebook and Instagram, and it shows up on your state and city pages.</p>
 <h2>7. Want a Calcutta?</h2>
-<p>For bigger events, a <a href="/guides/calcutta-auction-explained">Calcutta auction</a> adds excitement. Our free <a href="/auctions">Calcutta tool</a> handles bidding and payouts from players' phones. Check your local laws first.</p>`
+<p>For bigger events, a <a href="/guides/calcutta-auction-explained">Calcutta auction</a> adds excitement. Check your local laws first.</p>`
   },
   {
     slug: 'double-elimination-brackets', title: 'Double-Elimination Brackets Explained (With Byes and the "True Double" Final)',
@@ -131,7 +131,7 @@ const BASE_GUIDES = [
 <li>Collect money as you go, not after the tournament.</li>
 <li>Keep a clear written record of every owner and price.</li>
 </ul>
-<p>Our free <a href="/auctions">online Calcutta tool</a> lets everyone bid from their phone and works out the payouts for you.</p>
+
 <p class="muted"><b>Important:</b> Calcutta auctions are treated differently from place to place. Check your local and state laws before running one. Billiard Action Time does not take, hold or pay out money.</p>`
   },
   {
@@ -447,7 +447,7 @@ export function aboutPage(cfg) {
   <ul>
   <li><b>Tournament listings, updated every day.</b> We gather events from tournament directors, pool rooms, public tournament calendars and players' submissions, check them for duplicates and mistakes, and organize them by state, city, game and date.</li>
   <li><b>This weekend's tournaments.</b> One page per state that always shows the coming weekend.</li>
-  <li><b>Free tools for directors and players:</b> <a href="/post">free tournament posting</a> with share graphics, a <a href="/scan">flyer scanner</a>, an online <a href="/auctions">Calcutta auction</a>, the <a href="/matches">Match Finder</a> and the <a href="/money-matches/">Money Match</a> board.</li>
+  <li><b>Free tools for directors and players:</b> <a href="/post">free tournament posting</a> with share graphics, a <a href="/scan">flyer scanner</a> and the <a href="/money-matches/">Money Match</a> board.</li>
   <li><b><a href="/guides/">Guides</a></b> on game rules, brackets, payouts, handicaps and running a tournament.</li>
   </ul>
   <h2>Accuracy</h2>
