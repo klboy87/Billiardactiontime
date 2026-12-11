@@ -232,13 +232,10 @@
         <a class="tile t-blue" href="#/search"><div class="ic">🔍</div><h3>Find a Tournament</h3></a>
         <a class="tile t-orange" href="#/calendar"><div class="ic">📅</div><h3>Find by Date</h3></a>
         <a class="tile t-pink" href="/tournaments/"><div class="ic">🗺️</div><h3>Browse by State</h3></a>
-        <button class="tile t-purple" id="homeFlyerBtn" type="button"><div class="ic">📷</div><h3>Scan a Flyer</h3></button>
         <a class="tile t-green" href="#/post"><span class="free">FREE</span><div class="ic">➕</div><h3>Post a Tournament</h3></a>
         <a class="tile t-gold" href="/tournament-results"><span class="free">NEW</span><div class="ic">🏆</div><h3>Tournament Results</h3></a>
         <a class="tile t-blue" href="/pool-halls/"><span class="free">NEW</span><div class="ic">🏠</div><h3>Pool Halls</h3></a>
       </section>
-      <input type="file" id="homeFlyerInput" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none">
-      <p class="muted" id="homeFlyerStatus" style="text-align:center"></p>
       <section class="sec">
         <h2>This Weekend</h2>
         <div id="weekendStats" class="wk">${loading()}</div>
@@ -293,28 +290,6 @@
     document.getElementById('homeSearch').addEventListener('submit', e => {
       e.preventDefault();
       location.hash = '#/search?' + qs({ q: document.getElementById('homeQuery').value.trim() });
-    });
-
-    document.getElementById('homeFlyerBtn').addEventListener('click', () => document.getElementById('homeFlyerInput').click());
-    document.getElementById('homeFlyerInput').addEventListener('change', async e => {
-      const file = e.target.files[0];
-      const status = document.getElementById('homeFlyerStatus');
-      if (!file) return;
-      let cfg;
-      try { cfg = await api('/api/config'); } catch { cfg = { scan: false }; }
-      if (!cfg.scan) { status.textContent = "Flyer scanning isn't turned on for this site yet."; e.target.value = ''; return; }
-      status.textContent = 'Reading flyer…';
-      const reader = new FileReader();
-      reader.onload = async () => {
-        try {
-          const data = await api('/api/scan', { method: 'POST', body: { image: reader.result } });
-          sessionStorage.setItem('bat_scanned_flyer', JSON.stringify(data.fields || {}));
-          try { sessionStorage.setItem('bat_scanned_flyer_image', reader.result); } catch { /* too big, skip */ }
-          status.textContent = 'Got it! Opening the post form…';
-          location.hash = '#/post';
-        } catch (err) { status.textContent = 'Could not read that flyer: ' + err.message; e.target.value = ''; }
-      };
-      reader.readAsDataURL(file);
     });
 
     // Tonight's count on the hero button (local date)
@@ -811,46 +786,8 @@
     });
   };
 
-  routes['/scan'] = async () => {
-    app.innerHTML = `
-      <div class="pagehead"><h1>Flyer Scanner</h1><p class="muted">Upload a photo of a tournament flyer and we'll read the details for you.</p></div>
-      <div class="card bigflyer" id="scanCard">${loading('Checking flyer scanner status…')}</div>`;
-    const card = document.getElementById('scanCard');
-    let cfg;
-    try { cfg = await api('/api/config'); } catch { cfg = { scan: false }; }
-    if (!cfg.scan) {
-      card.innerHTML = `<p class="muted">The flyer scanner isn't turned on for this site yet. The site owner needs to add an
-        <code>ANTHROPIC_API_KEY</code> to the server's <code>.env</code> file to enable AI flyer reading.
-        This is separate from tournament syncing -- syncing (pulling tournaments from a linked source site) runs automatically
-        once <code>SOURCE_URL</code> is set and does not require this key.</p>
-        <a class="btn btn-out" href="#/post">Post a tournament manually instead</a>`;
-      return;
-    }
-    card.innerHTML = `
-      <div class="upgrid">
-        <input type="file" id="flyerInput" accept="image/png,image/jpeg,image/webp,image/gif">
-        <button class="btn btn-blue upbtn" id="flyerBtn">Scan Flyer</button>
-      </div>
-      <div id="scanResult"></div>`;
-    document.getElementById('flyerBtn').addEventListener('click', async () => {
-      const input = document.getElementById('flyerInput');
-      const result = document.getElementById('scanResult');
-      if (!input.files[0]) { result.innerHTML = errorBox('Choose an image first.'); return; }
-      const reader = new FileReader();
-      reader.onload = async () => {
-        result.innerHTML = loading('Reading flyer…');
-        try {
-          const data = await api('/api/scan', { method: 'POST', body: { image: reader.result } });
-          const f = data.fields || {};
-          sessionStorage.setItem('bat_scanned_flyer', JSON.stringify(f));
-          try { sessionStorage.setItem('bat_scanned_flyer_image', reader.result); } catch { /* image too big for storage, skip it */ }
-          result.innerHTML = `<div class="loadwrap"><p class="muted">Got it! Taking you to the post form with these details filled in…</p></div>`;
-          location.hash = '#/post';
-        } catch (e) { result.innerHTML = errorBox(e.message); }
-      };
-      reader.readAsDataURL(input.files[0]);
-    });
-  };
+  // The flyer scanner page was retired (Dec 2026): old links open the post form.
+  routes['/scan'] = async () => { location.replace('/post'); };
 
   routes['/claim'] = async (params, id) => {
     app.innerHTML = `<div class="pagehead"><h1>Claim This Tournament</h1></div>
@@ -3003,7 +2940,7 @@
   // -------------------------------------------------------------- router
   // Sections also live at real addresses (/calendar, /matches, …) so search engines can list them.
   // A "#/…" link still wins when present; otherwise the address itself picks the page.
-  const APP_PATHS = new Set(['search', 'calendar', 'games', 'venues', 'near', 'results', 'stakes', 'tournament-results', 'post', 'scan', 'alerts', 'newsletter', 'scout', 'account', 'claim', 'report']);
+  const APP_PATHS = new Set(['search', 'calendar', 'games', 'venues', 'near', 'results', 'stakes', 'tournament-results', 'post', 'alerts', 'newsletter', 'scout', 'account', 'claim', 'report']);
   function pathRoute() {
     const seg = location.pathname.split('/')[1] || '';
     return APP_PATHS.has(seg) ? location.pathname.replace(/\/+$/, '') + location.search : '/';

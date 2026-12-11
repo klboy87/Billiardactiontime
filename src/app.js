@@ -919,6 +919,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     // Links built from a missing value ("…/null", "…/undefined") were being crawled: send them to the page above.
     if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^(.*?)\/(?:null|undefined)\/?$/))) return moved(x[1] === '/tournament' ? '/tournaments/' : x[1] || '/');
     if ((m === 'GET' || m === 'HEAD') && (p === '/tournament' || p === '/tournament/')) return moved('/tournaments/');
+    if ((m === 'GET' || m === 'HEAD') && (p === '/scan' || p === '/scan/')) return moved('/post');   // flyer scanner page retired (Dec 2026)
     // Match Finder, Calcutta auctions and Money Matches were retired (Dec 2026): send old links and search results home.
     if ((m === 'GET' || m === 'HEAD') && /^\/money-match(?:es)?(?:\/.*)?$/.test(p) && !/^\/money-match-flyer\//.test(p)) return moved('/');
     if ((m === 'GET' || m === 'HEAD') && /^\/(?:matches|auctions|match\/\d+|a\/[A-Za-z0-9]{4,10})\/?$/.test(p)) return moved('/');

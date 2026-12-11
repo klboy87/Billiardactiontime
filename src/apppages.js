@@ -18,7 +18,6 @@ export const APP_PAGES = {
   results: { title: 'Past Pool Tournaments & Results', h1: 'Past pool tournaments', desc: 'Recent pool tournaments across the USA: where they were held, games played and results when available.' },
   'tournament-results': { title: 'Pool Tournament Results – Winners & Payouts', h1: 'Tournament results', desc: 'Results from local pool tournaments across the USA: winners, payouts and players, sent in by players and directors. Post your tournament results free.' },
   post: { title: 'Post a Pool Tournament for Free', h1: 'Post a pool tournament', desc: 'List your pool tournament for free. It gets its own page, shows up in state and city listings and is easy to share on Facebook.' },
-  scan: { title: 'Tournament Flyer Scanner – Post a Pool Tournament From a Flyer', h1: 'Flyer scanner', desc: 'Snap a photo of a pool tournament flyer and we fill in the details for you. Post it in seconds.' },
   alerts: { title: 'Pool Tournament Alerts by Email', h1: 'Get tournament alerts', desc: 'One short email a day: a pool tip or new article, plus the best tournaments near you. Free, unsubscribe any time.' },
   newsletter: { title: 'Billiard Action Time Daily Email', h1: 'Daily email', desc: 'One short email a day: a pool tip or new article, plus the best tournaments near you. Free, unsubscribe any time.' },
   scout: { title: 'Tournament Scout', h1: 'Tournament scout', desc: 'Scout upcoming pool tournaments by field size, entry fee and added money.', noindex: true },

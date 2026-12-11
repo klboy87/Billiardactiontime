@@ -205,7 +205,7 @@ export const MORE_GUIDES = [
 <li><b>Shot clock:</b> a time limit per shot, mostly at bigger events and streamed matches.</li>
 </ul>
 <h2>Before you go</h2>
-<p>Call the room to confirm. Flyers get printed weeks in advance, and details change. Then take a photo of the flyer and <a href="/scan">post it on Billiard Action Time</a> so other players can find it, or <a href="/tonight/">find a tournament tonight</a>. New words? Check the <a href="/guides/pool-terms-glossary">pool glossary</a>.</p>`
+<p>Call the room to confirm. Flyers get printed weeks in advance, and details change. Then <a href="/post">post it on Billiard Action Time</a> so other players can find it, or <a href="/tonight/">find a tournament tonight</a>. New words? Check the <a href="/guides/pool-terms-glossary">pool glossary</a>.</p>`
   },
   {
     slug: 'pool-leagues-explained', title: 'Pool Leagues Explained: APA, USA Pool League (BCA) and VNEA',

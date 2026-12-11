@@ -140,7 +140,6 @@ export function directorsPage(cfg) {
   const F = [
     ['🔗', 'A free badge for your website', 'Add a "Find pool tournaments" badge or link to your site so your players can find events near them.', '/link-to-us', 'Get the badge'],
     ['➕', 'Post your tournament free', 'Takes two minutes. Weekly event? Choose "Repeats every week" and post up to 12 weeks at once.', '/post', 'Post a tournament'],
-    ['📷', 'Snap the flyer instead', 'Take a photo of your flyer and the flyer scanner fills in the details for you.', '/scan', 'Scan a flyer'],
     ['📣', 'Ready-made share graphics', 'Every tournament gets its own page plus square, tall and wide graphics for Facebook, Instagram and TikTok.', '/tonight/', 'See examples'],
     ['🖥️', 'A schedule widget for your website', 'One line of code shows your upcoming tournaments on your own site and updates itself. Find it on your room\'s page.', '/pool-halls/', 'Find your room'],
     ['🖨️', 'A printable poster for your wall', 'Your weekly tournament nights in big type, ready to print and tape up by the door or the bar. It updates whenever your schedule does.', '/pool-halls/', 'Find your room'],
