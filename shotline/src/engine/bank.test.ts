@@ -5,6 +5,7 @@ import { dist, normalize, sub } from "./vec.ts";
 import { cutInfo, ghostBall } from "./shot.ts";
 import {
   angleFromRail,
+  bankClear,
   bankLabels,
   bankMakeable,
   bankPaths,
@@ -13,7 +14,9 @@ import {
   evaluateRail,
   leaveDirection,
   reflectAcross,
+  solveBanks,
   type BankInput,
+  type BankPath,
 } from "./bank.ts";
 
 const xIn = 50;
@@ -438,3 +441,97 @@ describe("owner-reported banks", () => {
     }
   });
 });
+
+describe("minimum rails and the bar-box near-right bank", () => {
+  const bar = viewSize("7", "end");
+  const barPockets = buildPockets(bar.xIn, bar.yIn, "standard");
+  const nearRight = barPockets.find((pocket) => pocket.id === "near-right")!;
+  // Object tucked on the bottom-left cushion, cue near bottom-center.
+  // One-rail search used to return nothing: near and right hold the pocket,
+  // the left rail says the ball is on the cushion, and the far rail is the wrong side.
+  const object = { x: 4.2, y: 8 };
+  const cue = { x: 19.5, y: 10 };
+
+  function barInput(over: Partial<BankInput> = {}): BankInput {
+    return {
+      object,
+      cue,
+      extras: [],
+      pocket: nearRight,
+      pockets: barPockets,
+      xIn: bar.xIn,
+      yIn: bar.yIn,
+      correctionDeg: 0,
+      ...over,
+    };
+  }
+
+  function crossesCue(path: BankPath, ball = cue): boolean {
+    const points = [path.object, ...path.bounces.map((bounce) => bounce.contact), path.pocket.aim];
+    for (let i = 0; i < points.length - 1; i++) {
+      const gap = dist(ball, closest(ball, points[i], points[i + 1]));
+      const along = dist(points[i], closest(ball, points[i], points[i + 1]));
+      if (along > 0.4 && along < dist(points[i], points[i + 1]) - 0.2 && gap < 2.25 - 0.08) return true;
+    }
+    return false;
+  }
+
+  it("never leaves the near-right bar-box bank blank, and the line does not run through the cue ball", () => {
+    const oneRail = bankPaths(barInput());
+    expect(oneRail).toHaveLength(0);
+    const banks = solveBanks(barInput(), "min");
+    expect(banks.length).toBeGreaterThan(0);
+    const shot = banks[0];
+    expect(shot.pocket.id).toBe("near-right");
+    expect(shot.railCount).toBeGreaterThanOrEqual(1);
+    expect(shot.railCount).toBeLessThanOrEqual(3);
+    expect(shot.bounces).toHaveLength(shot.railCount);
+    expect(crossesCue(shot)).toBe(false);
+    expect(bankClear(barInput(), shot)).toBe(true);
+    for (const bounce of shot.bounces) {
+      expect(bounce.intoDeg).toBeGreaterThanOrEqual(5);
+      expect(bounce.offDeg).toBeGreaterThanOrEqual(5);
+      expect(Math.hypot(bounce.nose.x - bounce.contact.x, bounce.nose.y - bounce.contact.y)).toBeCloseTo(BALL_RADIUS_IN, 5);
+    }
+    expect(shot.railCount).toBeGreaterThan(1);
+
+    const through = barInput({ object: { x: 8, y: 9 }, cue: { x: 20, y: 6 } });
+    const blocked = bankPaths(through).find((path) => path.rail === "left");
+    expect(blocked).toBeTruthy();
+    expect(crossesCue(blocked!, through.cue!)).toBe(true);
+    const stepped = solveBanks(through, "min")[0];
+    expect(stepped.railCount).toBeGreaterThan(1);
+    expect(crossesCue(stepped, through.cue!)).toBe(false);
+    expect(bankClear(through, stepped)).toBe(true);
+  });
+
+  it("keeps the minimum rail count until the player adds a rail", () => {
+    const open = {
+      object: { x: 20, y: 30 },
+      cue: { x: 12, y: 18 },
+      pocket: barPockets.find((pocket) => pocket.id === "right-side")!,
+    };
+    const minimum = solveBanks(barInput(open), "min");
+    const added = solveBanks(barInput(open), 2);
+    expect(minimum.length).toBeGreaterThan(0);
+    expect(minimum[0].railCount).toBe(1);
+    expect(added.length).toBeGreaterThan(0);
+    expect(added[0].railCount).toBe(2);
+    expect(added[0].bounces).toHaveLength(2);
+    const sameContact =
+      dist(minimum[0].contact, added[0].contact) < 0.5 && minimum[0].rail === added[0].rail && added[0].bounces.length === 1;
+    expect(sameContact).toBe(false);
+    const back = solveBanks(barInput(open), "min");
+    expect(back[0].railCount).toBe(1);
+    expect(dist(back[0].contact, minimum[0].contact)).toBeLessThan(0.05);
+  });
+});
+
+function closest(p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }) {
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const l2 = abx * abx + aby * aby;
+  if (l2 < 1e-12) return a;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / l2));
+  return { x: a.x + abx * t, y: a.y + aby * t };
+}

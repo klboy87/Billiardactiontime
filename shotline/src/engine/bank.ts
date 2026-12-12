@@ -35,6 +35,24 @@ export type RailId = "near" | "right" | "far" | "left";
 
 export type BankReject = "too-close" | "no-crossing" | "off-segment" | "other-rail" | "pocket" | "misses" | "blocked";
 
+/** "min" is the fewest playable rails. 1, 2, and 3 are an explicit count. */
+export type BankRails = "min" | 1 | 2 | 3;
+
+export type BankBounce = {
+  index: number;
+  rail: RailId;
+  railName: string;
+  /** Ball-center contact, one radius inside the rubber. */
+  contact: Vec2;
+  /** Same contact pulled out to the cushion nose. */
+  nose: Vec2;
+  normal: Vec2;
+  intoDeg: number;
+  offDeg: number;
+  diamonds: number;
+  diamondText: string;
+};
+
 type RailLine = {
   id: RailId;
   name: string;
@@ -96,6 +114,10 @@ export type BankPath = {
   /** "Immonen 20 -> 20" or "Mirror aim". */
   aimLabel: string;
   aimNote: string | null;
+  /** Cushions this bank uses. Minimum is 1. */
+  railCount: number;
+  /** Contacts in bounce order. The first is `rail` / `contact`. */
+  bounces: BankBounce[];
 };
 
 export type BankInput = {
@@ -114,21 +136,71 @@ export type BankInput = {
 
 const RAIL_ORDER: RailId[] = ["near", "right", "far", "left"];
 
-/** Rails for one pocket. "auto" keeps every valid rail of the pocket that has the best bank. */
-export function banksForTarget(input: Omit<BankInput, "pocket"> & { pocket: Pocket | "auto" }): BankPath[] {
-  if (input.pocket !== "auto") return bankPaths({ ...input, pocket: input.pocket });
+/** Rails for one pocket. "auto" keeps the pocket whose minimum-rail bank scores best. */
+export function banksForTarget(
+  input: Omit<BankInput, "pocket"> & { pocket: Pocket | "auto"; rails?: BankRails },
+): BankPath[] {
+  const rails = input.rails ?? "min";
+  if (input.pocket !== "auto") return solveBanks({ ...input, pocket: input.pocket }, rails);
   let best: BankPath[] = [];
   let bestScore = -Infinity;
   for (const pocket of input.pockets) {
-    const list = bankPaths({ ...input, pocket });
-    const lead = list.find((path) => !path.slid) ?? list[0];
-    const score = lead ? scoreBank(lead) - (lead.slid ? 40 : 0) : -Infinity;
+    const list = solveBanks({ ...input, pocket }, rails);
+    const lead = list[0];
+    const score = lead ? rankValue(lead) : -Infinity;
     if (score > bestScore) {
       bestScore = score;
       best = list;
     }
   }
   return best;
+}
+
+/**
+ * Banks into one pocket, starting at the fewest rails.
+ * A clean 1-rail bank wins. If every 1-rail path is blocked, hits a jaw, or
+ * cuts too thin to play, the search steps to 2 rails and then 3.
+ * With a cue ball, an object ball, and a pocket, this returns a line.
+ */
+export function solveBanks(input: BankInput, rails: BankRails = "min"): BankPath[] {
+  const wanted = rails === "min" ? [1, 2, 3] : [rails];
+  const groups = wanted.map((count) => banksAt(input, count));
+  if (rails === "min") {
+    for (const group of groups) {
+      const clean = group.filter((path) => bankClear(input, path));
+      if (clean.length) return rankBanks(clean);
+    }
+    for (const group of groups) {
+      if (group.length) return rankBanks(group);
+    }
+    return [];
+  }
+  const group = groups[0] ?? [];
+  const clean = group.filter((path) => bankClear(input, path));
+  if (clean.length) return rankBanks(clean);
+  for (let count = rails + 1; count <= 3; count++) {
+    const higher = banksAt(input, count).filter((path) => bankClear(input, path));
+    if (higher.length) return rankBanks(higher);
+  }
+  for (let count = rails - 1; count >= 1; count--) {
+    const lower = banksAt(input, count).filter((path) => bankClear(input, path));
+    if (lower.length) return rankBanks(lower);
+  }
+  return rankBanks(group);
+}
+
+/** True when neither the cue-to-ghost line nor the object path hits a ball or another pocket. */
+export function bankClear(input: BankInput, path: BankPath): boolean {
+  if (!bankMakeable(path)) return false;
+  if (path.slid) return false;
+  if (path.cutDeg != null && path.cutDeg > BANK_CUT_LIMIT) return false;
+  const lane = objectLane(path);
+  if (laneHitsBall(lane, input) || laneHitsPocket(lane, input)) return false;
+  if (input.cue && path.ghost && Number.isFinite(path.ghost.x)) {
+    if (laneHitsBall([input.cue, path.ghost], { ...input, cue: null })) return false;
+    if (laneHitsPocket([input.cue, path.ghost], input)) return false;
+  }
+  return true;
 }
 
 export function bankShotRead(path: BankPath): ShotRead {
@@ -380,6 +452,10 @@ export function evaluateRail(
     aimSystem,
     aimLabel,
     aimNote: null,
+    railCount: 1,
+    bounces: [
+      makeBounce(1, line.id, line.name, contact, line.normal, intoRailDeg, shownOff, diamonds),
+    ],
   };
   if (aimSystem === "immonen" && aimNumber != null) {
     const toContact = sub(contact, input.object);
@@ -515,6 +591,272 @@ function readCue(input: BankInput, contact: Vec2): Pick<
     stopsAtContact,
     aimBlocked,
   };
+}
+
+function oneRailBanks(input: BankInput): BankPath[] {
+  return bankPaths(input);
+}
+
+function banksAt(input: BankInput, count: number): BankPath[] {
+  return count === 1 ? oneRailBanks(input) : mirrorBanks(input, count);
+}
+
+function rankBanks(paths: BankPath[]): BankPath[] {
+  return [...paths].sort((a, b) => rankValue(b) - rankValue(a) || a.railCount - b.railCount);
+}
+
+/** Near (lower) rail first, then fewer bounces, then the usual bank score. */
+function rankValue(path: BankPath): number {
+  const lower = path.rail === "near" ? 36 : path.rail === "left" || path.rail === "right" ? 8 : 0;
+  return scoreBank(path) + lower - (path.railCount - 1) * 18;
+}
+
+function objectLane(path: BankPath): Vec2[] {
+  const contacts = path.bounces.length ? path.bounces.map((bounce) => bounce.contact) : [path.contact];
+  return [path.object, ...contacts, path.pocket.aim];
+}
+
+function laneHitsBall(points: readonly Vec2[], input: Pick<BankInput, "cue" | "extras">): boolean {
+  const obstacles: Vec2[] = [];
+  if (input.cue) obstacles.push(input.cue);
+  for (const extra of input.extras) obstacles.push(extra);
+  for (let i = 0; i < points.length - 1; i++) {
+    if (segmentBallHit(points[i], points[i + 1], obstacles)) return true;
+  }
+  return false;
+}
+
+function laneHitsPocket(points: readonly Vec2[], input: BankInput): boolean {
+  for (let i = 0; i < points.length - 1; i++) {
+    const dir = normalize(sub(points[i + 1], points[i]));
+    if (len(dir) < 0.5) continue;
+    if (crossesPocket(points[i], dir, dist(points[i], points[i + 1]), input.pockets, input.pocket.id)) return true;
+  }
+  return false;
+}
+
+type TracedBounce = {
+  rail: RailId;
+  contact: Vec2;
+  normal: Vec2;
+  into: number;
+  off: number;
+  outDir: Vec2;
+};
+
+function mirrorBanks(input: BankInput, count: number): BankPath[] {
+  const box = ballCenterLimits(input.xIn, input.yIn);
+  const target = {
+    x: clamp(input.pocket.aim.x, box.minX, box.maxX),
+    y: clamp(input.pocket.aim.y, box.minY, box.maxY),
+  };
+  const origin = {
+    x: clamp(input.object.x, box.minX + 0.15, box.maxX - 0.15),
+    y: clamp(input.object.y, box.minY + 0.15, box.maxY - 0.15),
+  };
+  const start = { x: origin.x - box.minX, y: origin.y - box.minY };
+  const end = { x: target.x - box.minX, y: target.y - box.minY };
+  const found: BankPath[] = [];
+  for (let i = -count; i <= count; i++) {
+    for (let j = -count; j <= count; j++) {
+      if (Math.abs(i) + Math.abs(j) !== count) continue;
+      const image = { x: imageCoord(end.x, i, box.w), y: imageCoord(end.y, j, box.h) };
+      const dir = normalize(sub(image, start));
+      if (len(dir) < 0.5) continue;
+      const traced = traceRails(origin, dir, input.xIn, input.yIn, count);
+      if (!traced || traced.length !== count) continue;
+      const last = traced[traced.length - 1];
+      const toEnd = sub(target, last.contact);
+      const along = dot(toEnd, last.outDir);
+      const closest = add(last.contact, scale(last.outDir, Math.max(0, along)));
+      const upcoming = nextRail(last.contact, last.outDir, input.xIn, input.yIn, last.rail);
+      if (along < 0.35) continue;
+      if (dist(closest, target) > 1.75) continue;
+      if (upcoming && along > upcoming.t + 0.45) continue;
+      if (dist(origin, traced[0].contact) < 1.15) continue;
+      if (reachesEarly(origin, traced, target)) continue;
+      if (traced.some((hit) => !onOpenCushion(hit.rail, hit.contact, input))) continue;
+      const path = buildMirrorPath(input, traced, target);
+      if (path && bankPlayable(path)) found.push(path);
+    }
+  }
+  const deduped: BankPath[] = [];
+  for (const path of found) {
+    const duplicate = deduped.some(
+      (other) => other.rail === path.rail && other.railCount === path.railCount && dist(other.contact, path.contact) < 1.4,
+    );
+    if (!duplicate) deduped.push(path);
+  }
+  return deduped;
+}
+
+function buildMirrorPath(input: BankInput, traced: TracedBounce[], target: Vec2): BankPath | null {
+  const first = traced[0];
+  if (!first) return null;
+  const correction = clampCorrection(input.correctionDeg ?? 0);
+  const bounces = traced.map((hit, index) => {
+    const diamonds = diamondCount(hit.rail, hit.contact, input.xIn, input.yIn);
+    const off = index === traced.length - 1 && Math.abs(correction) >= 0.2 ? clampAngle(hit.into - correction) : hit.off;
+    return makeBounce(index + 1, hit.rail, RAIL_NAME[hit.rail], hit.contact, hit.normal, hit.into, off, diamonds);
+  });
+  const last = traced[traced.length - 1];
+  const lastBounce = bounces[bounces.length - 1];
+  const cueRead = readCue(input, first.contact);
+  const ballHit = laneBall(objectPoints(input.object, traced, target), input);
+  const unit = Math.max(input.xIn, input.yIn) / 8;
+  const pocketAlong = last.rail === "left" || last.rail === "right" ? target.y : target.x;
+  const contactAlong = last.rail === "left" || last.rail === "right" ? last.contact.y : last.contact.x;
+  const diamondsFromPocket = Math.abs(contactAlong - pocketAlong) / unit;
+  const correctedEnd =
+    Math.abs(correction) < 0.2
+      ? null
+      : correctedLeave(last.contact, last.outDir, last.normal, lastBounce.offDeg, input.xIn, input.yIn);
+  const path: BankPath = {
+    rail: first.rail,
+    railName: RAIL_NAME[first.rail],
+    contact: first.contact,
+    normal: first.normal,
+    diamonds: bounces[0].diamonds,
+    diamondText: bounces[0].diamondText,
+    intoRailDeg: first.into,
+    offRailDeg: bounces[0].offDeg,
+    fromSquareDeg: 90 - first.into,
+    pocket: input.pocket,
+    object: input.object,
+    hole: input.pocket.hole,
+    correctedEnd,
+    correctionDeg: correction,
+    ...cueRead,
+    thin: (cueRead.cutDeg ?? 0) > BANK_THIN_CUT,
+    slid: false,
+    warning: null,
+    ballHit,
+    diamondsFromPocket,
+    shallow: diamondsFromPocket < 1.05,
+    aimSystem: "mirror",
+    aimLabel: traced.length === 1 ? "Mirror aim" : `${traced.length}-rail mirror`,
+    aimNote: null,
+    railCount: traced.length,
+    bounces,
+  };
+  path.warning = bankWarning(path);
+  return path;
+}
+
+function objectPoints(object: Vec2, traced: TracedBounce[], target: Vec2): Vec2[] {
+  return [object, ...traced.map((hit) => hit.contact), target];
+}
+
+function laneBall(points: readonly Vec2[], input: BankInput): Vec2 | null {
+  const obstacles: Vec2[] = [];
+  if (input.cue) obstacles.push(input.cue);
+  for (const extra of input.extras) obstacles.push(extra);
+  for (let i = 0; i < points.length - 1; i++) {
+    const hit = segmentBallHit(points[i], points[i + 1], obstacles);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function reachesEarly(origin: Vec2, traced: TracedBounce[], target: Vec2): boolean {
+  let pos = origin;
+  for (let i = 0; i < traced.length - 1; i++) {
+    if (pointSegmentDistance(target, pos, traced[i].contact) < 2.4) return true;
+    pos = traced[i].contact;
+  }
+  return false;
+}
+
+function onOpenCushion(rail: RailId, contact: Vec2, input: BankInput): boolean {
+  const line = rails(input.xIn, input.yIn, input.pockets).find((item) => item.id === rail);
+  if (!line) return false;
+  const across = line.axis === "x" ? Math.abs(contact.x - line.at) : Math.abs(contact.y - line.at);
+  if (across > 0.45) return false;
+  const along = line.axis === "x" ? contact.y : contact.x;
+  return line.segments.some(([lo, hi]) => along >= lo + 0.2 && along <= hi - 0.2);
+}
+
+function traceRails(origin: Vec2, dirIn: Vec2, xIn: number, yIn: number, count: number): TracedBounce[] | null {
+  let pos = origin;
+  let dir = normalize(dirIn);
+  let skip: RailId | null = null;
+  const hits: TracedBounce[] = [];
+  for (let i = 0; i < count; i++) {
+    const hit = nextRail(pos, dir, xIn, yIn, skip);
+    if (!hit) return null;
+    const into = angleFromRail(dir, hit.normal);
+    const out = bounceDir(dir, hit.normal);
+    const off = angleFromRail(out, hit.normal);
+    if (into < 5 || off < 5) return null;
+    hits.push({ rail: hit.rail, contact: hit.contact, normal: hit.normal, into, off, outDir: out });
+    pos = hit.contact;
+    dir = out;
+    skip = hit.rail;
+  }
+  return hits;
+}
+
+function nextRail(
+  origin: Vec2,
+  dirIn: Vec2,
+  xIn: number,
+  yIn: number,
+  skip: RailId | null,
+): { rail: RailId; t: number; contact: Vec2; normal: Vec2 } | null {
+  const d = normalize(dirIn);
+  if (len(d) < 0.5) return null;
+  const box = ballCenterLimits(xIn, yIn);
+  const found: { rail: RailId; t: number; contact: Vec2; normal: Vec2 }[] = [];
+  const push = (rail: RailId, t: number, normal: Vec2) => {
+    if (rail === skip || !(t > 0.05) || !Number.isFinite(t)) return;
+    found.push({ rail, t, contact: add(origin, scale(d, t)), normal });
+  };
+  if (d.x < 0) push("left", (box.minX - origin.x) / d.x, { x: 1, y: 0 });
+  if (d.x > 0) push("right", (box.maxX - origin.x) / d.x, { x: -1, y: 0 });
+  if (d.y < 0) push("near", (box.minY - origin.y) / d.y, { x: 0, y: 1 });
+  if (d.y > 0) push("far", (box.maxY - origin.y) / d.y, { x: 0, y: -1 });
+  found.sort((a, b) => a.t - b.t);
+  return found[0] ?? null;
+}
+
+function bounceDir(dir: Vec2, normal: Vec2): Vec2 {
+  const n = normalize(normal);
+  return normalize(sub(dir, scale(n, 2 * dot(dir, n))));
+}
+
+function imageCoord(v: number, k: number, size: number): number {
+  if (k >= 0) return k % 2 === 0 ? k * size + v : (k + 1) * size - v;
+  const a = -k;
+  return a % 2 === 0 ? -a * size + v : -(a - 1) * size - v;
+}
+
+function makeBounce(
+  index: number,
+  rail: RailId,
+  railName: string,
+  contact: Vec2,
+  normal: Vec2,
+  intoDeg: number,
+  offDeg: number,
+  diamonds: number,
+): BankBounce {
+  const n = normalize(normal);
+  return {
+    index,
+    rail,
+    railName,
+    contact,
+    nose: { x: contact.x - n.x * BALL_RADIUS_IN, y: contact.y - n.y * BALL_RADIUS_IN },
+    normal: n,
+    intoDeg,
+    offDeg,
+    diamonds,
+    diamondText: diamondText(rail, diamonds),
+  };
+}
+
+function clamp(n: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, n));
 }
 
 function scoreBank(path: BankPath): number {
