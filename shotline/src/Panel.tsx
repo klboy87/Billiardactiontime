@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { bankLabels, type BankPath, type RailId } from "./engine/bank.ts";
+import { bankLabels, type BankPath, type BankRails, type RailId } from "./engine/bank.ts";
 import { cutHeadline, difficultyLine, objectLegend, outcomeCopy } from "./engine/format.ts";
 import type { KickPath, KickRails } from "./engine/kick.ts";
 import type { MapDot } from "./engine/map.ts";
@@ -55,6 +55,8 @@ export function Panel({
   kick,
   kickRails,
   onKickRails,
+  bankRails = "min",
+  onBankRails,
   kickIndex,
   kickCount,
   onNextKick,
@@ -128,6 +130,8 @@ export function Panel({
   kick: KickPath | null;
   kickRails: KickRails;
   onKickRails: (rails: KickRails) => void;
+  bankRails?: BankRails;
+  onBankRails?: (rails: BankRails) => void;
   kickIndex: number;
   kickCount: number;
   onNextKick: () => void;
@@ -320,7 +324,17 @@ export function Panel({
               </button>
             ))}
       </div>
-      <div className="rail-picker tight" data-testid="view-toggles">
+      {mode === "bank" || mode === "kick" ? (
+        <RailStepper
+          mode={mode}
+          bank={bank}
+          bankRails={bankRails}
+          onBankRails={onBankRails}
+          kickRails={kickRails}
+          onKickRails={onKickRails}
+        />
+      ) : null}
+      <div className="rail-picker tight compact-extra" data-testid="view-toggles">
         {mode !== "kick" ? (
           <button type="button" data-testid="cue-only" aria-pressed={cueOnly} onClick={onCueOnly}>
             Cue only
@@ -334,7 +348,7 @@ export function Panel({
         </button>
       </div>
       {mode === "kick" || mode === "bank" ? (
-        <div className="rail-picker tight" role="radiogroup" aria-label="First rail" data-testid="first-rail">
+        <div className="rail-picker tight compact-extra" role="radiogroup" aria-label="First rail" data-testid="first-rail">
           {(["auto", "near", "far", "left", "right"] as const).map((id) => (
             <button key={id} type="button" aria-pressed={firstRail === id} onClick={() => onFirstRail?.(id)}>
               {id === "auto" ? "Auto" : id[0].toUpperCase() + id.slice(1)}
@@ -342,7 +356,7 @@ export function Panel({
           ))}
         </div>
       ) : null}
-      <div className="panel-actions">
+      <div className="panel-actions compact-extra">
         <button className="text-btn" type="button" data-testid="undo-balls" onClick={onUndoBalls}>Undo</button>
         <button className="text-btn" type="button" data-testid="reset-balls" onClick={onResetBalls}>Reset</button>
         <button className="text-btn" type="button" data-testid="find-balls" onClick={onDetect} disabled={detecting}>
@@ -366,6 +380,7 @@ export function Panel({
       />
       <AnglePin mode={mode} shot={shot} bank={bank} kick={kick} hasCue={hasCue} hasObject={hasObject} cueOnly={cueOnly} />
       {mode === "kick" ? (
+        <div className="compact-extra">
         <KickPicker
           kickRails={kickRails}
           onKickRails={onKickRails}
@@ -377,6 +392,7 @@ export function Panel({
           ignoreBalls={ignoreBalls}
           onIgnoreBalls={onIgnoreBalls}
         />
+        </div>
       ) : null}
       </div>
       <div className="panel-notes">
@@ -408,6 +424,9 @@ export function Panel({
             <>
               <p className="pocket-name">
                 {shot.pocket.name}
+                {shot.enters && !shot.blocked && !shot.wrongSide ? (
+                  <span className="auto-chip" data-testid="straight-rails">0 rails</span>
+                ) : null}
                 {autoPocket ? (
                   <span className="auto-chip">Auto</span>
                 ) : (
@@ -442,7 +461,7 @@ export function Panel({
         </div>
       </div>
       {mode === "bank" && bank ? (
-        <div className="legend">
+        <div className="legend compact-extra">
           <span>
             <i className="swatch bank" />
             Object ball to the rail, then the pocket
@@ -455,7 +474,7 @@ export function Panel({
           ) : null}
         </div>
       ) : shot && outcome ? (
-        <div className="legend">
+        <div className="legend compact-extra">
           <span>
             <i className={shot.enters && !shot.blocked ? "swatch gold" : "swatch red"} />
             {objectLegend(shot)}
@@ -467,6 +486,7 @@ export function Panel({
         </div>
       ) : null}
       {(mode === "bank" && bank) || mode === "kick" ? (
+        <div className="compact-extra">
         <>
           <label className="bank-slider">
             <span>Short</span>
@@ -487,6 +507,7 @@ export function Panel({
             {correctionLabel}. Mirror line. Real distance and where it stops depend on speed, spin, and cloth.
           </p>
         </>
+        </div>
       ) : null}
 
       {controlsOpen ? <>
@@ -565,10 +586,11 @@ function AnglePin({
     );
   }
   if (mode === "bank") {
+    const rails = bank?.railCount;
     return (
       <p className="cut angle-pin">
         <span className="cut-num" data-testid="into-rail">{bank ? `${Math.round(bank.intoRailDeg)}°` : "—"}</span>
-        <span className="cut-rest">into the rail</span>
+        <span className="cut-rest">{rails && rails > 1 ? `into rail · ${rails} rails` : "into the rail"}</span>
       </p>
     );
   }
@@ -669,10 +691,16 @@ function BankReadout({
         </button>
       </p>
       <p className="bank-angles" data-testid="off-rail">
-        {labels.off}. Measured from the cushion. 90° is straight into the rail.
+        {bank.railCount > 1
+          ? `${bank.railCount} rails. ${bank.bounces.map((bounce) => `${bounce.railName} ${Math.round(bounce.intoDeg)}°`).join(" · ")}.`
+          : `${labels.off}. Measured from the cushion. 90° is straight into the rail.`}
       </p>
       <p className="bank-status" data-testid="bank-status">
-        {bank.railName}. {bank.aimLabel}. {bank.warning ? `${bank.warning}.` : ""} {labels.diamonds}.
+        {bank.railCount > 1
+          ? bank.bounces
+              .map((bounce) => `${bounce.index}. ${bounce.railName}. Into ${Math.round(bounce.intoDeg)}°, off ${Math.round(bounce.offDeg)}°.`)
+              .join(" ")
+          : `${bank.railName}. ${bank.aimLabel}. ${bank.warning ? `${bank.warning}.` : ""} ${labels.diamonds}.`}
       </p>
       {bank.aimNote ? (
         <p className="bank-status" data-testid="immonen-note">{bank.aimNote}</p>
@@ -684,6 +712,78 @@ function BankReadout({
       ) : null}
       <p className="frac">{cue}</p>
     </>
+  );
+}
+
+function railWord(count: number): string {
+  return count === 1 ? "rail" : "rails";
+}
+
+function kickCountOf(rails: KickRails): number {
+  if (rails === "any") return 1;
+  if (rails === "7+") return 7;
+  return rails;
+}
+
+function RailStepper({
+  mode,
+  bank,
+  bankRails,
+  onBankRails,
+  kickRails,
+  onKickRails,
+}: {
+  mode: ShotMode;
+  bank: BankPath | null;
+  bankRails: BankRails;
+  onBankRails?: (rails: BankRails) => void;
+  kickRails: KickRails;
+  onKickRails: (rails: KickRails) => void;
+}) {
+  const shown = mode === "kick" ? kickCountOf(kickRails) : bankRails === "min" ? (bank?.railCount ?? 1) : bankRails;
+  const label = mode === "kick"
+    ? `${shown} ${railWord(shown)}`
+    : bankRails === "min"
+      ? `Min · ${shown} ${railWord(shown)}`
+      : `${shown} ${railWord(shown)}`;
+  function removeRail() {
+    if (mode === "kick") {
+      onKickRails(Math.max(1, kickCountOf(kickRails) - 1) as KickRails);
+      return;
+    }
+    if (!onBankRails || bankRails === "min") return;
+    if (bankRails <= 2) onBankRails("min");
+    else onBankRails((bankRails - 1) as BankRails);
+  }
+  function addRail() {
+    if (mode === "kick") {
+      const next = Math.min(10, kickCountOf(kickRails) + 1);
+      onKickRails(next >= 7 ? "7+" : (next as KickRails));
+      return;
+    }
+    if (!onBankRails) return;
+    const base = bankRails === "min" ? (bank?.railCount ?? 1) : bankRails;
+    onBankRails(Math.min(3, base + 1) as BankRails);
+  }
+  return (
+    <div className="rail-stepper" role="group" aria-label={mode === "kick" ? "Kick rails" : "Bank rails"} data-testid={mode === "kick" ? "kick-rail-stepper" : "bank-rails"}>
+      <button type="button" data-testid={mode === "kick" ? "kick-rails-minus" : "bank-rails-minus"} aria-label="Remove a rail" onClick={removeRail}>
+        −
+      </button>
+      {mode === "bank" ? (
+        <button type="button" data-testid="bank-rails-min" aria-pressed={bankRails === "min"} onClick={() => onBankRails?.("min")}>
+          Min
+        </button>
+      ) : (
+        <button type="button" data-testid="kick-rails-min" aria-pressed={kickRails === 1} onClick={() => onKickRails(1)}>
+          Min
+        </button>
+      )}
+      <span className="rail-count" data-testid={mode === "kick" ? "kick-rails-label" : "bank-rails-label"}>{label}</span>
+      <button type="button" data-testid={mode === "kick" ? "kick-rails-plus" : "bank-rails-plus"} aria-label="Add a rail" onClick={addRail}>
+        +
+      </button>
+    </div>
   );
 }
 

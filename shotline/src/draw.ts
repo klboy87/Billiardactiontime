@@ -1,6 +1,7 @@
 import { bankLabels, type BankPath } from "./engine/bank.ts";
 import { railNormal, type KickHit, type KickPath } from "./engine/kick.ts";
 import { chooseLabelSpot } from "./engine/labels.ts";
+import { BALL_RING_SCALE } from "./engine/rings.ts";
 import { BALL_RADIUS_IN } from "./engine/table.ts";
 import type { Pocket } from "./engine/table.ts";
 import type { ShotRead } from "./engine/shot.ts";
@@ -9,8 +10,8 @@ import { easeAmount, easePoints, LINE_WIDTH } from "./lines.ts";
 
 const IVORY = "#f4efe4";
 const GOLD = "#f0c14d";
-/** Selection ring, 2.35× the ball so it reads on blue cloth at arm's length. */
-const PICK_RING = 2.35;
+/** Inner hairline, just inside the 1.12× ball ring. */
+const HAIRLINE_SCALE = 0.94;
 const SKY = "#8fd0ff";
 const SCRATCH = "#ff5d6c";
 const POCKET = "#5dffe0";
@@ -103,15 +104,15 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
     const selected = pocket.id === scene.selectedId;
     const mouth = project(pocket.aim);
     if (!finite(mouth)) continue;
-    const radius = selected ? BALL_RADIUS_IN * PICK_RING : 0.95;
-    ring(ctx, project, pocket.aim, radius, selected ? POCKET : "rgba(93, 255, 224, 0.85)", selected ? 6.5 : 2);
+    const radius = selected ? BALL_RADIUS_IN * 1.35 : 0.95;
+    ring(ctx, project, pocket.aim, radius, selected ? POCKET : "rgba(93, 255, 224, 0.85)", selected ? 2.2 : 1.6);
   }
 
   for (const extra of scene.extras) {
-    ring(ctx, project, extra, BALL_RADIUS_IN, "rgba(244, 239, 228, 0.8)", 2);
+    ballRing(ctx, project, extra, "rgba(244, 239, 228, 0.8)");
   }
-  if (scene.objectBall) ring(ctx, project, scene.objectBall, BALL_RADIUS_IN * PICK_RING, GOLD, 6.5);
-  if (scene.cue) ring(ctx, project, scene.cue, BALL_RADIUS_IN * PICK_RING, IVORY, 6.5);
+  if (scene.objectBall) ballRing(ctx, project, scene.objectBall, GOLD);
+  if (scene.cue) ballRing(ctx, project, scene.cue, IVORY);
 
   const showNumbers = scene.showNumbers !== false;
   const showDegrees = scene.showDegrees !== false;
@@ -126,7 +127,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
       if (scene.bank && other.rail === scene.bank.rail && other.pocket.id === scene.bank.pocket.id) continue;
       ctx.save();
       ctx.globalAlpha = 0.5;
-      strokeWorld(ctx, project, [other.object, other.contact, other.pocket.aim], BANK, 2, [8, 8]);
+      strokeWorld(ctx, project, bankPolyline(other, false), BANK, 2, [8, 8]);
       ctx.restore();
       const at = project(other.contact);
       if (finite(at)) tag(ctx, at.x, at.y - 12, other.warning ? `${other.railName.split(" ")[0]} · ${other.warning}` : other.railName.split(" ")[0], "rgba(255,139,210,0.8)");
@@ -201,7 +202,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
       strokeWorld(ctx, project, smoothWorld("object", [scene.objectBall, objectStop]), objectColor, LINE_WIDTH, []);
     }
     if (shot.stopsAtContact) {
-      ring(ctx, project, shot.ghost, BALL_RADIUS_IN * 1.15, SKY, 2.25);
+      ballRing(ctx, project, shot.ghost, SKY, true);
     } else if (shot.cuePath.length > 1) {
       const cueColor = shot.scratches ? SCRATCH : SKY;
       strokeWorld(ctx, project, smoothWorld("cue-path", shot.cuePath), cueColor, 2.75, [9, 8]);
@@ -241,11 +242,11 @@ function drawKick(
     const color = KICK_COLORS[(i - 1) % KICK_COLORS.length];
     strokeWorld(ctx, project, [pts[i - 1], pts[i]], color, LINE_WIDTH, []);
   }
-  ring(ctx, project, start, BALL_RADIUS_IN * PICK_RING, IVORY, 6.5);
+  ballRing(ctx, project, start, IVORY);
   const startAt = project(start);
   if (finite(startAt)) tag(ctx, startAt.x - 46, startAt.y, "START", IVORY);
   if (end) {
-    ring(ctx, project, end, BALL_RADIUS_IN * PICK_RING, POCKET, 6.5);
+    ballRing(ctx, project, end, POCKET);
     const endAt = project(end);
     if (finite(endAt)) tag(ctx, endAt.x, endAt.y - 34, "END", POCKET);
   }
@@ -274,6 +275,22 @@ function screenPoints(project: (p: Vec2) => Vec2, points: (Vec2 | null | undefin
   return out;
 }
 
+function cushionNoses(bank: BankPath): Vec2[] {
+  if (bank.bounces?.length) return bank.bounces.map((bounce) => bounce.nose);
+  return [
+    {
+      x: bank.contact.x - bank.normal.x * BALL_RADIUS_IN,
+      y: bank.contact.y - bank.normal.y * BALL_RADIUS_IN,
+    },
+  ];
+}
+
+function bankPolyline(bank: BankPath, toPocket: boolean): Vec2[] {
+  const points = [bank.object, ...cushionNoses(bank)];
+  if (toPocket) points.push(bank.pocket.aim);
+  return points;
+}
+
 function drawBank(
   ctx: CanvasRenderingContext2D,
   project: (p: Vec2) => Vec2,
@@ -284,19 +301,50 @@ function drawBank(
   showNumbers: boolean,
   showDegrees: boolean,
 ) {
+  const noses = cushionNoses(bank);
   const laneEnd = bank.ballHit ?? bank.pocket.aim;
-  const bankLine = strokeWorld(ctx, project, smoothWorld("bank", [bank.object, bank.contact, laneEnd]), BANK, LINE_WIDTH, []);
+  const solid = bank.ballHit ? [bank.object, ...noses] : [bank.object, ...noses, laneEnd];
+  const bankLine = strokeWorld(ctx, project, smoothWorld("bank", solid), BANK, LINE_WIDTH, []);
   if (bank.ballHit) strokeWorld(ctx, project, smoothWorld("bank-rest", [bank.ballHit, bank.pocket.aim]), "rgba(255,139,210,0.7)", 2.25, [8, 8]);
-  if (bank.correctedEnd) strokeWorld(ctx, project, smoothWorld("bank-correct", [bank.contact, bank.correctedEnd]), "#ffd2ee", 2.25, [9, 8]);
+  if (bank.correctedEnd) {
+    const last = noses[noses.length - 1] ?? bank.contact;
+    strokeWorld(ctx, project, smoothWorld("bank-correct", [last, bank.correctedEnd]), "#ffd2ee", 2.25, [9, 8]);
+  }
   if (bank.ballHit) {
     const hit = project(bank.ballHit);
     if (finite(hit)) crossMark(ctx, hit.x, hit.y);
   }
 
-  const at = bankLine.length >= 3 ? bankLine[1] : project(bank.contact);
+  const multi = (bank.bounces?.length ?? 1) > 1;
+  if (multi) {
+    for (const bounce of bank.bounces) {
+      const atBounce = project(bounce.nose);
+      if (!finite(atBounce)) continue;
+      contactDot(ctx, atBounce.x, atBounce.y, BANK);
+      if (showNumbers) tag(ctx, atBounce.x + 12, atBounce.y - 12, String(bounce.index), BANK);
+      if (showDegrees) tag(ctx, atBounce.x + 14, atBounce.y + 12, `${Math.round(bounce.intoDeg)}°`, BANK);
+    }
+  }
+
+  const at = bankLine.length >= 2 ? bankLine[1] : project(noses[0] ?? bank.contact);
   if (!finite(at)) return;
-  contactDot(ctx, at.x, at.y, BANK);
+  if (!multi) contactDot(ctx, at.x, at.y, BANK);
   const labels = bankLabels(bank);
+  if (multi) {
+    const lines = bank.bounces.map(
+      (bounce) => `${bounce.index}. ${bounce.railName} ${Math.round(bounce.intoDeg)}° / ${Math.round(bounce.offDeg)}°`,
+    );
+    ctx.save();
+    ctx.font = "700 13px Outfit, sans-serif";
+    const textW = Math.max(...lines.map((line) => ctx.measureText(line).width));
+    ctx.restore();
+    const boxW = Math.min(viewW - 20, Math.max(96, Math.ceil(textW) + 8));
+    const boxH = lines.length * 16 + 4;
+    const spot = chooseLabelSpot(at, [...avoid, at], viewW, viewH, boxW, boxH);
+    leader(ctx, at, spot, boxW, boxH, BANK);
+    labelStack(ctx, spot.x, spot.y, lines, BANK);
+    return;
+  }
   const lines = [
     ...(bank.aimSystem === "immonen" ? [bank.aimLabel] : []),
     ...(showDegrees ? [labels.into, labels.off] : []),
@@ -492,22 +540,37 @@ function paintStroke(ctx: CanvasRenderingContext2D, color: string, width: number
 }
 
 function drawGhost(ctx: CanvasRenderingContext2D, project: (p: Vec2) => Vec2, center: Vec2, color: string) {
+  ballRing(ctx, project, center, color, true);
   const pts: Vec2[] = [];
-  for (let i = 0; i <= 64; i++) {
-    const a = (i / 64) * Math.PI * 2;
+  for (let i = 0; i <= 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
     pts.push(project({ x: center.x + Math.cos(a) * BALL_RADIUS_IN, y: center.y + Math.sin(a) * BALL_RADIUS_IN }));
   }
   if (pts.some((p) => !finite(p))) return;
   traceScreen(ctx, pts);
   ctx.save();
-  ctx.fillStyle = "rgba(244, 239, 228, 0.16)";
+  ctx.fillStyle = "rgba(244, 239, 228, 0.1)";
   ctx.fill();
   ctx.restore();
-  paintStroke(ctx, color, 2.25, []);
+}
+
+function ballRing(
+  ctx: CanvasRenderingContext2D,
+  project: (p: Vec2) => Vec2,
+  center: Vec2,
+  color: string,
+  dot = false,
+) {
+  ring(ctx, project, center, BALL_RADIUS_IN * BALL_RING_SCALE, color, 1.6);
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  ring(ctx, project, center, BALL_RADIUS_IN * HAIRLINE_SCALE, color, 0.8);
+  ctx.restore();
+  if (!dot) return;
   const at = project(center);
   if (!finite(at)) return;
   ctx.beginPath();
-  ctx.arc(at.x, at.y, 2.4, 0, Math.PI * 2);
+  ctx.arc(at.x, at.y, 1.5, 0, Math.PI * 2);
   ctx.fillStyle = color;
   ctx.fill();
 }
