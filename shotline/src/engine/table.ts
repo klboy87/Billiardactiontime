@@ -5,6 +5,38 @@ import type { Vec2 } from "./vec.ts";
 export const BALL_RADIUS_IN = TABLE_PRESETS["9ft"].ballR;
 export const BALL_DIAMETER_IN = BALL_RADIUS_IN * 2;
 
+/**
+ * The four corner handles sit on the centers of the corner pockets.
+ * The rubber nose is this far inside that rectangle, on every side.
+ * The ball's center meets the cushion one ball radius inside the nose.
+ */
+export const NOSE_FROM_POCKET_IN = 2.5;
+
+/** Move a pocket jaw from the pocket-center frame onto the ball-center cushion. */
+export function jawOnBallPath(jaw: Vec2, xIn: number, yIn: number): Vec2 {
+  const box = ballCenterLimits(xIn, yIn);
+  let x = jaw.x;
+  let y = jaw.y;
+  if (jaw.x <= 0.45) x = box.minX;
+  else if (jaw.x >= xIn - 0.45) x = box.maxX;
+  if (jaw.y <= 0.45) y = box.minY;
+  else if (jaw.y >= yIn - 0.45) y = box.maxY;
+  return { x, y };
+}
+
+export function ballCenterLimits(xIn: number, yIn: number) {
+  const inset = NOSE_FROM_POCKET_IN + BALL_RADIUS_IN;
+  return {
+    inset,
+    minX: inset,
+    maxX: xIn - inset,
+    minY: inset,
+    maxY: yIn - inset,
+    w: Math.max(1, xIn - 2 * inset),
+    h: Math.max(1, yIn - 2 * inset),
+  };
+}
+
 export type TableSizeId = "7" | "8" | "9";
 export type Filming = "end" | "side";
 export type PocketFit = "tight" | "standard" | "easy";

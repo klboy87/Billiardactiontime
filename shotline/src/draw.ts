@@ -1,5 +1,5 @@
 import { bankLabels, type BankPath } from "./engine/bank.ts";
-import type { KickPath } from "./engine/kick.ts";
+import { railNormal, type KickHit, type KickPath } from "./engine/kick.ts";
 import { chooseLabelSpot } from "./engine/labels.ts";
 import { BALL_RADIUS_IN } from "./engine/table.ts";
 import type { Pocket } from "./engine/table.ts";
@@ -44,6 +44,10 @@ export type OverlayScene = {
   showDegrees?: boolean;
   /** Cue ball's own path. No object ball and no ghost. */
   cueOnly?: boolean;
+  /** Big corner handles, like a photo crop. */
+  cropping?: boolean;
+  /** Finger position while a corner is dragged. The loupe sits above it. */
+  loupe?: Vec2 | null;
 };
 
 const easeMemo = new Map<string, Vec2[]>();
@@ -65,18 +69,27 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
   ctx.lineJoin = "round";
   const { project } = scene;
   if (scene.cornersCss.length > 0) {
-    strokePoly(ctx, scene.cornersCss, "rgba(244, 239, 228, 0.72)", 1.6, scene.cornersCss.length === 4);
+    strokePoly(
+      ctx,
+      scene.cornersCss,
+      scene.cropping ? "rgba(244, 239, 228, 0.92)" : "rgba(244, 239, 228, 0.72)",
+      scene.cropping ? 2.4 : 1.6,
+      scene.cornersCss.length === 4,
+    );
   }
   if (!scene.calibrating && scene.cornersCss.length === 4) {
     for (const point of scene.cornersCss) {
       if (!finite(point)) continue;
-      ctx.beginPath();
-      ctx.arc(point.x, point.y, 11, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(8, 10, 12, 0.55)";
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#e4b56a";
-      ctx.stroke();
+      if (scene.cropping) cropHandle(ctx, point.x, point.y);
+      else {
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 11, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(8, 10, 12, 0.55)";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#e4b56a";
+        ctx.stroke();
+      }
     }
   }
   if (scene.calibrating) {
@@ -207,6 +220,10 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
   if (usable) {
     const ghostAt = project(shot.ghost);
     if (finite(ghostAt)) tag(ctx, ghostAt.x + 30, ghostAt.y - 6, "ghost", "rgba(244,239,228,0.92)");
+    if (shot.contact) {
+      const at = project(shot.contact);
+      if (finite(at)) contactDot(ctx, at.x, at.y, GOLD);
+    }
   }
 }
 
@@ -219,7 +236,7 @@ function drawKick(
   showNumbers: boolean,
   showDegrees: boolean,
 ) {
-  const pts = smoothWorld("kick", kick.points);
+  const pts = smoothWorld("kick", kickPointsOnNose(kick));
   for (let i = 1; i < pts.length; i++) {
     const color = KICK_COLORS[(i - 1) % KICK_COLORS.length];
     strokeWorld(ctx, project, [pts[i - 1], pts[i]], color, LINE_WIDTH, []);
@@ -233,35 +250,18 @@ function drawKick(
     if (finite(endAt)) tag(ctx, endAt.x, endAt.y - 34, "END", POCKET);
   }
   for (const hit of kick.hits) {
-    const at = project(hit.contact);
-    if (!finite(at)) continue;
+    const nose = project(noseContact(hit));
+    if (!finite(nose)) continue;
     const color = KICK_COLORS[(hit.index - 1) % KICK_COLORS.length];
-    if (showNumbers) numberMark(ctx, at.x, at.y, String(hit.index), color);
-    else diamondMarker(ctx, at.x, at.y, 6);
-    if (showDegrees) tag(ctx, at.x + 18, at.y - 16, `${Math.round(hit.intoDeg)}°`, color);
+    contactDot(ctx, nose.x, nose.y, color);
+    if (showNumbers && finite(nose)) tag(ctx, nose.x + 12, nose.y - 12, String(hit.index), color);
+    if (showDegrees && finite(nose)) tag(ctx, nose.x + 14, nose.y + 12, `${Math.round(hit.intoDeg)}°`, color);
   }
   for (const mark of kick.marks) {
     const at = project(mark.at);
     if (!finite(at)) continue;
     tag(ctx, at.x, at.y + 16, mark.kind === "pocket" ? mark.name : "Ball", mark.kind === "pocket" ? POCKET : SCRATCH);
   }
-}
-
-function numberMark(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, color: string) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(x, y, 11, 0, Math.PI * 2);
-  ctx.fillStyle = INK;
-  ctx.fill();
-  ctx.lineWidth = 2.4;
-  ctx.strokeStyle = color;
-  ctx.stroke();
-  ctx.fillStyle = color;
-  ctx.font = "700 12px Outfit, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, x, y + 0.5);
-  ctx.restore();
 }
 
 function screenPoints(project: (p: Vec2) => Vec2, points: (Vec2 | null | undefined)[]): Vec2[] {
@@ -295,15 +295,25 @@ function drawBank(
 
   const at = bankLine.length >= 3 ? bankLine[1] : project(bank.contact);
   if (!finite(at)) return;
-  if (showNumbers) diamondMarker(ctx, at.x, at.y, bank.shallow ? 12 : 7);
+  contactDot(ctx, at.x, at.y, BANK);
   const labels = bankLabels(bank);
-  const lines = [...(showDegrees ? [labels.into, labels.off] : []), ...(showNumbers ? [labels.diamonds] : [])];
+  const lines = [
+    ...(bank.aimSystem === "immonen" ? [bank.aimLabel] : []),
+    ...(showDegrees ? [labels.into, labels.off] : []),
+    ...(showNumbers ? [labels.diamonds] : []),
+  ];
   const blockers = [...avoid, at];
   const pocketAt = project(bank.pocket.aim);
   if (finite(pocketAt)) blockers.push(pocketAt);
   if (lines.length > 0) {
-    const spot = chooseLabelSpot(at, blockers, viewW, viewH);
-    leader(ctx, at, spot, 168, 54, BANK);
+    ctx.save();
+    ctx.font = "700 14px Outfit, sans-serif";
+    const textW = Math.max(...lines.map((line) => ctx.measureText(line).width));
+    ctx.restore();
+    const boxW = Math.min(viewW - 20, Math.max(96, Math.ceil(textW) + 8));
+    const boxH = lines.length * 18 + 4;
+    const spot = chooseLabelSpot(at, blockers, viewW, viewH, boxW, boxH);
+    leader(ctx, at, spot, boxW, boxH, BANK);
     labelStack(ctx, spot.x, spot.y, lines, BANK);
   }
   // A short tick along the cushion normal, so the angle has a visible square.
@@ -350,20 +360,93 @@ function leader(ctx: CanvasRenderingContext2D, anchor: Vec2, label: Vec2, boxW: 
   ctx.restore();
 }
 
-function diamondMarker(ctx: CanvasRenderingContext2D, x: number, y: number, half = 7) {
+function cropHandle(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(Math.PI / 4);
-  ctx.shadowColor = "rgba(0,0,0,0.45)";
-  ctx.shadowBlur = 4;
   ctx.beginPath();
-  ctx.rect(-half, -half, half * 2, half * 2);
-  ctx.fillStyle = INK;
+  ctx.arc(x, y, 22, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(8, 10, 12, 0.28)";
   ctx.fill();
-  ctx.lineWidth = half > 9 ? 3.2 : 2.4;
-  ctx.strokeStyle = BANK;
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "#f4efe4";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x - 11, y);
+  ctx.lineTo(x + 11, y);
+  ctx.moveTo(x, y - 11);
+  ctx.lineTo(x, y + 11);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "#e4b56a";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y, 2.4, 0, Math.PI * 2);
+  ctx.fillStyle = "#e4b56a";
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawLoupe(ctx: CanvasRenderingContext2D, finger: Vec2, viewW: number, viewH: number) {
+  const radius = 56;
+  const zoom = 2.2;
+  const cx = Math.max(radius + 8, Math.min(viewW - radius - 8, finger.x));
+  const cy = Math.max(radius + 8, Math.min(viewH - radius - 8, finger.y - 86));
+  const dpr = ctx.getTransform().a || 1;
+  const source = (radius * 2) / zoom;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.drawImage(
+    ctx.canvas,
+    (finger.x - source / 2) * dpr,
+    (finger.y - source / 2) * dpr,
+    source * dpr,
+    source * dpr,
+    cx - radius,
+    cy - radius,
+    radius * 2,
+    radius * 2,
+  );
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#f4efe4";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - 12, cy);
+  ctx.lineTo(cx + 12, cy);
+  ctx.moveTo(cx, cy - 12);
+  ctx.lineTo(cx, cy + 12);
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = "#e4b56a";
   ctx.stroke();
   ctx.restore();
+}
+
+function contactDot(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, 3.1, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(8, 10, 12, 0.85)";
+  ctx.fill();
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Ball-center contact, pulled out to the rubber nose so the line meets the cushion. */
+function noseContact(hit: KickHit): Vec2 {
+  const n = railNormal(hit.rail);
+  return { x: hit.contact.x - n.x * BALL_RADIUS_IN, y: hit.contact.y - n.y * BALL_RADIUS_IN };
+}
+
+function kickPointsOnNose(kick: KickPath): Vec2[] {
+  return kick.points.map((point) => {
+    const hit = kick.hits.find((item) => Math.hypot(item.contact.x - point.x, item.contact.y - point.y) < 0.15);
+    return hit ? noseContact(hit) : point;
+  });
 }
 
 function strokeWorld(
@@ -394,10 +477,10 @@ function paintStroke(ctx: CanvasRenderingContext2D, color: string, width: number
   ctx.lineJoin = "round";
   ctx.miterLimit = 2;
   ctx.setLineDash(dash);
-  ctx.lineWidth = width + 3.2;
+  ctx.lineWidth = width + 1.5;
   ctx.strokeStyle = "rgba(6, 8, 10, 0.82)";
   ctx.stroke();
-  ctx.lineWidth = width + 1.5;
+  ctx.lineWidth = width + 0.6;
   ctx.globalAlpha = 0.35;
   ctx.strokeStyle = color;
   ctx.stroke();

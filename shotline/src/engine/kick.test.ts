@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { BALL_RADIUS_IN, buildPockets } from "./table.ts";
+import { ballCenterLimits, buildPockets } from "./table.ts";
 import { add, dist, dot, len, normalize, scale, sub } from "./vec.ts";
-import { kickFromContact, pocketEndPoint, solveKick, traceDirection, type KickTable } from "./kick.ts";
+import { kickFromContact, kickRailLimit, pocketEndPoint, solveKick, traceDirection, type KickTable } from "./kick.ts";
 
 const xIn = 50;
 const yIn = 100;
@@ -150,6 +150,25 @@ describe("kick reflection", () => {
     const pocketHit = dropped.marks.some((mark) => mark.kind === "pocket") || intoPocket.marks.some((mark) => mark.kind === "pocket");
     expect(pocketHit).toBe(true);
   });
+
+  it("stops the preview and the solve at the rail count that was selected", () => {
+    const start = { x: 18, y: 16 };
+    const preview = kickFromContact(table({ start }), "right", 70, kickRailLimit(3));
+    expect(preview).not.toBeNull();
+    expect(preview!.hits).toHaveLength(3);
+    expect(preview!.rails).toBe(3);
+    expect(preview!.points.length).toBeGreaterThan(3);
+    const anyPreview = kickFromContact(table({ start }), "right", 70, kickRailLimit("any"));
+    expect(anyPreview!.hits).toHaveLength(kickRailLimit("any"));
+    expect(kickRailLimit("any")).toBe(4);
+    expect(kickRailLimit("7+")).toBe(10);
+    const solved = solveKick(table({ start: { x: 25, y: 40 }, end: { x: 20, y: 70 } }), 3);
+    expect(solved.length).toBeGreaterThan(0);
+    for (const path of solved) {
+      expect(path.rails).toBe(3);
+      expect(path.hits).toHaveLength(3);
+    }
+  });
 });
 
 /** Angle from the cushion face, 90° square into the rail. Independent of the solver's stored degrees. */
@@ -189,7 +208,7 @@ describe("kick angles in physical table inches", () => {
         const into = cushionAngle(incoming, normal);
         const off = cushionAngle(outgoing, normal);
         expect(Math.abs(into - off), `${layout.name} rail ${i + 1} ${hit.rail}`).toBeLessThan(0.01);
-        const r = BALL_RADIUS_IN;
+        const r = ballCenterLimits(layout.xIn, layout.yIn).minX;
         if (hit.rail === "near") expect(hit.contact.y).toBeCloseTo(r, 4);
         if (hit.rail === "far") expect(hit.contact.y).toBeCloseTo(layout.yIn - r, 4);
         if (hit.rail === "left") expect(hit.contact.x).toBeCloseTo(r, 4);
@@ -203,11 +222,11 @@ describe("kick angles in physical table inches", () => {
     const pockets = buildPockets(wide.xIn, wide.yIn, "standard");
     const start = { x: 20, y: 24 };
     const end = { x: 16, y: 58 };
-    const r = BALL_RADIUS_IN;
-    const w = wide.xIn - 2 * r;
-    const h = wide.yIn - 2 * r;
-    const startI = { x: start.x - r, y: start.y - r };
-    const endI = { x: end.x - r, y: end.y - r };
+    const box = ballCenterLimits(wide.xIn, wide.yIn);
+    const w = box.w;
+    const h = box.h;
+    const startI = { x: start.x - box.minX, y: start.y - box.minY };
+    const endI = { x: end.x - box.minX, y: end.y - box.minY };
     const physical = normalize(sub({ x: imageFold(endI.x, 1, w), y: imageFold(endI.y, 0, h) }, startI));
     const square = normalize(
       sub(

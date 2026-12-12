@@ -421,6 +421,12 @@ export function Panel({
               ) : (
                 <>
                   <p className="frac">{shot.wrongSide || shot.cutDeg > 80 ? "Move the cue ball behind the object ball." : headline.frac}</p>
+                  {shot.shaftText ? (
+                    <p className="frac" data-testid="shaft-tip">{shot.shaftText}</p>
+                  ) : null}
+                  {shot.shaftNote ? (
+                    <p className="note" data-testid="shaft-note">{shot.shaftNote}</p>
+                  ) : null}
                   <p className="diff" data-tone={tone}>
                     {difficultyLine(shot)}
                   </p>
@@ -666,8 +672,11 @@ function BankReadout({
         {labels.off}. Measured from the cushion. 90° is straight into the rail.
       </p>
       <p className="bank-status" data-testid="bank-status">
-        {bank.railName}. {bank.warning ? `${bank.warning}.` : "Mirror bank."} {labels.diamonds}.
+        {bank.railName}. {bank.aimLabel}. {bank.warning ? `${bank.warning}.` : ""} {labels.diamonds}.
       </p>
+      {bank.aimNote ? (
+        <p className="bank-status" data-testid="immonen-note">{bank.aimNote}</p>
+      ) : null}
       {bank.shallow ? (
         <p className="bank-status" data-testid="shallow-note">
           Shallow bank: rail contact {bank.diamondsFromPocket.toFixed(1)} diamonds from the pocket.
@@ -770,6 +779,9 @@ function KickReadout({
                 ? "The line runs through the end spot."
                 : `Passes ${miss.toFixed(1)} in from the end spot.`}
           </p>
+          {kick.sid ? (
+            <p className="bank-status" data-testid="sid-read">{kick.sid}</p>
+          ) : null}
           {kick.hits.map((hit) => (
             <p className="kick-line" key={`${hit.index}-${hit.rail}`} data-testid={`kick-hit-${hit.index}`}>
               {hit.index}. {hit.railName}. Into {Math.round(hit.intoDeg)}°, off {Math.round(hit.offDeg)}°. {hit.diamondText}.

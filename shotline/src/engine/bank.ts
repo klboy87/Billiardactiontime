@@ -1,6 +1,10 @@
+import { immonenAim, immonenNotes } from "./immonen.ts";
 import {
   BALL_DIAMETER_IN,
   BALL_RADIUS_IN,
+  ballCenterLimits,
+  jawOnBallPath,
+  NOSE_FROM_POCKET_IN,
   type Pocket,
 } from "./table.ts";
 import {
@@ -16,6 +20,7 @@ import {
 } from "./shot.ts";
 import {
   add,
+  cross,
   dist,
   dot,
   len,
@@ -86,6 +91,11 @@ export type BankPath = {
   diamondsFromPocket: number;
   /** Contact is within about one diamond of the pocket. */
   shallow: boolean;
+  /** Immonen matching numbers, or the Sharivari mirror when no match fits. */
+  aimSystem: "immonen" | "mirror";
+  /** "Immonen 20 -> 20" or "Mirror aim". */
+  aimLabel: string;
+  aimNote: string | null;
 };
 
 export type BankInput = {
@@ -150,6 +160,9 @@ export function bankShotRead(path: BankPath): ShotRead {
     coaching: hasCue
       ? "Aim the cue ball at the ghost. That sends the object ball into the rail."
       : "Tap the cue ball. The pink line is the one-rail bank.",
+    contact: null,
+    shaftText: null,
+    shaftNote: null,
   };
 }
 
@@ -233,37 +246,73 @@ export function evaluateRail(
 ): { ok: true; path: BankPath } | { ok: false; reason: BankReject } {
   const line = typeof rail === "string" ? rails(input.xIn, input.yIn, input.pockets).find((item) => item.id === rail) : rail;
   if (!line) return { ok: false, reason: "off-segment" };
+  // A bank leaves a cushion and runs to a pocket on a different rail.
+  if (railTouchesPocket(line.id, input.pocket, input.xIn, input.yIn)) {
+    return { ok: false, reason: "off-segment" };
+  }
   const correction = clampCorrection(input.correctionDeg ?? 0);
   const gap = dot(sub(input.object, line.origin), line.normal);
   if (gap < 0.6) return { ok: false, reason: "too-close" };
 
-  const mirror = reflectAcross(input.pocket.aim, line);
-  const across = sub(mirror, input.object);
-  const denom = dot(across, line.normal);
-  if (Math.abs(denom) < 1e-8) return { ok: false, reason: "no-crossing" };
-  const t = -dot(sub(input.object, line.origin), line.normal) / denom;
-  if (t <= 0.02 || t >= 0.995) return { ok: false, reason: "no-crossing" };
-  let contact = add(input.object, scale(across, t));
-  let along = line.axis === "x" ? contact.y : contact.x;
+  const box = ballCenterLimits(input.xIn, input.yIn);
+  const entry = {
+    x: Math.min(box.maxX, Math.max(box.minX, input.pocket.aim.x)),
+    y: Math.min(box.maxY, Math.max(box.minY, input.pocket.aim.y)),
+  };
+  let aimSystem: "immonen" | "mirror" = "mirror";
+  let aimLabel = "Mirror aim";
+  let aimNumber: number | null = null;
+  let contact = { x: 0, y: 0 };
+  let along = 0;
   let slid = false;
-  const onCushion = line.segments.some(([lo, hi]) => along >= lo + 0.08 && along <= hi - 0.08);
-  if (!onCushion) {
-    // A corner bank whose mirror point lands in the jaw is still the shot a
-    // player plays: the cushion just outside that jaw, into the same pocket.
-    if (!railTouchesPocket(line.id, input.pocket, input.xIn, input.yIn)) {
-      return { ok: false, reason: "off-segment" };
+  const matched = immonenAim({
+    object: input.object,
+    pocket: input.pocket,
+    rail: line.id,
+    xIn: input.xIn,
+    yIn: input.yIn,
+  });
+  if (matched) {
+    const matchedAlong = line.axis === "x" ? matched.point.y : matched.point.x;
+    const onCushionMatch = line.segments.some(([lo, hi]) => matchedAlong >= lo + 0.08 && matchedAlong <= hi - 0.08);
+    const leave = sub(input.pocket.aim, matched.point);
+    if (onCushionMatch && len(leave) > 0.4 && dist(input.object, matched.point) > 0.8) {
+      contact = matched.point;
+      along = matchedAlong;
+      aimSystem = "immonen";
+      aimNumber = matched.number;
+      const shown = Math.round(matched.number);
+      aimLabel = `Immonen ${shown} -> ${shown}`;
     }
-    const snapped = snapAlong(line, along);
-    if (snapped == null) return { ok: false, reason: "off-segment" };
-    along = snapped;
-    slid = true;
-    contact = line.axis === "x" ? { x: line.at, y: along } : { x: along, y: line.at };
   }
-  if (line.axis === "x" && Math.abs(contact.x - line.at) > 0.05) return { ok: false, reason: "no-crossing" };
-  if (line.axis === "y" && Math.abs(contact.y - line.at) > 0.05) return { ok: false, reason: "no-crossing" };
+  if (aimSystem !== "immonen") {
+    const mirror = reflectAcross(entry, line);
+    const across = sub(mirror, input.object);
+    const denom = dot(across, line.normal);
+    if (Math.abs(denom) < 1e-8) return { ok: false, reason: "no-crossing" };
+    const t = -dot(sub(input.object, line.origin), line.normal) / denom;
+    if (t <= 0.02 || t >= 0.995) return { ok: false, reason: "no-crossing" };
+    contact = add(input.object, scale(across, t));
+    along = line.axis === "x" ? contact.y : contact.x;
+    const onCushion = line.segments.some(([lo, hi]) => along >= lo + 0.08 && along <= hi - 0.08);
+    if (!onCushion) {
+      // A corner bank whose mirror point lands in the jaw is still the shot a
+      // player plays: the cushion just outside that jaw, into the same pocket.
+      if (!railTouchesPocket(line.id, input.pocket, input.xIn, input.yIn)) {
+        return { ok: false, reason: "off-segment" };
+      }
+      const snapped = snapAlong(line, along);
+      if (snapped == null) return { ok: false, reason: "off-segment" };
+      along = snapped;
+      slid = true;
+      contact = line.axis === "x" ? { x: line.at, y: along } : { x: along, y: line.at };
+    }
+    if (line.axis === "x" && Math.abs(contact.x - line.at) > 0.05) return { ok: false, reason: "no-crossing" };
+    if (line.axis === "y" && Math.abs(contact.y - line.at) > 0.05) return { ok: false, reason: "no-crossing" };
+  }
 
   const inDir = normalize(sub(contact, input.object));
-  const toPocket = sub(input.pocket.aim, contact);
+  const toPocket = sub(entry, contact);
   if (len(inDir) < 0.5 || len(toPocket) < 0.4) return { ok: false, reason: "too-close" };
   const outDir = normalize(toPocket);
   const contactDist = dist(input.object, contact);
@@ -276,7 +325,11 @@ export function evaluateRail(
     return { ok: false, reason: "pocket" };
   }
   // A shallow corner entry still goes in if the center clears most of the mouth.
-  if (rayWindowT(contact, outDir, input.pocket.jawA, input.pocket.jawB, BALL_RADIUS_IN * 0.4) == null) {
+  const mouthA = jawOnBallPath(input.pocket.jawA, input.xIn, input.yIn);
+  const mouthB = jawOnBallPath(input.pocket.jawB, input.xIn, input.yIn);
+  const throughMouth = rayWindowT(contact, outDir, mouthA, mouthB, BALL_RADIUS_IN * 0.6) != null;
+  const towardEntry = dot(sub(entry, contact), outDir) > 0.3 && Math.abs(cross(outDir, sub(entry, contact))) < 0.55;
+  if (!throughMouth && !towardEntry) {
     return { ok: false, reason: "misses" };
   }
   if (crossesPocket(contact, outDir, dist(contact, input.pocket.aim), input.pockets, input.pocket.id)) {
@@ -291,9 +344,12 @@ export function evaluateRail(
   const intoRailDeg = angleFromRail(inDir, line.normal);
   const naturalOff = angleFromRail(outDir, line.normal);
   const offRailDeg = clampAngle(intoRailDeg - correction);
+  const shownOff = Math.abs(correction) < 0.2 ? naturalOff : offRailDeg;
+  // Rolling along the cushion is not a bank.
+  if (shownOff < 5 || naturalOff < 5) return { ok: false, reason: "misses" };
   const diamonds = diamondCount(line.id, contact, input.xIn, input.yIn);
   const unit = Math.max(input.xIn, input.yIn) / 8;
-  const pocketAlong = line.axis === "x" ? input.pocket.aim.y : input.pocket.aim.x;
+  const pocketAlong = line.axis === "x" ? entry.y : entry.x;
   const diamondsFromPocket = Math.abs(along - pocketAlong) / unit;
   const correctedEnd =
     Math.abs(correction) < 0.2 ? null : correctedLeave(contact, outDir, line.normal, offRailDeg, input.xIn, input.yIn);
@@ -321,7 +377,18 @@ export function evaluateRail(
     ballHit,
     diamondsFromPocket,
     shallow: diamondsFromPocket < 1.05,
+    aimSystem,
+    aimLabel,
+    aimNote: null,
   };
+  if (aimSystem === "immonen" && aimNumber != null) {
+    const toContact = sub(contact, input.object);
+    const toPocket = sub(entry, contact);
+    const turn = cross(toContact, toPocket);
+    const cutSign = cueRead.direction === "left" ? 1 : cueRead.direction === "right" ? -1 : 0;
+    const reverse = cutSign !== 0 && Math.sign(turn) !== 0 && Math.sign(turn) === cutSign;
+    path.aimNote = immonenNotes(aimNumber, reverse);
+  }
   path.warning = bankWarning(path);
   return { ok: true, path };
 }
@@ -488,7 +555,7 @@ function crossesPocket(
 ): boolean {
   for (const pocket of pockets) {
     if (pocket.id === ignoreId) continue;
-    const t = rayWindowT(origin, dir, pocket.jawA, pocket.jawB, BALL_RADIUS_IN);
+    const t = rayWindowT(origin, dir, pocket.jawA, pocket.jawB, NOSE_FROM_POCKET_IN + BALL_RADIUS_IN);
     if (t != null && t < maxT - 0.2) return true;
   }
   return false;
@@ -535,10 +602,11 @@ export function leaveDirection(naturalOut: Vec2, inwardNormal: Vec2, offDeg: num
 function rayInsetExit(origin: Vec2, dirIn: Vec2, xIn: number, yIn: number): Vec2 | null {
   const d = normalize(dirIn);
   if (len(d) < 0.5) return null;
-  const minX = BALL_RADIUS_IN;
-  const maxX = xIn - BALL_RADIUS_IN;
-  const minY = BALL_RADIUS_IN;
-  const maxY = yIn - BALL_RADIUS_IN;
+  const box = ballCenterLimits(xIn, yIn);
+  const minX = box.minX;
+  const maxX = box.maxX;
+  const minY = box.minY;
+  const maxY = box.maxY;
   let best = Infinity;
   const consider = (t: number) => {
     if (t > 0.4 && t < best) best = t;
@@ -552,12 +620,12 @@ function rayInsetExit(origin: Vec2, dirIn: Vec2, xIn: number, yIn: number): Vec2
 }
 
 function rails(xIn: number, yIn: number, pockets: readonly Pocket[]): RailLine[] {
-  const r = BALL_RADIUS_IN;
+  const box = ballCenterLimits(xIn, yIn);
   return [
-    rail("near", "Near rail", "y", r, { x: 0, y: 1 }, [r, xIn - r], pockets, xIn, yIn),
-    rail("right", "Right rail", "x", xIn - r, { x: -1, y: 0 }, [r, yIn - r], pockets, xIn, yIn),
-    rail("far", "Far rail", "y", yIn - r, { x: 0, y: -1 }, [r, xIn - r], pockets, xIn, yIn),
-    rail("left", "Left rail", "x", r, { x: 1, y: 0 }, [r, yIn - r], pockets, xIn, yIn),
+    rail("near", "Near rail", "y", box.minY, { x: 0, y: 1 }, [box.minX, box.maxX], pockets, xIn, yIn),
+    rail("right", "Right rail", "x", box.maxX, { x: -1, y: 0 }, [box.minY, box.maxY], pockets, xIn, yIn),
+    rail("far", "Far rail", "y", box.maxY, { x: 0, y: -1 }, [box.minX, box.maxX], pockets, xIn, yIn),
+    rail("left", "Left rail", "x", box.minX, { x: 1, y: 0 }, [box.minY, box.maxY], pockets, xIn, yIn),
   ];
 }
 

@@ -1,5 +1,6 @@
 import { ghostPoint, pocketMouth, rollPath, traceAim } from "shot-engine";
-import { BALL_DIAMETER_IN, BALL_RADIUS_IN, type Pocket } from "./table.ts";
+import { contactPoint, shaftTip } from "./shaft.ts";
+import { BALL_DIAMETER_IN, BALL_RADIUS_IN, NOSE_FROM_POCKET_IN, type Pocket } from "./table.ts";
 import {
   add,
   closestPointOnSegment,
@@ -199,7 +200,7 @@ export function traceCuePath(
   let stoppedByBall: Vec2 | undefined;
 
   const frame = viewFrame(xIn, yIn);
-  const rolled = rollPath(frame.toE(pos), frame.toE(dir), frame.table, {
+  const rolled = rollPath(frame.toE(pos), frame.toDir(dir), frame.table, {
     maxDist: remaining,
     english: sideSpin,
     obstacles: obstacles.map((ball) => frame.toE(ball)),
@@ -220,22 +221,37 @@ type ViewFrame = {
   table: { w: number; h: number; ballR: number; cornerPocketR: number; sidePocketR: number };
   toE: (p: Vec2) => Vec2;
   fromE: (p: Vec2) => Vec2;
+  toDir: (d: Vec2) => Vec2;
 };
 
-/** Shot Line's photo view can put the long rails on x = 0. The engine keeps them on y = 0. */
+/**
+ * Shot Line measures from pocket center to pocket center. The shared engine's
+ * playing surface starts at the rubber nose, and its long rails run along y = 0.
+ */
 function viewFrame(xIn: number, yIn: number): ViewFrame {
-  const portrait = yIn > xIn;
-  const swap = (p: Vec2): Vec2 => (portrait ? { x: p.y, y: p.x } : { x: p.x, y: p.y });
+  const nose = NOSE_FROM_POCKET_IN;
+  const clothW = Math.max(1, xIn - 2 * nose);
+  const clothH = Math.max(1, yIn - 2 * nose);
+  const portrait = clothH > clothW;
   return {
     table: {
-      w: portrait ? yIn : xIn,
-      h: portrait ? xIn : yIn,
+      w: portrait ? clothH : clothW,
+      h: portrait ? clothW : clothH,
       ballR: BALL_RADIUS_IN,
       cornerPocketR: 2.4,
       sidePocketR: 2.1,
     },
-    toE: swap,
-    fromE: swap,
+    toE(p) {
+      const cloth = { x: p.x - nose, y: p.y - nose };
+      return portrait ? { x: cloth.y, y: cloth.x } : cloth;
+    },
+    fromE(p) {
+      const cloth = portrait ? { x: p.y, y: p.x } : p;
+      return { x: cloth.x + nose, y: cloth.y + nose };
+    },
+    toDir(d) {
+      return portrait ? { x: d.y, y: d.x } : { x: d.x, y: d.y };
+    },
   };
 }
 
@@ -375,6 +391,11 @@ export type ShotRead = {
   coaching: string;
   /** Cue ball goes to the pocket itself. No object ball and no ghost. */
   cueOnly?: boolean;
+  /** Contact point on the back of the object ball. Null for a cue-only shot. */
+  contact: Vec2 | null;
+  /** Shaft-edge aiming line. Null for a cue-only shot. */
+  shaftText: string | null;
+  shaftNote: string | null;
 };
 
 export type ShotInput = {
@@ -466,6 +487,7 @@ export function solveShot(input: ShotInput): ShotRead {
 
   const clear = enters && !blocked && !wrongSide && !overlapping && !ghostOffTable;
   const makeable = clear && !scratches;
+  const shaft = shaftTip(info.degrees, info.direction);
 
   const read: ShotRead = {
     pocket,
@@ -491,6 +513,9 @@ export function solveShot(input: ShotInput): ShotRead {
     objectDir,
     missIn,
     coaching: "",
+    contact: contactPoint(object, pocket.aim),
+    shaftText: shaft.text,
+    shaftNote: shaft.note,
   };
   read.coaching = coachingFor(read, spin);
   return read;
@@ -533,6 +558,9 @@ export function solveCueToPocket(input: Omit<ShotInput, "object" | "throwOn">): 
     missIn: enters ? 0 : missDistance(cue, travel, pocket.aim),
     coaching: blocked ? "A ball is in the way." : enters ? "Cue ball to the pocket." : "The cue ball misses that pocket.",
     cueOnly: true,
+    contact: null,
+    shaftText: null,
+    shaftNote: null,
   };
   return read;
 }

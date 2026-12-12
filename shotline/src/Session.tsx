@@ -14,9 +14,9 @@ import {
   type SavedMarks,
   type SelfTimer,
 } from "./capture.ts";
-import { drawOverlay } from "./draw.ts";
+import { drawLoupe, drawOverlay } from "./draw.ts";
 import { bankShotRead, banksForTarget, describeReject, evaluateRail, RAIL_NAME, type BankPath, type RailId } from "./engine/bank.ts";
-import { kickFromContact, nearestRail, pocketEndPoint, solveKick, type KickPath, type KickRails } from "./engine/kick.ts";
+import { kickFromContact, kickRailLimit, nearestRail, pocketEndPoint, solveKick, type KickPath, type KickRails } from "./engine/kick.ts";
 import { pocketMap } from "./engine/map.ts";
 import { chooseFrame, deltaOf, sharpnessOf, type ScoredFrame } from "./engine/frames.ts";
 import { detectBalls, detectColorBalls, type Raster } from "./engine/detect.ts";
@@ -132,6 +132,7 @@ export function Session({
     "captureStream" in HTMLCanvasElement.prototype &&
     RECORD_TYPES.some((type) => MediaRecorder.isTypeSupported(type));
   const [editCorners, setEditCorners] = useState(false);
+  const [loupe, setLoupe] = useState<Vec2 | null>(null);
   const [cornerNote, setCornerNote] = useState("");
   const longTimerRef = useRef(0);
   const quadIssue = corners.length === 4 ? tableQuadIssue(corners) : "";
@@ -313,10 +314,10 @@ export function Session({
   }, [mode, kickTable, kickManual, kickRails]);
   const kickPath = useMemo<KickPath | null>(() => {
     if (mode !== "kick" || !kickTable) return null;
-    if (kickManual && kickContact) return kickFromContact(kickTable, kickContact.rail, kickContact.along);
+    if (kickManual && kickContact) return kickFromContact(kickTable, kickContact.rail, kickContact.along, kickRailLimit(kickRails));
     if (!kickSolutions.length) return null;
     return kickSolutions[Math.min(kickIndex, kickSolutions.length - 1)] ?? null;
-  }, [mode, kickTable, kickManual, kickContact, kickSolutions, kickIndex]);
+  }, [mode, kickTable, kickManual, kickContact, kickSolutions, kickIndex, kickRails]);
   const bankEmpty = useMemo(() => {
     const traveler = cueOnly ? cue : objectBall;
     if (!traveler) return cueOnly ? "Tap the cue ball, then a pocket." : "Tap the object ball, then a pocket.";
@@ -402,7 +403,7 @@ export function Session({
           setCorners(found);
           setCornerNote("");
           setTool("cue");
-          setEditCorners(false);
+          setEditCorners(true);
         } else {
           setCorners([]);
           setCornerNote("Couldn't read the pockets. Tap the four corners.");
@@ -457,10 +458,10 @@ export function Session({
             setStepLocked(true);
           } else if (layout === "bank-corner") {
             setMode("bank");
-            setCue({ x: 25, y: 48 });
-            setObjectBall({ x: 10, y: 16 });
+            setCue({ x: 8, y: 28 });
+            setObjectBall({ x: 12, y: 18 });
             setExtras([]);
-            setPocketId("near-left");
+            setPocketId("far-left");
             setRailId("auto");
             setTool("object");
             setStepLocked(true);
@@ -622,7 +623,9 @@ export function Session({
       showNumbers,
       showDegrees,
       cueOnly,
+      cropping: editCorners,
     });
+    if (loupe && editCorners) drawLoupe(ctx, loupe, cssW, cssH);
   }
   paintRef.current = paint;
 
@@ -831,7 +834,7 @@ export function Session({
 
   function hitCorner(x: number, y: number): number | null {
     let bestIndex: number | null = null;
-    let bestDistance = 44;
+    let bestDistance = editCorners || !calibrated ? 64 : 44;
     cornersRef.current.forEach((corner, index) => {
       const at = imageToCss(corner);
       if (!Number.isFinite(at.x)) return;
@@ -942,6 +945,7 @@ export function Session({
     }
     if (!pointer.drag) return;
     if (pointer.drag.kind === "corner") {
+      setLoupe(point);
       const image = cssToImage(point.x, point.y, true);
       if (!image) return;
       const index = pointer.drag.index;
@@ -984,6 +988,7 @@ export function Session({
     pinch?.pointers.delete(event.pointerId);
     if (pinch && pinch.pointers.size === 0) pinchRef.current = null;
     window.clearTimeout(longTimerRef.current);
+    setLoupe(null);
     const pointer = pointerRef.current;
     if (pointer?.id === event.pointerId) pointerRef.current = null;
     if (wasPinch || !pointer || pointer.id !== event.pointerId) return;
@@ -1278,7 +1283,7 @@ export function Session({
       cornersRef.current = found;
       setCorners(found);
       setCornerNote("");
-      setEditCorners(false);
+      setEditCorners(true);
       const view = tableInches(tableSizeRef.current, found);
       try {
         const mapped = calibrationHomography(found, view.xIn, view.yIn);

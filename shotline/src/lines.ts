@@ -1,7 +1,7 @@
 import type { Vec2 } from "./engine/vec.ts";
 
 /** Shot lines, in CSS pixels after the canvas has been scaled for the screen. */
-export const LINE_WIDTH = 3.25;
+export const LINE_WIDTH = 1.6;
 
 /** How quickly a moved line catches the new geometry. Smaller is snappier. */
 const EASE_TAU_MS = 90;
