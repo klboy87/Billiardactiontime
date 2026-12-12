@@ -49,6 +49,10 @@ export type OverlayScene = {
   cropping?: boolean;
   /** Finger position while a corner is dragged. The loupe sits above it. */
   loupe?: Vec2 | null;
+  /** Numbered chips drawn on the scanned balls while the player is picking. */
+  badges?: { at: Vec2; text: string; color: string }[];
+  /** Object-ball path of two or more rails. The one-rail bank stays on `bank`. */
+  railBank?: { path: KickPath; ghost: Vec2; cue: Vec2 | null } | null;
 };
 
 const easeMemo = new Map<string, Vec2[]>();
@@ -113,12 +117,18 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
   }
   if (scene.objectBall) ballRing(ctx, project, scene.objectBall, GOLD);
   if (scene.cue) ballRing(ctx, project, scene.cue, IVORY);
+  drawBadges(ctx, project, scene.badges, ghostAvoid(project, scene));
 
   const showNumbers = scene.showNumbers !== false;
   const showDegrees = scene.showDegrees !== false;
 
   if (scene.kick && scene.kickStart) {
     drawKick(ctx, project, scene.kick, scene.kickStart, scene.kickEnd, showNumbers, showDegrees);
+    return;
+  }
+
+  if (scene.railBank) {
+    drawRailBank(ctx, project, scene.railBank);
     return;
   }
 
@@ -226,6 +236,74 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
       if (finite(at)) contactDot(ctx, at.x, at.y, GOLD);
     }
   }
+}
+
+function ghostAvoid(project: (p: Vec2) => Vec2, scene: OverlayScene): Vec2[] {
+  const points: Vec2[] = [];
+  const add = (at: Vec2 | null | undefined, labelX: number, labelY: number) => {
+    if (!at || !Number.isFinite(at.x)) return;
+    const screen = project(at);
+    if (!finite(screen)) return;
+    points.push(screen, { x: screen.x + labelX, y: screen.y + labelY });
+  };
+  add(scene.shot?.ghost, 30, -6);
+  add(scene.railBank?.ghost, 28, -6);
+  return points;
+}
+
+function drawBadges(
+  ctx: CanvasRenderingContext2D,
+  project: (p: Vec2) => Vec2,
+  badges: { at: Vec2; text: string; color: string }[] | undefined,
+  avoid: Vec2[] = [],
+) {
+  if (!badges?.length) return;
+  for (const badge of badges) {
+    const at = project(badge.at);
+    if (!finite(at)) continue;
+    let x = at.x;
+    let y = at.y - 16;
+    const crowded = avoid.some((other) => Math.hypot(other.x - x, other.y - y) < 44 || Math.hypot(other.x - at.x, other.y - at.y) < 26);
+    if (crowded && avoid[0]) {
+      const dx = at.x - avoid[0].x;
+      const dy = at.y - avoid[0].y;
+      const span = Math.hypot(dx, dy) || 1;
+      x = at.x + (dx / span) * 22;
+      y = at.y + (dy / span) * 22;
+    }
+    ctx.beginPath();
+    ctx.arc(x, y, 9, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(8, 10, 12, 0.78)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = badge.color;
+    ctx.stroke();
+    ctx.fillStyle = "#f4efe4";
+    ctx.font = "700 11px Outfit, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(badge.text, x, y + 0.5);
+  }
+}
+
+function drawRailBank(
+  ctx: CanvasRenderingContext2D,
+  project: (p: Vec2) => Vec2,
+  rail: { path: KickPath; ghost: Vec2; cue: Vec2 | null },
+) {
+  const pts = smoothWorld("rail-bank", rail.path.points);
+  strokeWorld(ctx, project, pts, BANK, LINE_WIDTH, []);
+  drawGhost(ctx, project, rail.ghost, IVORY);
+  if (rail.cue) strokeWorld(ctx, project, smoothWorld("rail-cue", [rail.cue, rail.ghost]), SKY, 2.75, [9, 8]);
+  for (const hit of rail.path.hits) {
+    drawRailGhost(ctx, project, hit.center ?? hit.contact, BANK);
+    const nose = project(hit.cushionContact ?? noseContact(hit));
+    if (!finite(nose)) continue;
+    contactDot(ctx, nose.x, nose.y, BANK);
+    tag(ctx, nose.x + 12, nose.y - 12, String(hit.index), BANK);
+  }
+  const ghostAt = project(rail.ghost);
+  if (finite(ghostAt)) tag(ctx, ghostAt.x + 28, ghostAt.y - 6, "ghost", "rgba(244,239,228,0.92)");
 }
 
 function drawKick(

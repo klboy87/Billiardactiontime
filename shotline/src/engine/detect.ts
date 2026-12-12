@@ -7,12 +7,25 @@ export type Raster = {
   data: Uint8ClampedArray;
 };
 
+export type BallAppearance = {
+  r: number;
+  g: number;
+  b: number;
+  luma: number;
+  sat: number;
+  /** Share of the disc that is near-white. Stripes carry a white band; the cue ball is almost all of it. */
+  whiteFrac: number;
+  /** Pixels that counted. Cloth pixels are left out when the sample skips the bed. */
+  ink?: number;
+};
+
 export type DetectedBall = {
   image: Vec2;
   r: number;
   score: number;
   cueLikely: boolean;
   luma: number;
+  appearance: BallAppearance;
 };
 
 /**
@@ -99,13 +112,14 @@ export function detectBalls(raster: Raster, quad: readonly Vec2[], radiusPx: num
   return kept.map((peak) => {
     const ix = peak.x / scale;
     const iy = peak.y / scale;
-    const color = sampleDisc(raster, ix, iy, radius * 0.55);
+    const color = sampleAppearance(raster, ix, iy, radius * 0.55);
     return {
       image: { x: ix, y: iy },
       r: radius,
       score: peak.score,
       cueLikely: color.luma > 165 && color.sat < 0.28,
       luma: color.luma,
+      appearance: color,
     };
   });
 }
@@ -166,7 +180,7 @@ function boxBlur(src: Float32Array, w: number, h: number): Float32Array {
  */
 export function detectColorBalls(raster: Raster, quad: readonly Vec2[], radiusPx: number): DetectedBall[] {
   const radius = Math.max(6, radiusPx);
-  const step = Math.max(2, Math.round(radius / 5));
+  const step = Math.max(2, Math.round(radius / 8));
   const samples: { x: number; y: number; luma: number; sat: number }[] = [];
   for (let y = 0; y < raster.height; y += step) {
     for (let x = 0; x < raster.width; x += step) {
@@ -186,43 +200,86 @@ export function detectColorBalls(raster: Raster, quad: readonly Vec2[], radiusPx
       samples.push({ x, y, luma, sat });
     }
   }
-  const cell = Math.max(8, Math.round(radius * 0.8));
-  const used = new Set<number>();
-  const clusters: { x: number; y: number; n: number; luma: number }[] = [];
-  for (let i = 0; i < samples.length; i++) {
-    if (used.has(i)) continue;
-    const group = [samples[i]];
-    used.add(i);
-    for (let j = i + 1; j < samples.length; j++) {
-      if (used.has(j)) continue;
-      const dx = samples[j].x - samples[i].x;
-      const dy = samples[j].y - samples[i].y;
-      if (dx * dx + dy * dy <= cell * cell) {
-        used.add(j);
-        group.push(samples[j]);
-      }
-    }
-    if (group.length < 4) continue;
+  const link = Math.max(6, Math.round(radius * 0.7));
+  const groups = connectedDiscs(samples, link);
+  const clusters: { x: number; y: number; n: number; luma: number; r: number }[] = [];
+  for (const group of groups) {
+    if (group.length < 3) continue;
     const x = group.reduce((sum, p) => sum + p.x, 0) / group.length;
     const y = group.reduce((sum, p) => sum + p.y, 0) / group.length;
     const luma = group.reduce((sum, p) => sum + p.luma, 0) / group.length;
-    // Drop clusters that touch the quad edge. Those are pockets and rails.
-    const edge = radius * 0.7;
-    const inset = quad.every(() => true);
-    if (!inset) continue;
+    let reach = 0;
+    for (const point of group) reach = Math.max(reach, Math.hypot(point.x - x, point.y - y));
+    // A blob much wider than a ball is the rail or a pocket mouth.
+    if (reach > radius * 1.8 || reach < radius * 0.45) continue;
     if (group.some((p) => !pointInQuad(p, quad))) continue;
-    const nearEdge = !quadInset(quad, { x, y }, edge);
-    if (nearEdge) continue;
-    clusters.push({ x, y, n: group.length, luma });
+    if (!quadInset(quad, { x, y }, Math.max(4, radius * 0.15))) continue;
+    clusters.push({ x, y, n: group.length, luma, r: Math.max(4, reach) });
   }
   clusters.sort((a, b) => b.n - a.n);
-  return clusters.slice(0, 8).map((cluster) => ({
-    image: { x: cluster.x, y: cluster.y },
-    r: radius,
-    score: cluster.n,
-    cueLikely: cluster.luma > 165,
-    luma: cluster.luma,
-  }));
+  return clusters.slice(0, 10).map((cluster) => {
+    const color = sampleAppearance(raster, cluster.x, cluster.y, cluster.r * 0.72);
+    return {
+      image: { x: cluster.x, y: cluster.y },
+      r: cluster.r,
+      score: cluster.n,
+      cueLikely: color.luma > 165 && color.sat < 0.28,
+      luma: color.luma,
+      appearance: color,
+    };
+  });
+}
+
+/** Every sample that can reach another within `link` pixels. The center is the whole disc, not its top pixel. */
+function connectedDiscs(
+  samples: { x: number; y: number; luma: number; sat: number }[],
+  link: number,
+): { x: number; y: number; luma: number; sat: number }[][] {
+  const parent = samples.map((_, index) => index);
+  const find = (index: number) => {
+    let at = index;
+    while (parent[at] !== at) {
+      parent[at] = parent[parent[at]];
+      at = parent[at];
+    }
+    return at;
+  };
+  const buckets = new Map<string, number[]>();
+  const keyOf = (x: number, y: number) => `${Math.floor(x / link)},${Math.floor(y / link)}`;
+  for (let i = 0; i < samples.length; i++) {
+    const key = keyOf(samples[i].x, samples[i].y);
+    const list = buckets.get(key);
+    if (list) list.push(i);
+    else buckets.set(key, [i]);
+  }
+  const link2 = link * link;
+  for (let i = 0; i < samples.length; i++) {
+    const cx = Math.floor(samples[i].x / link);
+    const cy = Math.floor(samples[i].y / link);
+    for (let oy = -1; oy <= 1; oy++) {
+      for (let ox = -1; ox <= 1; ox++) {
+        const list = buckets.get(`${cx + ox},${cy + oy}`);
+        if (!list) continue;
+        for (const j of list) {
+          if (j <= i) continue;
+          const dx = samples[j].x - samples[i].x;
+          const dy = samples[j].y - samples[i].y;
+          if (dx * dx + dy * dy > link2) continue;
+          const a = find(i);
+          const b = find(j);
+          if (a !== b) parent[b] = a;
+        }
+      }
+    }
+  }
+  const groups = new Map<number, { x: number; y: number; luma: number; sat: number }[]>();
+  for (let i = 0; i < samples.length; i++) {
+    const root = find(i);
+    const group = groups.get(root);
+    if (group) group.push(samples[i]);
+    else groups.set(root, [samples[i]]);
+  }
+  return [...groups.values()];
 }
 
 /** True when the point is at least `margin` pixels inside the quad. */
@@ -241,11 +298,21 @@ function quadInset(quad: readonly Vec2[], point: Vec2, margin: number): boolean 
   return pointInQuad(point, shrunk);
 }
 
-function sampleDisc(raster: Raster, cx: number, cy: number, rad: number): { luma: number; sat: number } {
+function looksLikeCloth(r: number, g: number, b: number): boolean {
+  return b > 115 && b > r + 24 && b > g + 6 && g > 48 && r < 165;
+}
+
+/** Mean color inside a disc, plus how much of that disc is the white of a cue ball or a stripe. */
+export function sampleAppearance(raster: Raster, cx: number, cy: number, rad: number, skipCloth = false): BallAppearance {
   let n = 0;
+  let white = 0;
   let rSum = 0;
   let gSum = 0;
   let bSum = 0;
+  let chromaN = 0;
+  let cr = 0;
+  let cg = 0;
+  let cb = 0;
   const r0 = Math.max(1, Math.round(rad));
   const x1 = Math.max(0, Math.floor(cx - r0));
   const x2 = Math.min(raster.width - 1, Math.ceil(cx + r0));
@@ -255,21 +322,42 @@ function sampleDisc(raster: Raster, cx: number, cy: number, rad: number): { luma
     for (let x = x1; x <= x2; x++) {
       if ((x - cx) ** 2 + (y - cy) ** 2 > r0 * r0) continue;
       const i = (y * raster.width + x) * 4;
-      rSum += raster.data[i];
-      gSum += raster.data[i + 1];
-      bSum += raster.data[i + 2];
+      const r = raster.data[i];
+      const g = raster.data[i + 1];
+      const b = raster.data[i + 2];
+      if (skipCloth && looksLikeCloth(r, g, b)) continue;
+      rSum += r;
+      gSum += g;
+      bSum += b;
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const sat = max < 1 ? 0 : (max - min) / max;
+      if (luma > 200 && sat < 0.22) white++;
+      if (sat > 0.34 && luma > 28 && luma < 230) {
+        const weight = sat * sat;
+        cr += r * weight;
+        cg += g * weight;
+        cb += b * weight;
+        chromaN += weight;
+      }
       n++;
     }
   }
-  if (!n) return { luma: 0, sat: 1 };
-  const r = rSum / n;
-  const g = gSum / n;
-  const b = bSum / n;
-  const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+  if (!n) return { r: 0, g: 0, b: 0, luma: 0, sat: 1, whiteFrac: 0, ink: 0 };
+  const whiteFrac = white / n;
+  const meanR = rSum / n;
+  const meanG = gSum / n;
+  const meanB = bSum / n;
+  const useChroma = chromaN >= 0.8 && whiteFrac < 0.62;
+  const r = useChroma ? cr / chromaN : meanR;
+  const g = useChroma ? cg / chromaN : meanG;
+  const b = useChroma ? cb / chromaN : meanB;
+  const luma = 0.299 * meanR + 0.587 * meanG + 0.114 * meanB;
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   const sat = max < 1 ? 0 : (max - min) / max;
-  return { luma, sat };
+  return { r, g, b, luma, sat, whiteFrac, ink: n };
 }
 
 function uniqueInts(values: number[]): number[] {

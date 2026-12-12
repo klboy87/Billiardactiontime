@@ -419,7 +419,46 @@ function clothFamily(rgb: Uint8Array, w: number, h: number, bed: { r: number; g:
   let keptCount = 0;
   for (const value of kept) keptCount += value;
   if (keptCount < w * h * 0.03) return null;
-  return kept;
+  // The bright middle of a vignetted blue bed is only the seed. Grow into the
+  // darker cushion cloth that touches it, and stop at wood, pockets, and the floor.
+  return growCloth(kept, rgb, w, h, hue, Math.max(28, hue.m * 0.2));
+}
+
+/** Same-hue pixels that touch the bed, down to the darker cushion. Disconnected navy stays out. */
+function growCloth(
+  seed: Uint8Array,
+  rgb: Uint8Array,
+  w: number,
+  h: number,
+  hue: { x: number; y: number; z: number; m: number; n: number },
+  floor: number,
+): Uint8Array {
+  const mask = new Uint8Array(seed);
+  const stack: number[] = [];
+  for (let i = 0; i < mask.length; i++) if (mask[i]) stack.push(i);
+  const matches = (index: number) => {
+    const c = chromaOf(rgb[index * 3], rgb[index * 3 + 1], rgb[index * 3 + 2]);
+    if (c.n < 12 || c.m < floor || c.m > 250) return false;
+    const dot = (c.x * hue.x + c.y * hue.y + c.z * hue.z) / (c.n * hue.n);
+    return dot >= 0.86;
+  };
+  while (stack.length) {
+    const current = stack.pop() as number;
+    const x = current % w;
+    const y = (current - x) / w;
+    const neighbors = [
+      x > 0 ? current - 1 : -1,
+      x + 1 < w ? current + 1 : -1,
+      y > 0 ? current - w : -1,
+      y + 1 < h ? current + w : -1,
+    ];
+    for (const next of neighbors) {
+      if (next < 0 || mask[next] || !matches(next)) continue;
+      mask[next] = 1;
+      stack.push(next);
+    }
+  }
+  return mask;
 }
 
 function clothAt(mask: Uint8Array, w: number, h: number, x: number, y: number): boolean {
