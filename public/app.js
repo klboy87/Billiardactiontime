@@ -151,11 +151,11 @@
     const v = t.venue || {};
     return `<a class="tcard tcard-simple" href="#/t/${t.id}">
       ${saveButtonHtml(t)}
-      <div class="badges">${gameChip(t.game || 'Other')}${t.verified ? '<span class="verified">✓ Verified</span>' : ''}</div>
+      <div class="badges">${gameChip(t.game || 'Other')}${t.entry != null ? `<span class="price-chip">${t.entry > 0 ? esc(money(t.entry)) + ' entry' : 'Free entry'}</span>` : ''}${t.added ? `<span class="added-chip">💰 ${esc(money(t.added))} added</span>` : ''}${t.verified ? '<span class="verified">✓ Verified</span>' : ''}</div>
       <h3>${esc(t.name)}</h3>
       <div class="muted">${esc(fmtDate(t.date))}${t.time ? ' · ' + esc(fmtTime(t.time)) : ''}</div>
       <div class="muted">${esc(v.name || '')}${v.city ? ' — ' + esc(v.city) + ', ' + esc(v.state || '') : ''}</div>
-      ${t.entry != null || t.added || t.format ? `<div class="facts">${t.entry != null ? `<span>Entry ${esc(money(t.entry))}</span>` : ''}${t.added ? `<span>Added ${esc(money(t.added))}</span>` : ''}${t.format ? `<span>${esc(t.format)}</span>` : ''}</div>` : ''}
+      ${t.format ? `<div class="facts">${t.format ? `<span>${esc(t.format)}</span>` : ''}</div>` : ''}
     </a>`;
   }
 

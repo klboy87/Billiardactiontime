@@ -754,3 +754,8 @@ table.t tr.noline td{border-bottom:0}
 .near-me-res{font-size:14px;margin:6px 0}
 .near-me-links{margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:640px){.near-me-list li:nth-child(n+5){display:none}.near-me-list a{padding:8px 10px}}
+
+/* Entry fee and added money chips on tournament cards and listing rows */
+.price-chip{display:inline-block;background:#e8f5ec;color:#0f6f2d;border:1px solid #bfe3cb;border-radius:999px;padding:2px 9px;font:700 12.5px/1.5 var(--body);white-space:nowrap}
+.added-chip{display:inline-block;background:#fff3d1;color:#7a5200;border:1px solid #f3c34a;border-radius:999px;padding:2px 9px;font:700 12.5px/1.5 var(--body);white-space:nowrap}
+.badges .price-chip,.badges .added-chip{margin-left:6px}
