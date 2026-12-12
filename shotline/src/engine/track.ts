@@ -75,21 +75,23 @@ export function followTable(
 }
 
 /**
- * Pocket corners on blue or green cloth.
- * The playing-surface edge is the cushion nose (a short brightness step), not the
- * bright middle of the bed and not the outer cushion. Four nose lines meet in the
- * pocket openings. Null when that frame is not confident.
+ * Four pocket corners on the inner rubber cushion nose.
+ * The cloth region stops at the wood, then each rail is a straight line fit
+ * through the dark crease where the flat bed meets the cushion, on the spans
+ * away from the pockets. The corners are the four line intersections, so the
+ * frame is the playing surface the ball actually banks off. Null when that
+ * frame is not confident.
  */
 export function detectClothQuad(raster: Raster): Vec2[] | null {
-  const maxSide = 720;
-  const scale = Math.min(1, maxSide / Math.max(raster.width, raster.height));
-  const w = Math.max(24, Math.round(raster.width * scale));
-  const h = Math.max(24, Math.round(raster.height * scale));
+  const maxSeg = 880;
+  const segScale = Math.min(1, maxSeg / Math.max(raster.width, raster.height));
+  const w = Math.max(24, Math.round(raster.width * segScale));
+  const h = Math.max(24, Math.round(raster.height * segScale));
   const rgb = new Uint8Array(w * h * 3);
   for (let y = 0; y < h; y++) {
-    const sy = Math.min(raster.height - 1, Math.round(y / scale));
+    const sy = Math.min(raster.height - 1, Math.round(y / segScale));
     for (let x = 0; x < w; x++) {
-      const sx = Math.min(raster.width - 1, Math.round(x / scale));
+      const sx = Math.min(raster.width - 1, Math.round(x / segScale));
       const i = (sy * raster.width + sx) * 4;
       const o = (y * w + x) * 3;
       rgb[o] = raster.data[i];
@@ -99,15 +101,25 @@ export function detectClothQuad(raster: Raster): Vec2[] | null {
   }
   const bed = estimateBed(rgb, w, h);
   if (!bed) return null;
-  const mask = clothFamily(rgb, w, h, bed);
+  const mask = clothMask(rgb, w, h, bed);
   if (!mask) return null;
-  const noses = trimNoseOutliers(nosePoints(rgb, mask, w, h));
-  const quad = clothBoundaryQuad(mask, w, h) ?? (noses.length >= 48 ? noseQuad(noses) : null);
-  if (!quad) return null;
-  const snapped = seatInPockets(rgb, w, h, quad);
-  const full = orderPocketCorners(snapped.map((point) => ({ x: point.x / scale, y: point.y / scale })));
-  if (tableQuadIssue(full) !== "") return null;
-  return full;
+  const outer = boundaryQuad(mask, w, h);
+  if (!outer) return null;
+  const fullOuter = outer.map((point) => ({ x: point.x / segScale, y: point.y / segScale }));
+  const lines = noseLines(raster, bed, fullOuter, { mask, w, h, scale: segScale });
+  if (!lines) return null;
+  const corners: Vec2[] = [];
+  for (let i = 0; i < 4; i++) {
+    const hit = intersectLines(lines[(i + 3) % 4], lines[i]);
+    if (!hit || !Number.isFinite(hit.x) || !Number.isFinite(hit.y)) return null;
+    corners.push(hit);
+  }
+  const outerArea = quadArea(fullOuter);
+  const noseArea = quadArea(corners);
+  if (outerArea > 1 && (noseArea < outerArea * 0.45 || noseArea > outerArea * 1.12)) return null;
+  const ordered = orderPocketCorners(corners);
+  if (tableQuadIssue(ordered) !== "") return null;
+  return ordered;
 }
 
 /** Near-left, near-right, far-right, far-left. The near rail is the low edge of the picture. */
@@ -353,36 +365,75 @@ function quadArea(points: readonly Vec2[]): number {
   return Math.abs(area) / 2;
 }
 
-function estimateBed(rgb: Uint8Array, w: number, h: number): { r: number; g: number; b: number } | null {
-  const samples: { m: number; r: number; g: number; b: number }[] = [];
-  const x0 = Math.floor(w * 0.3);
-  const x1 = Math.floor(w * 0.7);
-  const y0 = Math.floor(h * 0.34);
-  const y1 = Math.floor(h * 0.66);
+
+type Bed = {
+  r: number;
+  g: number;
+  b: number;
+  m: number;
+  grey: boolean;
+  x: number;
+  y: number;
+  z: number;
+  n: number;
+};
+
+type Line = { x: number; y: number; dx: number; dy: number };
+
+function estimateBed(rgb: Uint8Array, w: number, h: number): Bed | null {
+  const bins = new Map<number, { n: number; r: number; g: number; b: number }>();
+  const x0 = Math.floor(w * 0.28);
+  const x1 = Math.floor(w * 0.72);
+  const y0 = Math.floor(h * 0.3);
+  const y1 = Math.floor(h * 0.7);
   for (let y = y0; y < y1; y += 2) {
     for (let x = x0; x < x1; x += 2) {
       const i = (y * w + x) * 3;
       const r = rgb[i];
       const g = rgb[i + 1];
       const b = rgb[i + 2];
-      const c = chromaOf(r, g, b);
-      if (c.n < 22) continue;
-      if (b > r + 12 || g > r + 18) samples.push({ m: c.m, r, g, b });
+      const m = (r + g + b) / 3;
+      if (m < 30 || m > 235) continue;
+      const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+      const bin = bins.get(key);
+      if (bin) {
+        bin.n += 1;
+        bin.r += r;
+        bin.g += g;
+        bin.b += b;
+      } else bins.set(key, { n: 1, r, g, b });
     }
   }
-  if (samples.length < 30) return null;
-  samples.sort((a, b) => b.m - a.m);
-  const top = samples.slice(0, Math.max(40, Math.floor(samples.length / 5)));
-  const n = top.length;
+  let best: { n: number; r: number; g: number; b: number } | null = null;
+  for (const bin of bins.values()) if (!best || bin.n > best.n) best = bin;
+  if (!best || best.n < 20) return null;
+  const seedR = best.r / best.n;
+  const seedG = best.g / best.n;
+  const seedB = best.b / best.n;
   let r = 0;
   let g = 0;
   let b = 0;
-  for (const sample of top) {
-    r += sample.r;
-    g += sample.g;
-    b += sample.b;
+  let n = 0;
+  for (let y = y0; y < y1; y += 2) {
+    for (let x = x0; x < x1; x += 2) {
+      const i = (y * w + x) * 3;
+      const dr = rgb[i] - seedR;
+      const dg = rgb[i + 1] - seedG;
+      const db = rgb[i + 2] - seedB;
+      if (dr * dr + dg * dg + db * db > 42 * 42) continue;
+      r += rgb[i];
+      g += rgb[i + 1];
+      b += rgb[i + 2];
+      n += 1;
+    }
   }
-  return { r: r / n, g: g / n, b: b / n };
+  if (n < 20) return null;
+  return bedFrom(r / n, g / n, b / n);
+}
+
+function bedFrom(r: number, g: number, b: number): Bed {
+  const c = chromaOf(r, g, b);
+  return { r, g, b, m: c.m, grey: c.n < 14, x: c.x, y: c.y, z: c.z, n: c.n };
 }
 
 function chromaOf(r: number, g: number, b: number): { x: number; y: number; z: number; m: number; n: number } {
@@ -393,326 +444,134 @@ function chromaOf(r: number, g: number, b: number): { x: number; y: number; z: n
   return { x, y, z, m, n: Math.hypot(x, y, z) };
 }
 
-/** Largest region whose hue matches the bed, including the darker cushion cloth. */
-function clothFamily(rgb: Uint8Array, w: number, h: number, bed: { r: number; g: number; b: number }): Uint8Array | null {
-  const hue = chromaOf(bed.r, bed.g, bed.b);
-  if (hue.n < 16) return null;
-  const greenBed = hue.y > hue.z + 4;
-  const floor = greenBed ? Math.max(36, hue.m * 0.28) : Math.max(70, hue.m * 0.5);
-  const mask = new Uint8Array(w * h);
+/** Warm rail wood. Red, orange, and grey cloth stay on the other side of this test. */
+function isWood(r: number, g: number, b: number): boolean {
+  const mean = (r + g + b) / 3;
+  const redOverGreen = r - g;
+  return mean > 40 && mean < 205 && r > 68 && r > b + 24 && g > b + 6 && redOverGreen > 8 && redOverGreen < 72;
+}
+
+function pixelIsCloth(r: number, g: number, b: number, bed: Bed): boolean {
+  const mean = (r + g + b) / 3;
+  if (mean < 20 || mean > 250) return false;
+  if (isWood(r, g, b)) return false;
+  const c = chromaOf(r, g, b);
+  if (bed.grey || bed.n < 14) {
+    if (mean > bed.m + 45) return false;
+    return c.n < 22 && Math.abs(mean - bed.m) < 62;
+  }
+  if (c.n < 8 || bed.n < 8) return false;
+  // A blue reflection on the chrome is bright and weakly saturated. The cushion is not.
+  if (c.n < bed.n * 0.34) return false;
+  if (mean > bed.m + 42 && c.n < bed.n * 0.72) return false;
+  const dot = (c.x * bed.x + c.y * bed.y + c.z * bed.z) / (c.n * bed.n);
+  return dot > 0.8;
+}
+
+/**
+ * Largest cloth region that covers the middle of the picture.
+ * A small open cuts thin bridges (a leg against the rail, a second table
+ * touching at a corner) and the fill is grown back so the cushion cloth stays.
+ */
+function clothMask(rgb: Uint8Array, w: number, h: number, bed: Bed): Uint8Array | null {
+  const raw = new Uint8Array(w * h);
   let count = 0;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 3;
-      const c = chromaOf(rgb[i], rgb[i + 1], rgb[i + 2]);
-      // Dark navy (jeans, booths in shadow) is not the bed, even when the hue matches.
-      if (c.n < 12 || c.m < floor || c.m > 250) continue;
-      const dot = (c.x * hue.x + c.y * hue.y + c.z * hue.z) / (c.n * hue.n);
-      if (dot < 0.86) continue;
-      mask[y * w + x] = 1;
-      count++;
+      if (!pixelIsCloth(rgb[i], rgb[i + 1], rgb[i + 2], bed)) continue;
+      raw[y * w + x] = 1;
+      count += 1;
     }
   }
-  if (count < w * h * 0.04 || count > w * h * 0.82) return null;
-  // A thin blue bridge, such as jeans beside the rail, must not join the bed.
-  const kept = largestComponent(openMask(mask, w, h, 2), w);
-  let keptCount = 0;
-  for (const value of kept) keptCount += value;
-  if (keptCount < w * h * 0.03) return null;
-  return kept;
+  if (count < w * h * 0.025) return null;
+  const openR = Math.max(1, Math.round(Math.min(w, h) * 0.004));
+  const closeR = Math.max(1, Math.round(Math.min(w, h) * 0.003));
+  // Open cuts a thin bridge to jeans or a second table. Close fills the dark
+  // cushion crease so the rubber stays attached to the bed.
+  const opened = dilateBox(erodeBox(raw, w, h, openR), w, h, openR);
+  const closed = erodeBox(dilateBox(opened, w, h, closeR), w, h, closeR);
+  const seed = componentTouchingCenter(closed, w, h) ?? componentTouchingCenter(raw, w, h);
+  if (!seed) return null;
+  let kept = 0;
+  for (const value of seed) kept += value;
+  if (kept < w * h * 0.02) return null;
+  return seed;
 }
 
-function clothAt(mask: Uint8Array, w: number, h: number, x: number, y: number): boolean {
-  if (x < 0 || y < 0 || x >= w || y >= h) return false;
-  return mask[y * w + x] === 1;
-}
-
-/** A gap is a ball when it is not wood and not a black pocket, and cloth resumes. */
-function ballGap(rgb: Uint8Array, w: number, h: number, x: number, y: number): boolean {
-  if (x < 0 || y < 0 || x >= w || y >= h) return false;
-  const i = (y * w + x) * 3;
-  const r = rgb[i];
-  const g = rgb[i + 1];
-  const b = rgb[i + 2];
-  const m = (r + g + b) / 3;
-  const wood = r > g + 6 && r > b + 6 && m < 170;
-  return !wood && m >= 22;
-}
-
-/**
- * One point per ray on the cushion nose. A short darker band outside a brightness
- * step is the cushion; a slow vignette keeps the outer cloth pixel.
- */
-function nosePoints(rgb: Uint8Array, mask: Uint8Array, w: number, h: number): Vec2[] {
-  let sx = 0;
-  let sy = 0;
-  let n = 0;
-  for (let i = 0; i < mask.length; i++) {
-    if (!mask[i]) continue;
-    sx += i % w;
-    sy += Math.floor(i / w);
-    n++;
-  }
-  if (n < 80) return [];
-  const cx = sx / n;
-  const cy = sy / n;
-  const noses: Vec2[] = [];
-  const rays = 360;
-  for (let k = 0; k < rays; k++) {
-    const ang = (k / rays) * Math.PI * 2;
-    const ux = Math.cos(ang);
-    const uy = Math.sin(ang);
-    const samples: { x: number; y: number; luma: number }[] = [];
-    let t = 0;
-    const limit = Math.hypot(w, h);
-    while (t < limit) {
-      const x = Math.round(cx + ux * t);
-      const y = Math.round(cy + uy * t);
-      if (x < 0 || y < 0 || x >= w || y >= h) break;
-      if (!mask[y * w + x]) {
-        let resume = -1;
-        let wood = false;
-        for (let gap = 1; gap <= 26; gap++) {
-          const x2 = Math.round(cx + ux * (t + gap));
-          const y2 = Math.round(cy + uy * (t + gap));
-          if (!ballGap(rgb, w, h, x2, y2)) {
-            wood = true;
-            break;
-          }
-          if (clothAt(mask, w, h, x2, y2)) {
-            resume = t + gap;
-            break;
-          }
-        }
-        if (resume > 0 && !wood) {
-          t = resume;
-          continue;
-        }
-        break;
-      }
-      const i = (y * w + x) * 3;
-      samples.push({ x, y, luma: (rgb[i] + rgb[i + 1] + rgb[i + 2]) / 3 });
-      t += 1;
-    }
-    if (samples.length < 12) continue;
-    let nose = samples[samples.length - 1];
-    const start = Math.floor(samples.length * 0.55);
-    let bestDrop = 0;
-    let bestAt = -1;
-    for (let i = start; i < samples.length - 4; i++) {
-      const before = samples[i].luma;
-      let after = 0;
-      for (let j = 1; j <= 4; j++) after += samples[i + j].luma;
-      after /= 4;
-      const drop = before - after;
-      const tailCount = samples.length - i - 1;
-      let tail = 0;
-      for (let j = i + 1; j < samples.length; j++) tail += samples[j].luma;
-      tail /= tailCount;
-      if (drop > 8 && tail < before - 5 && tailCount >= 3 && tailCount <= samples.length * 0.28 && drop > bestDrop) {
-        bestDrop = drop;
-        bestAt = i;
-      }
-    }
-    if (bestAt >= 0) nose = samples[bestAt];
-    noses.push({ x: nose.x, y: nose.y });
-  }
-  return noses;
-}
-
-function noseQuad(noses: readonly Vec2[]): Vec2[] | null {
-  const hull = convexHull(noses.map((point) => ({ x: point.x, y: point.y })));
-  const quad = simplifyQuad(hull);
-  if (!quad) return null;
-  const center = centroid(quad);
-  const lines: { x: number; y: number; dx: number; dy: number }[] = [];
-  for (let i = 0; i < 4; i++) {
-    const line = railLine(noses, quad[i], quad[(i + 1) % 4], center);
-    if (!line) return null;
-    lines.push(line);
-  }
-  const corners: Vec2[] = [];
-  for (let i = 0; i < 4; i++) {
-    const hit = intersectLines(lines[i], lines[(i + 1) % 4]);
-    if (!hit) return null;
-    corners.push(hit);
-  }
-  return corners;
-}
-
-function railLine(
-  points: readonly Vec2[],
-  a: Vec2,
-  b: Vec2,
-  center: Vec2,
-): { x: number; y: number; dx: number; dy: number } | null {
-  const span = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-  const band = Math.max(10, span * 0.08);
-  const near: { point: Vec2; radius: number }[] = [];
-  for (const point of points) {
-    const distance = Math.abs((b.x - a.x) * (a.y - point.y) - (a.x - point.x) * (b.y - a.y)) / span;
-    const t = ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / (span * span);
-    if (t >= 0.04 && t <= 0.96 && distance < band) {
-      near.push({ point, radius: Math.hypot(point.x - center.x, point.y - center.y) });
+function boxSumImage(mask: Uint8Array, w: number, h: number): Uint32Array {
+  const stride = w + 1;
+  const integral = new Uint32Array(stride * (h + 1));
+  for (let y = 1; y <= h; y++) {
+    let row = 0;
+    const src = (y - 1) * w;
+    for (let x = 1; x <= w; x++) {
+      row += mask[src + x - 1];
+      integral[y * stride + x] = integral[(y - 1) * stride + x] + row;
     }
   }
-  near.sort((p, q) => p.radius - q.radius);
-  // The outer cushion sits farther from the bed than the nose. Fit the inner run.
-  const inner = near.slice(0, Math.max(6, Math.ceil(near.length * 0.55)));
-  const use = inner.length >= 6 ? inner.map((item) => item.point) : [a, b];
-  let mx = 0;
-  let my = 0;
-  for (const point of use) {
-    mx += point.x;
-    my += point.y;
-  }
-  mx /= use.length;
-  my /= use.length;
-  let sxx = 0;
-  let syy = 0;
-  let sxy = 0;
-  for (const point of use) {
-    sxx += (point.x - mx) * (point.x - mx);
-    syy += (point.y - my) * (point.y - my);
-    sxy += (point.x - mx) * (point.y - my);
-  }
-  const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy);
-  return { x: mx, y: my, dx: Math.cos(theta), dy: Math.sin(theta) };
+  return integral;
 }
 
-function intersectLines(
-  a: { x: number; y: number; dx: number; dy: number },
-  b: { x: number; y: number; dx: number; dy: number },
-): Vec2 | null {
-  const det = a.dx * b.dy - a.dy * b.dx;
-  if (Math.abs(det) < 1e-6) return null;
-  const t = ((b.x - a.x) * b.dy - (b.y - a.y) * b.dx) / det;
-  return { x: a.x + a.dx * t, y: a.y + a.dy * t };
+function windowSum(integral: Uint32Array, w: number, x0: number, y0: number, x1: number, y1: number): number {
+  const stride = w + 1;
+  return (
+    integral[(y1 + 1) * stride + (x1 + 1)] -
+    integral[y0 * stride + (x1 + 1)] -
+    integral[(y1 + 1) * stride + x0] +
+    integral[y0 * stride + x0]
+  );
 }
 
-/** Drop rays that jumped onto a second table, which sit much farther out than their neighbors. */
-function trimNoseOutliers(noses: readonly Vec2[]): Vec2[] {
-  if (noses.length < 16) return [...noses];
-  const center = centroid(noses);
-  const ranked = noses.map((point) => ({
-    point,
-    ang: Math.atan2(point.y - center.y, point.x - center.x),
-    radius: Math.hypot(point.x - center.x, point.y - center.y),
-  }));
-  ranked.sort((a, b) => a.ang - b.ang);
-  const kept: Vec2[] = [];
-  for (let i = 0; i < ranked.length; i++) {
-    const window: number[] = [];
-    for (let k = -10; k <= 10; k++) window.push(ranked[(i + k + ranked.length) % ranked.length].radius);
-    window.sort((a, b) => a - b);
-    const median = window[Math.floor(window.length / 2)];
-    if (ranked[i].radius < median * 1.08) kept.push(ranked[i].point);
-  }
-  return kept;
-}
-
-function isPocketDark(rgb: Uint8Array, w: number, h: number, x: number, y: number): boolean {
-  if (x < 0 || y < 0 || x >= w || y >= h) return false;
-  const i = (y * w + x) * 3;
-  const r = rgb[i];
-  const g = rgb[i + 1];
-  const b = rgb[i + 2];
-  const luma = (r + g + b) / 3;
-  return luma < 42 && Math.max(r, g, b) - Math.min(r, g, b) < 28;
-}
-
-/** Four corners of the one cloth component. The hull stops at the wood, so it cannot include the booths. */
-function clothBoundaryQuad(mask: Uint8Array, w: number, h: number): Vec2[] | null {
-  const boundary: Vec2[] = [];
-  for (let y = 1; y < h - 1; y++) {
-    for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x;
-      if (!mask[i]) continue;
-      if (mask[i - 1] && mask[i + 1] && mask[i - w] && mask[i + w]) continue;
-      if (((x + y) & 1) !== 0) continue;
-      boundary.push({ x, y });
-    }
-  }
-  if (boundary.length < 40) return null;
-  const hull = convexHull(boundary);
-  return simplifyQuad(hull);
-}
-
-/** A few pixels into a dark pocket, and no further. The rail line stays on the cloth edge. */
-function seatInPockets(rgb: Uint8Array, w: number, h: number, corners: readonly Vec2[]): Vec2[] {
-  const center = centroid(corners);
-  return corners.map((corner) => {
-    const dx = corner.x - center.x;
-    const dy = corner.y - center.y;
-    const span = Math.hypot(dx, dy) || 1;
-    const ux = dx / span;
-    const uy = dy / span;
-    let dark = 0;
-    for (let t = 1; t <= 8; t++) {
-      const x = Math.round(corner.x + ux * t);
-      const y = Math.round(corner.y + uy * t);
-      if (!isPocketDark(rgb, w, h, x, y)) break;
-      dark = t;
-    }
-    const step = dark >= 3 ? Math.min(6, dark * 0.5) : 0;
-    return { x: corner.x + ux * step, y: corner.y + uy * step };
-  });
-}
-
-function openMask(mask: Uint8Array, w: number, h: number, radius: number): Uint8Array {
-  const eroded = new Uint8Array(mask.length);
-  const r2 = radius * radius;
+function erodeBox(mask: Uint8Array, w: number, h: number, radius: number): Uint8Array {
+  if (radius < 1) return mask;
+  const integral = boxSumImage(mask, w, h);
+  const out = new Uint8Array(mask.length);
+  const need = (radius * 2 + 1) * (radius * 2 + 1);
   for (let y = radius; y < h - radius; y++) {
     for (let x = radius; x < w - radius; x++) {
-      let solid = true;
-      for (let oy = -radius; oy <= radius && solid; oy++) {
-        for (let ox = -radius; ox <= radius; ox++) {
-          if (ox * ox + oy * oy > r2) continue;
-          if (!mask[(y + oy) * w + (x + ox)]) {
-            solid = false;
-            break;
-          }
-        }
-      }
-      if (solid) eroded[y * w + x] = 1;
+      if (windowSum(integral, w, x - radius, y - radius, x + radius, y + radius) === need) out[y * w + x] = 1;
     }
   }
-  const opened = new Uint8Array(mask.length);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      if (!mask[y * w + x]) continue;
-      let hit = false;
-      for (let oy = -radius; oy <= radius && !hit; oy++) {
-        for (let ox = -radius; ox <= radius; ox++) {
-          if (ox * ox + oy * oy > r2) continue;
-          const xx = x + ox;
-          const yy = y + oy;
-          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
-          if (eroded[yy * w + xx]) {
-            hit = true;
-            break;
-          }
-        }
-      }
-      if (hit) opened[y * w + x] = 1;
-    }
-  }
-  return opened;
+  return out;
 }
 
-function largestComponent(mask: Uint8Array, w: number): Uint8Array {
+function dilateBox(mask: Uint8Array, w: number, h: number, radius: number): Uint8Array {
+  if (radius < 1) return mask;
+  const integral = boxSumImage(mask, w, h);
+  const out = new Uint8Array(mask.length);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - radius);
+    const y1 = Math.min(h - 1, y + radius);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - radius);
+      const x1 = Math.min(w - 1, x + radius);
+      if (windowSum(integral, w, x0, y0, x1, y1) > 0) out[y * w + x] = 1;
+    }
+  }
+  return out;
+}
+
+function componentTouchingCenter(mask: Uint8Array, w: number, h: number): Uint8Array | null {
   const seen = new Uint8Array(mask.length);
-  let best: number[] = [];
+  const x0 = Math.floor(w * 0.3);
+  const x1 = Math.floor(w * 0.7);
+  const y0 = Math.floor(h * 0.3);
+  const y1 = Math.floor(h * 0.7);
   const stack: number[] = [];
+  let best: number[] | null = null;
   for (let start = 0; start < mask.length; start++) {
     if (!mask[start] || seen[start]) continue;
-    const comp: number[] = [];
     stack.push(start);
     seen[start] = 1;
+    const comp: number[] = [];
+    let centerHits = 0;
     while (stack.length) {
       const current = stack.pop() as number;
       comp.push(current);
       const x = current % w;
+      const y = (current - x) / w;
+      if (x >= x0 && x < x1 && y >= y0 && y < y1) centerHits += 1;
       if (x > 0 && mask[current - 1] && !seen[current - 1]) {
         seen[current - 1] = 1;
         stack.push(current - 1);
@@ -730,11 +589,432 @@ function largestComponent(mask: Uint8Array, w: number): Uint8Array {
         stack.push(current + w);
       }
     }
-    if (comp.length > best.length) best = comp;
+    if (centerHits < 12) continue;
+    if (!best || comp.length > best.length) best = comp;
   }
+  if (!best) return null;
   const out = new Uint8Array(mask.length);
   for (const index of best) out[index] = 1;
   return out;
+}
+
+/** Four corners of the cloth component. The hull stops at the wood. */
+function boundaryQuad(mask: Uint8Array, w: number, h: number): Vec2[] | null {
+  const boundary: Vec2[] = [];
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (!mask[i]) continue;
+      if (mask[i - 1] && mask[i + 1] && mask[i - w] && mask[i + w]) continue;
+      if (((x + y) & 1) !== 0) continue;
+      boundary.push({ x, y });
+    }
+  }
+  if (boundary.length < 40) return null;
+  return simplifyQuad(convexHull(boundary));
+}
+
+/**
+ * One straight cushion-nose line per rail.
+ * Samples stay off the pocket mouths: 18–40% and 60–82% on the long rails,
+ * 20–80% on the short rails. Each sample walks in from the wood and keeps the
+ * dark crease where the bed brightens.
+ */
+type ClothField = { mask: Uint8Array; w: number; h: number; scale: number };
+
+function noseLines(raster: Raster, bed: Bed, quad: readonly Vec2[], field: ClothField): Line[] | null {
+  const center = centroid(quad);
+  const longSlot = longEdgeSlot(quad);
+  const lines: Line[] = [];
+  const bedLuma = 0.299 * bed.r + 0.587 * bed.g + 0.114 * bed.b;
+  for (let edge = 0; edge < 4; edge++) {
+    const a = quad[edge];
+    const b = quad[(edge + 1) % 4];
+    const oppositeA = quad[(edge + 2) % 4];
+    const oppositeB = quad[(edge + 3) % 4];
+    const normal = inwardNormal(a, b, center);
+    const tangent = unit(b.x - a.x, b.y - a.y);
+    const long = edge % 2 === longSlot;
+    const points: Vec2[] = [];
+    for (const t of railFractions(long)) {
+      const at = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      const span = railSpan(at, normal, oppositeA, oppositeB, center);
+      const hit = nosePoint(raster, bed, field, at, normal, tangent, span, bedLuma);
+      if (hit) points.push(hit);
+    }
+    const span = Math.max(32, dist(a, b));
+    const thresh = Math.max(2.4, span * 0.008);
+    let line = robustLine(points, thresh);
+    if (line && long) {
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const across = railSpan(mid, normal, oppositeA, oppositeB, center);
+      const lip = sidePocketLip(raster, field, a, b, normal, across);
+      // Only a lip that already lies on the nose may anchor the line. A leather flap must not tilt it.
+      if (lip && perpDist(lip, line) < thresh * 1.6) {
+        line = robustLine([...points, lip, lip], thresh) ?? line;
+      }
+    }
+    if (!line) return null;
+    lines.push(line);
+  }
+  return lines;
+}
+
+function longEdgeSlot(quad: readonly Vec2[]): 0 | 1 {
+  const length = (index: number) => dist(quad[index], quad[(index + 1) % 4]);
+  const harm = (p: number, q: number) => (p > 1 && q > 1 ? (2 * p * q) / (p + q) : 0);
+  return harm(length(0), length(2)) >= harm(length(1), length(3)) ? 0 : 1;
+}
+
+function railFractions(long: boolean): number[] {
+  const out: number[] = [];
+  if (long) {
+    for (let t = 0.18; t <= 0.401; t += 0.02) out.push(t);
+    for (let t = 0.6; t <= 0.821; t += 0.02) out.push(t);
+  } else {
+    for (let t = 0.2; t <= 0.801; t += 0.04) out.push(t);
+  }
+  return out;
+}
+
+function railSpan(origin: Vec2, normal: Vec2, oppositeA: Vec2, oppositeB: Vec2, center: Vec2): number {
+  const across = dist(origin, center) * 2;
+  const hit = raySegment(origin, normal, oppositeA, oppositeB);
+  if (hit != null && hit > across * 0.45 && hit < across * 2.4) return hit;
+  return Math.max(24, across);
+}
+
+/** Cloth pixel where the cushion crease crosses this station, or the wood line when the bed has no crease. */
+function nosePoint(
+  raster: Raster,
+  bed: Bed,
+  field: ClothField,
+  edge: Vec2,
+  normal: Vec2,
+  tangent: Vec2,
+  span: number,
+  bedLuma: number,
+): Vec2 | null {
+  const outer = outerClothEdge(field, edge, normal, span);
+  if (!outer) return null;
+  const limit = Math.max(8, Math.round(span * 0.14));
+  const half = Math.max(1, Math.round(span * 0.004));
+  const profile: number[] = [];
+  let d = 0;
+  while (d < limit) {
+    const x = outer.x + normal.x * d;
+    const y = outer.y + normal.y * d;
+    if (d > 2 && !onField(field, x, y)) {
+      const hole = Math.max(4, Math.round(span * 0.02));
+      let resume = -1;
+      for (let gap = 1; gap <= hole; gap++) {
+        if (onField(field, outer.x + normal.x * (d + gap), outer.y + normal.y * (d + gap))) {
+          resume = gap;
+          break;
+        }
+      }
+      if (resume < 0) break;
+      d += resume;
+      continue;
+    }
+    const sample = strip(raster, bed, x, y, tangent, half);
+    if (!sample) break;
+    profile.push(sample.luma);
+    d += 1;
+  }
+  const offset = findNoseOffset(profile, bedLuma);
+  return { x: outer.x + normal.x * offset, y: outer.y + normal.y * offset };
+}
+
+/** Last cloth pixel walking outward. The mask, not a loose color match, stops at the wood. */
+function outerClothEdge(field: ClothField, edge: Vec2, normal: Vec2, span: number): Vec2 | null {
+  let sx = edge.x + normal.x * span * 0.06;
+  let sy = edge.y + normal.y * span * 0.06;
+  if (!onField(field, sx, sy)) {
+    let found = false;
+    const step = Math.max(1, span * 0.004);
+    for (let d = 0; d < span * 0.22; d += step) {
+      const x = edge.x + normal.x * d;
+      const y = edge.y + normal.y * d;
+      if (!onField(field, x, y)) continue;
+      sx = x;
+      sy = y;
+      found = true;
+      break;
+    }
+    if (!found) return null;
+  }
+  let outer = { x: sx, y: sy };
+  const maxOut = span * 0.22;
+  for (let d = 1; d < maxOut; d += 1) {
+    const x = sx - normal.x * d;
+    const y = sy - normal.y * d;
+    if (!onField(field, x, y)) break;
+    outer = { x, y };
+  }
+  return outer;
+}
+
+function onField(field: ClothField, x: number, y: number): boolean {
+  const ix = Math.round(x * field.scale);
+  const iy = Math.round(y * field.scale);
+  if (ix < 0 || iy < 0 || ix >= field.w || iy >= field.h) return false;
+  return field.mask[iy * field.w + ix] === 1;
+}
+
+/** Innermost dark-to-bright crease that opens onto the flat bed. 0 keeps a hard cloth edge. */
+function findNoseOffset(profile: number[], bedLuma: number): number {
+  const n = profile.length;
+  if (n < 10) return 0;
+  const smooth = smoothBox(profile, Math.max(1, Math.round(n * 0.02)));
+  const gap = Math.max(2, Math.round(n * 0.045));
+  const interior = median(smooth.slice(Math.floor(n * 0.72)));
+  const plateau = Math.abs(interior - bedLuma) < 26 ? interior : bedLuma;
+  const riseMin = Math.max(4, Math.abs(plateau) * 0.03);
+  const candidates: { i: number; rise: number }[] = [];
+  for (let i = gap; i < n - gap * 2; i++) {
+    const before = median(smooth.slice(i - gap, i));
+    const after = median(smooth.slice(i, Math.min(n, i + gap)));
+    const rise = after - before;
+    if (rise < riseMin || before > plateau - 2) continue;
+    const rest = smooth.slice(i + gap);
+    if (rest.length < gap) continue;
+    const restMed = median(rest);
+    if (Math.abs(restMed - plateau) > 18) continue;
+    if (percentile(rest, 0.2) < plateau - 28) continue;
+    candidates.push({ i, rise });
+  }
+  if (!candidates.length) return 0;
+  const maxRise = candidates.reduce((best, item) => Math.max(best, item.rise), 0);
+  // The cushion step is the strong rise closest to the wood. A later ripple on the bed is weaker.
+  const strong = candidates.filter((item) => item.rise >= maxRise * 0.72);
+  const chosen = strong[0];
+  let peak = chosen.i;
+  let bestGradient = -Infinity;
+  const lo = Math.max(1, chosen.i - gap);
+  const hi = Math.min(n - 2, chosen.i + gap);
+  for (let j = lo; j <= hi; j++) {
+    const gradient = smooth[j + 1] - smooth[j - 1];
+    if (gradient > bestGradient) {
+      bestGradient = gradient;
+      peak = j;
+    }
+  }
+  const before = median(smooth.slice(Math.max(0, peak - gap), peak));
+  const after = median(smooth.slice(peak, Math.min(n, peak + gap)));
+  // The foot of the rise is the dark crease. The midpoint already sits on the bright bed.
+  const level = before + Math.max(0, after - before) * 0.18;
+  let at = peak;
+  for (let j = Math.max(0, peak - gap); j <= Math.min(n - 1, peak + gap); j++) {
+    if (smooth[j] >= level) {
+      at = j;
+      break;
+    }
+  }
+  return Math.max(0, at);
+}
+
+/** Inner lip of a side-pocket mouth: the dark opening's edge toward the bed. */
+function sidePocketLip(raster: Raster, field: ClothField, a: Vec2, b: Vec2, normal: Vec2, span: number): Vec2 | null {
+  const step = Math.max(1, Math.round(span * 0.0035));
+  const dark: { x: number; y: number; inward: number }[] = [];
+  for (let t = 0.42; t <= 0.58; t += 0.02) {
+    const ex = a.x + (b.x - a.x) * t;
+    const ey = a.y + (b.y - a.y) * t;
+    for (let d = -span * 0.02; d <= span * 0.1; d += step) {
+      const x = ex + normal.x * d;
+      const y = ey + normal.y * d;
+      const pixel = readPixel(raster, x, y);
+      if (!pixel || !isPocketDark(pixel.r, pixel.g, pixel.b)) continue;
+      const nearCloth = onField(field, x + normal.x * span * 0.012, y + normal.y * span * 0.012);
+      if (!nearCloth) continue;
+      dark.push({ x, y, inward: d });
+    }
+  }
+  if (dark.length < 14) return null;
+  dark.sort((p, q) => p.inward - q.inward);
+  const lip = dark.slice(Math.floor(dark.length * 0.8));
+  let x = 0;
+  let y = 0;
+  for (const point of lip) {
+    x += point.x;
+    y += point.y;
+  }
+  return { x: x / lip.length, y: y / lip.length };
+}
+
+function isPocketDark(r: number, g: number, b: number): boolean {
+  const mean = (r + g + b) / 3;
+  return mean < 50 && chromaOf(r, g, b).n < 30;
+}
+
+function robustLine(points: Vec2[], thresh: number): Line | null {
+  if (points.length < 4) return null;
+  let best: Vec2[] = [];
+  for (let i = 0; i < points.length; i++) {
+    for (let j = i + 1; j < points.length; j++) {
+      const span = dist(points[i], points[j]);
+      if (span < 6) continue;
+      const inliers: Vec2[] = [];
+      for (const point of points) {
+        if (pointLineDistance(point, points[i], points[j]) <= thresh) inliers.push(point);
+      }
+      if (inliers.length > best.length) best = inliers;
+    }
+  }
+  if (best.length < 4) best = points;
+  return huberLine(best, thresh);
+}
+
+function huberLine(points: Vec2[], thresh: number): Line | null {
+  let weights = points.map(() => 1);
+  let line = weightedLine(points, weights);
+  if (!line) return null;
+  for (let iter = 0; iter < 5; iter++) {
+    const current = line;
+    weights = points.map((point) => {
+      const error = perpDist(point, current);
+      return error <= thresh ? 1 : thresh / error;
+    });
+    const next = weightedLine(points, weights);
+    if (!next) break;
+    line = next;
+  }
+  return line;
+}
+
+function weightedLine(points: readonly Vec2[], weights: readonly number[]): Line | null {
+  let weightSum = 0;
+  let mx = 0;
+  let my = 0;
+  for (let i = 0; i < points.length; i++) {
+    weightSum += weights[i];
+    mx += points[i].x * weights[i];
+    my += points[i].y * weights[i];
+  }
+  if (weightSum < 1e-6) return null;
+  mx /= weightSum;
+  my /= weightSum;
+  let sxx = 0;
+  let syy = 0;
+  let sxy = 0;
+  for (let i = 0; i < points.length; i++) {
+    const dx = points[i].x - mx;
+    const dy = points[i].y - my;
+    sxx += weights[i] * dx * dx;
+    syy += weights[i] * dy * dy;
+    sxy += weights[i] * dx * dy;
+  }
+  if (sxx + syy < 1) return null;
+  const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  return { x: mx, y: my, dx: Math.cos(theta), dy: Math.sin(theta) };
+}
+
+function perpDist(point: Vec2, line: Line): number {
+  return Math.abs((point.x - line.x) * -line.dy + (point.y - line.y) * line.dx);
+}
+
+function intersectLines(a: Line, b: Line): Vec2 | null {
+  const det = a.dx * b.dy - a.dy * b.dx;
+  if (Math.abs(det) < 1e-6) return null;
+  const t = ((b.x - a.x) * b.dy - (b.y - a.y) * b.dx) / det;
+  return { x: a.x + a.dx * t, y: a.y + a.dy * t };
+}
+
+function inwardNormal(a: Vec2, b: Vec2, center: Vec2): Vec2 {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let nx = -dy;
+  let ny = dx;
+  const midX = (a.x + b.x) / 2;
+  const midY = (a.y + b.y) / 2;
+  if ((center.x - midX) * nx + (center.y - midY) * ny < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  return unit(nx, ny);
+}
+
+function unit(x: number, y: number): Vec2 {
+  const span = Math.hypot(x, y) || 1;
+  return { x: x / span, y: y / span };
+}
+
+function raySegment(origin: Vec2, dir: Vec2, a: Vec2, b: Vec2): number | null {
+  const sx = b.x - a.x;
+  const sy = b.y - a.y;
+  const den = dir.x * sy - dir.y * sx;
+  if (Math.abs(den) < 1e-8) return null;
+  const qx = a.x - origin.x;
+  const qy = a.y - origin.y;
+  const t = (qx * sy - qy * sx) / den;
+  const u = (qx * dir.y - qy * dir.x) / den;
+  if (t <= 1 || u < -0.02 || u > 1.02) return null;
+  return t;
+}
+
+function readPixel(raster: Raster, x: number, y: number): { r: number; g: number; b: number } | null {
+  const ix = Math.round(x);
+  const iy = Math.round(y);
+  if (ix < 0 || iy < 0 || ix >= raster.width || iy >= raster.height) return null;
+  const i = (iy * raster.width + ix) * 4;
+  return { r: raster.data[i], g: raster.data[i + 1], b: raster.data[i + 2] };
+}
+
+function strip(
+  raster: Raster,
+  bed: Bed,
+  x: number,
+  y: number,
+  tangent: Vec2,
+  half: number,
+): { luma: number; cloth: boolean } | null {
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let cloth = 0;
+  let n = 0;
+  for (let s = -half; s <= half; s++) {
+    const pixel = readPixel(raster, x + tangent.x * s, y + tangent.y * s);
+    if (!pixel) continue;
+    r += pixel.r;
+    g += pixel.g;
+    b += pixel.b;
+    n += 1;
+    if (pixelIsCloth(pixel.r, pixel.g, pixel.b, bed)) cloth += 1;
+  }
+  if (!n) return null;
+  const luma = (0.299 * r + 0.587 * g + 0.114 * b) / n;
+  return { luma, cloth: cloth / n >= 0.55 };
+}
+
+function smoothBox(values: number[], radius: number): number[] {
+  const out = new Array<number>(values.length);
+  for (let i = 0; i < values.length; i++) {
+    let sum = 0;
+    let n = 0;
+    const a = Math.max(0, i - radius);
+    const b = Math.min(values.length - 1, i + radius);
+    for (let j = a; j <= b; j++) {
+      sum += values[j];
+      n += 1;
+    }
+    out[i] = sum / n;
+  }
+  return out;
+}
+
+function median(values: number[]): number {
+  if (!values.length) return 0;
+  const copy = values.slice().sort((a, b) => a - b);
+  return copy[copy.length >> 1];
+}
+
+function percentile(values: number[], p: number): number {
+  if (!values.length) return 0;
+  const copy = values.slice().sort((a, b) => a - b);
+  const index = Math.min(copy.length - 1, Math.max(0, Math.round(p * (copy.length - 1))));
+  return copy[index];
 }
 
 function convexHull(points: Vec2[]): Vec2[] {
