@@ -200,47 +200,86 @@ export function detectColorBalls(raster: Raster, quad: readonly Vec2[], radiusPx
       samples.push({ x, y, luma, sat });
     }
   }
-  const cell = Math.max(8, Math.round(radius * 0.8));
-  const used = new Set<number>();
-  const clusters: { x: number; y: number; n: number; luma: number }[] = [];
-  for (let i = 0; i < samples.length; i++) {
-    if (used.has(i)) continue;
-    const group = [samples[i]];
-    used.add(i);
-    for (let j = i + 1; j < samples.length; j++) {
-      if (used.has(j)) continue;
-      const dx = samples[j].x - samples[i].x;
-      const dy = samples[j].y - samples[i].y;
-      if (dx * dx + dy * dy <= cell * cell) {
-        used.add(j);
-        group.push(samples[j]);
-      }
-    }
+  const link = Math.max(6, Math.round(radius * 0.7));
+  const groups = connectedDiscs(samples, link);
+  const clusters: { x: number; y: number; n: number; luma: number; r: number }[] = [];
+  for (const group of groups) {
     if (group.length < 3) continue;
     const x = group.reduce((sum, p) => sum + p.x, 0) / group.length;
     const y = group.reduce((sum, p) => sum + p.y, 0) / group.length;
     const luma = group.reduce((sum, p) => sum + p.luma, 0) / group.length;
-    // Drop clusters that touch the quad edge. Those are pockets and rails.
-    const edge = radius * 0.2;
-    const inset = quad.every(() => true);
-    if (!inset) continue;
+    let reach = 0;
+    for (const point of group) reach = Math.max(reach, Math.hypot(point.x - x, point.y - y));
+    // A blob much wider than a ball is the rail or a pocket mouth.
+    if (reach > radius * 1.8 || reach < radius * 0.45) continue;
     if (group.some((p) => !pointInQuad(p, quad))) continue;
-    const nearEdge = !quadInset(quad, { x, y }, edge);
-    if (nearEdge) continue;
-    clusters.push({ x, y, n: group.length, luma });
+    if (!quadInset(quad, { x, y }, Math.max(4, radius * 0.15))) continue;
+    clusters.push({ x, y, n: group.length, luma, r: Math.max(4, reach) });
   }
   clusters.sort((a, b) => b.n - a.n);
-  return clusters.slice(0, 8).map((cluster) => {
-    const color = sampleAppearance(raster, cluster.x, cluster.y, radius * 0.55);
+  return clusters.slice(0, 10).map((cluster) => {
+    const color = sampleAppearance(raster, cluster.x, cluster.y, cluster.r * 0.72);
     return {
       image: { x: cluster.x, y: cluster.y },
-      r: radius,
+      r: cluster.r,
       score: cluster.n,
       cueLikely: color.luma > 165 && color.sat < 0.28,
       luma: color.luma,
       appearance: color,
     };
   });
+}
+
+/** Every sample that can reach another within `link` pixels. The center is the whole disc, not its top pixel. */
+function connectedDiscs(
+  samples: { x: number; y: number; luma: number; sat: number }[],
+  link: number,
+): { x: number; y: number; luma: number; sat: number }[][] {
+  const parent = samples.map((_, index) => index);
+  const find = (index: number) => {
+    let at = index;
+    while (parent[at] !== at) {
+      parent[at] = parent[parent[at]];
+      at = parent[at];
+    }
+    return at;
+  };
+  const buckets = new Map<string, number[]>();
+  const keyOf = (x: number, y: number) => `${Math.floor(x / link)},${Math.floor(y / link)}`;
+  for (let i = 0; i < samples.length; i++) {
+    const key = keyOf(samples[i].x, samples[i].y);
+    const list = buckets.get(key);
+    if (list) list.push(i);
+    else buckets.set(key, [i]);
+  }
+  const link2 = link * link;
+  for (let i = 0; i < samples.length; i++) {
+    const cx = Math.floor(samples[i].x / link);
+    const cy = Math.floor(samples[i].y / link);
+    for (let oy = -1; oy <= 1; oy++) {
+      for (let ox = -1; ox <= 1; ox++) {
+        const list = buckets.get(`${cx + ox},${cy + oy}`);
+        if (!list) continue;
+        for (const j of list) {
+          if (j <= i) continue;
+          const dx = samples[j].x - samples[i].x;
+          const dy = samples[j].y - samples[i].y;
+          if (dx * dx + dy * dy > link2) continue;
+          const a = find(i);
+          const b = find(j);
+          if (a !== b) parent[b] = a;
+        }
+      }
+    }
+  }
+  const groups = new Map<number, { x: number; y: number; luma: number; sat: number }[]>();
+  for (let i = 0; i < samples.length; i++) {
+    const root = find(i);
+    const group = groups.get(root);
+    if (group) group.push(samples[i]);
+    else groups.set(root, [samples[i]]);
+  }
+  return [...groups.values()];
 }
 
 /** True when the point is at least `margin` pixels inside the quad. */

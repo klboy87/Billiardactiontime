@@ -40,6 +40,8 @@ export type CatalogBall = {
   number: number;
   table: Vec2;
   image: Vec2;
+  /** Pixel radius of this ball in the photo. The chip crop is 1.3× this. */
+  r: number;
   name: BallName;
   pattern: BallPattern;
   swatch: string;
@@ -65,7 +67,7 @@ export function nameBall(sample: BallAppearance): NamedBall {
   const hue = hueDeg(sample.r, sample.g, sample.b);
   let name: BallName = "Red";
   if (sample.luma > 168 && sample.sat < 0.22) name = "White";
-  else if (sample.luma < 50 && sample.sat < 0.42) name = "Black";
+  else if (sample.luma < 50 && !((hue < 18 || hue >= 344) && sample.sat > 0.45)) name = "Black";
   else if (hue < 16 || hue >= 344) name = sample.luma < 68 ? "Maroon" : "Red";
   else if (hue < 42) name = "Orange";
   else if (hue < 78) name = "Yellow";
@@ -98,20 +100,20 @@ export function scanClothBalls(
 ): BallCatalog {
   const color = [...detectColorBalls(raster, quad, radiusPx), ...detectColorBalls(raster, quad, radiusPx * 0.62)];
   const circles = detectBalls(raster, quad, radiusPx);
-  const found = keepBallCores(raster, [...color, ...circles], radiusPx);
-  const placed: { image: Vec2; table: Vec2; appearance: BallAppearance; cueLikely: boolean }[] = [];
+  const found = keepBallCores(raster, [...color, ...circles]);
+  const placed: { image: Vec2; table: Vec2; appearance: BallAppearance; cueLikely: boolean; r: number }[] = [];
   for (const ball of found) {
     const table = applyH(toTable, ball.image);
     if (!Number.isFinite(table.x) || table.x < 0 || table.y < 0 || table.x > xIn || table.y > yIn) continue;
     const next = clampToTable(table, xIn, yIn);
     if (placed.some((other) => hypot(other.table, next) < BALL_DIAMETER_IN * 0.95)) continue;
-    placed.push({ image: ball.image, table: next, appearance: ball.appearance, cueLikely: ball.cueLikely });
+    placed.push({ image: ball.image, table: next, appearance: ball.appearance, cueLikely: ball.cueLikely, r: ball.r });
   }
   return catalogFromPlaced(placed);
 }
 
 export function catalogFromPlaced(
-  placed: { image: Vec2; table: Vec2; appearance: BallAppearance; cueLikely?: boolean }[],
+  placed: { image: Vec2; table: Vec2; appearance: BallAppearance; cueLikely?: boolean; r?: number }[],
 ): BallCatalog {
   if (placed.length === 0) return { cue: null, objects: [] };
   const ranked = [...placed].sort((a, b) => whiteness(b) - whiteness(a));
@@ -157,6 +159,7 @@ export function addObjectBall(catalog: BallCatalog, table: Vec2, image: Vec2, ap
     number,
     table,
     image,
+    r: 12,
     name: named.name,
     pattern: named.pattern === "cue" ? "solid" : named.pattern,
     swatch: named.swatch,
@@ -319,7 +322,7 @@ function kickTable(table: GuideTable): KickTable {
 }
 
 function toBall(
-  source: { image: Vec2; table: Vec2; appearance: BallAppearance },
+  source: { image: Vec2; table: Vec2; appearance: BallAppearance; r?: number },
   role: "cue" | "object",
   number: number,
   id: string,
@@ -333,6 +336,7 @@ function toBall(
     number,
     table: source.table,
     image: source.image,
+    r: source.r ?? 12,
     name,
     pattern,
     swatch: BALL_SWATCH[name],
@@ -363,13 +367,13 @@ function clothTint(sample: BallAppearance): boolean {
   return sample.b > sample.r + 28 && sample.b > sample.g + 8 && sample.luma > 78 && sample.sat < 0.5 && sample.whiteFrac < 0.12;
 }
 
-function keepBallCores(raster: Raster, found: DetectedBall[], radiusPx: number): DetectedBall[] {
+function keepBallCores(raster: Raster, found: DetectedBall[]): DetectedBall[] {
   const kept: DetectedBall[] = [];
-  const minSep = Math.max(34, radiusPx * 3);
   for (const ball of found) {
-    const inner = sampleAppearance(raster, ball.image.x, ball.image.y, Math.max(4, radiusPx * 0.62), true);
+    const inner = sampleAppearance(raster, ball.image.x, ball.image.y, Math.max(4, ball.r * 0.72), true);
     if ((inner.ink ?? 0) < 6 || clothTint(inner)) continue;
-    if (kept.some((other) => hypot(other.image, ball.image) < minSep)) continue;
+    const minSep = Math.max(10, ball.r * 1.35);
+    if (kept.some((other) => hypot(other.image, ball.image) < Math.max(minSep, other.r * 1.35))) continue;
     kept.push({
       ...ball,
       appearance: inner,

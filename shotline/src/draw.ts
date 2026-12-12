@@ -116,7 +116,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
   }
   if (scene.objectBall) ring(ctx, project, scene.objectBall, BALL_RADIUS_IN * PICK_RING, GOLD, 6.5);
   if (scene.cue) ring(ctx, project, scene.cue, BALL_RADIUS_IN * PICK_RING, IVORY, 6.5);
-  drawBadges(ctx, project, scene.badges);
+  drawBadges(ctx, project, scene.badges, ghostAvoid(project, scene));
 
   const showNumbers = scene.showNumbers !== false;
   const showDegrees = scene.showDegrees !== false;
@@ -237,17 +237,39 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
   }
 }
 
+function ghostAvoid(project: (p: Vec2) => Vec2, scene: OverlayScene): Vec2[] {
+  const points: Vec2[] = [];
+  const add = (at: Vec2 | null | undefined, labelX: number, labelY: number) => {
+    if (!at || !Number.isFinite(at.x)) return;
+    const screen = project(at);
+    if (!finite(screen)) return;
+    points.push(screen, { x: screen.x + labelX, y: screen.y + labelY });
+  };
+  add(scene.shot?.ghost, 30, -6);
+  add(scene.railBank?.ghost, 28, -6);
+  return points;
+}
+
 function drawBadges(
   ctx: CanvasRenderingContext2D,
   project: (p: Vec2) => Vec2,
   badges: { at: Vec2; text: string; color: string }[] | undefined,
+  avoid: Vec2[] = [],
 ) {
   if (!badges?.length) return;
   for (const badge of badges) {
     const at = project(badge.at);
     if (!finite(at)) continue;
-    const x = at.x;
-    const y = at.y - 15;
+    let x = at.x;
+    let y = at.y - 16;
+    const crowded = avoid.some((other) => Math.hypot(other.x - x, other.y - y) < 44 || Math.hypot(other.x - at.x, other.y - at.y) < 26);
+    if (crowded && avoid[0]) {
+      const dx = at.x - avoid[0].x;
+      const dy = at.y - avoid[0].y;
+      const span = Math.hypot(dx, dy) || 1;
+      x = at.x + (dx / span) * 22;
+      y = at.y + (dy / span) * 22;
+    }
     ctx.beginPath();
     ctx.arc(x, y, 9, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(8, 10, 12, 0.78)";

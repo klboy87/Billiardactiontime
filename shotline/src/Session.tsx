@@ -1430,7 +1430,7 @@ export function Session({
       if (!raster) return;
       const radius = ballRadiusPx(frameRef.current.toImage ?? toTable, frameRef.current.xIn, frameRef.current.yIn);
       const scanned = scanClothBalls(raster, cornersRef.current, toTable, frameRef.current.xIn, frameRef.current.yIn, radius);
-      const next = attachThumbs(frame, scanned, radius * 0.72);
+      const next = attachThumbs(frame, scanned);
       setCatalog(next);
       setSelectedBallId(null);
       setCue(next.cue?.table ?? null);
@@ -2020,9 +2020,9 @@ function cloneCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
   return copy;
 }
 
-function attachThumbs(frame: HTMLCanvasElement, catalog: BallCatalog, radiusPx: number): BallCatalog {
+function attachThumbs(frame: HTMLCanvasElement, catalog: BallCatalog): BallCatalog {
   const crop = (ball: BallCatalog["objects"][number]) => {
-    const thumb = cropCircle(frame, ball.image.x, ball.image.y, radiusPx);
+    const thumb = cropCircle(frame, ball.image.x, ball.image.y, Math.max(4, ball.r * 1.3));
     return thumb ? { ...ball, thumb } : ball;
   };
   return {
@@ -2041,7 +2041,7 @@ function cropCircle(source: HTMLCanvasElement, cx: number, cy: number, radius: n
   ctx.beginPath();
   ctx.arc(size / 2, size / 2, size / 2 - 1, 0, Math.PI * 2);
   ctx.clip();
-  const srcR = Math.max(4, radius * 0.92);
+  const srcR = Math.max(4, radius);
   ctx.drawImage(source, cx - srcR, cy - srcR, srcR * 2, srcR * 2, 0, 0, size, size);
   try {
     return canvas.toDataURL("image/jpeg", 0.82);
