@@ -105,7 +105,7 @@ export function detectClothQuad(raster: Raster): Vec2[] | null {
   if (noses.length < 48) return null;
   const quad = noseQuad(noses);
   if (!quad) return null;
-  const snapped = nudgeIntoPockets(rgb, w, h, quad);
+  const snapped = nudgeIntoPockets(rgb, mask, w, h, quad);
   const full = orderPocketCorners(snapped.map((point) => ({ x: point.x / scale, y: point.y / scale })));
   if (tableQuadIssue(full) !== "") return null;
   return full;
@@ -608,36 +608,90 @@ function trimNoseOutliers(noses: readonly Vec2[]): Vec2[] {
   return kept;
 }
 
+function isPocketDark(rgb: Uint8Array, w: number, h: number, x: number, y: number): boolean {
+  if (x < 0 || y < 0 || x >= w || y >= h) return false;
+  const i = (y * w + x) * 3;
+  const r = rgb[i];
+  const g = rgb[i + 1];
+  const b = rgb[i + 2];
+  const luma = (r + g + b) / 3;
+  return luma < 42 && Math.max(r, g, b) - Math.min(r, g, b) < 28;
+}
+
+function onCloth(mask: Uint8Array, rgb: Uint8Array, w: number, h: number, x: number, y: number): boolean {
+  const xx = Math.round(x);
+  const yy = Math.round(y);
+  if (xx < 0 || yy < 0 || xx >= w || yy >= h) return false;
+  if (mask[yy * w + xx] === 1) return true;
+  const i = (yy * w + xx) * 3;
+  const r = rgb[i];
+  const g = rgb[i + 1];
+  const b = rgb[i + 2];
+  const blue = b > 70 && b > r + 18 && b > g - 10;
+  const green = g > 60 && g > r + 12 && g > b;
+  return blue || green;
+}
+
 /**
- * The rail lines meet at the jaw. Step a short way out into the dark opening
- * and sit on that local pocket, not on the cabinet shadow beyond the rail.
+ * Each corner of the rail quad can land on the jaw or past it on the wood.
+ * Walk back to the cloth edge, then sit in the middle of the dark opening
+ * just outside that edge.
  */
-function nudgeIntoPockets(rgb: Uint8Array, w: number, h: number, corners: readonly Vec2[]): Vec2[] {
-  const reach = Math.min(w, h) * 0.04;
-  const radius = Math.max(8, Math.round(reach));
+function nudgeIntoPockets(rgb: Uint8Array, mask: Uint8Array, w: number, h: number, corners: readonly Vec2[]): Vec2[] {
+  const center = centroid(corners);
+  const reach = Math.min(w, h) * 0.16;
+  const band = Math.max(10, Math.round(Math.min(w, h) * 0.045));
   return corners.map((corner) => {
-    let count = 0;
-    let sx = 0;
-    let sy = 0;
-    for (let y = -radius; y <= radius; y++) {
-      for (let x = -radius; x <= radius; x++) {
-        if (x * x + y * y > radius * radius) continue;
-        const xx = Math.round(corner.x + x);
-        const yy = Math.round(corner.y + y);
-        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
-        const i = (yy * w + xx) * 3;
-        const r = rgb[i];
-        const g = rgb[i + 1];
-        const b = rgb[i + 2];
-        const luma = (r + g + b) / 3;
-        if (luma > 34 || Math.max(r, g, b) - Math.min(r, g, b) > 24) continue;
-        count++;
-        sx += xx;
-        sy += yy;
+    const dx = corner.x - center.x;
+    const dy = corner.y - center.y;
+    const span = Math.hypot(dx, dy) || 1;
+    const ux = dx / span;
+    const uy = dy / span;
+    let edge = 0;
+    if (onCloth(mask, rgb, w, h, corner.x, corner.y)) {
+      for (let t = 0; t <= reach; t++) {
+        if (!onCloth(mask, rgb, w, h, corner.x + ux * t, corner.y + uy * t)) {
+          edge = t;
+          break;
+        }
+      }
+    } else {
+      for (let t = 0; t <= reach; t++) {
+        if (onCloth(mask, rgb, w, h, corner.x - ux * t, corner.y - uy * t)) {
+          edge = -t;
+          break;
+        }
       }
     }
-    if (count < 10) return corner;
-    return { x: sx / count, y: sy / count };
+    const probe = edge + 2;
+    let width = 0;
+    let seen = false;
+    for (let s = -band * 2; s <= band * 2; s++) {
+      const xx = Math.round(corner.x + ux * probe - uy * s);
+      const yy = Math.round(corner.y + uy * probe + ux * s);
+      if (isPocketDark(rgb, w, h, xx, yy)) {
+        width++;
+        seen = true;
+      } else if (seen && Math.abs(s) > 2) {
+        break;
+      }
+    }
+    const radius = Math.max(band * 0.85, Math.min(band * 1.6, width * 0.55));
+    let placed = { x: corner.x + ux * (edge + radius), y: corner.y + uy * (edge + radius) };
+    if (placed.x < 2 || placed.y < 2 || placed.x > w - 3 || placed.y > h - 3) {
+      for (let back = 0; back <= radius + band; back++) {
+        const x = placed.x - ux * back;
+        const y = placed.y - uy * back;
+        if (x >= 2 && y >= 2 && x <= w - 3 && y <= h - 3 && isPocketDark(rgb, w, h, Math.round(x), Math.round(y))) {
+          placed = { x, y };
+          break;
+        }
+      }
+    }
+    return {
+      x: Math.max(1, Math.min(w - 2, placed.x)),
+      y: Math.max(1, Math.min(h - 2, placed.y)),
+    };
   });
 }
 

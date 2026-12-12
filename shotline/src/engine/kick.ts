@@ -6,6 +6,7 @@ import {
   RAIL_NAME,
   type RailId,
 } from "./bank.ts";
+import { sidLabel } from "./sid.ts";
 import { rayWindowT } from "./shot.ts";
 import { BALL_DIAMETER_IN, BALL_RADIUS_IN, NOSE_FROM_POCKET_IN, ballCenterLimits, type Pocket } from "./table.ts";
 import {
@@ -64,6 +65,8 @@ export type KickPath = {
   rails: number;
   marks: KickMark[];
   manual: boolean;
+  /** SID one-rail readout. Null for every other kick. */
+  sid: string | null;
 };
 
 export type KickTable = {
@@ -288,6 +291,7 @@ function assemble(table: KickTable, hits: KickHit[], marks: KickMark[], manual: 
       rails: hits.length,
       marks,
       manual,
+      sid: null,
     };
   }
   let best = { dist: Infinity, at: table.start, seg: 0 };
@@ -312,6 +316,17 @@ function assemble(table: KickTable, hits: KickHit[], marks: KickMark[], manual: 
     rails: best.seg,
     marks: kept,
     manual,
+    sid:
+      best.seg === 1 && hits[0] && end
+        ? sidLabel({
+            start: table.start,
+            end,
+            contact: hits[0].contact,
+            rail: hits[0].rail,
+            xIn: table.xIn,
+            yIn: table.yIn,
+          })
+        : null,
   };
 }
 

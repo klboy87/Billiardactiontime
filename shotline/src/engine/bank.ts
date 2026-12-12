@@ -1,3 +1,4 @@
+import { immonenAim, immonenNotes } from "./immonen.ts";
 import {
   BALL_DIAMETER_IN,
   BALL_RADIUS_IN,
@@ -91,6 +92,11 @@ export type BankPath = {
   diamondsFromPocket: number;
   /** Contact is within about one diamond of the pocket. */
   shallow: boolean;
+  /** Immonen matching numbers, or the Sharivari mirror when no match fits. */
+  aimSystem: "immonen" | "mirror";
+  /** "Immonen 20 -> 20" or "Mirror aim". */
+  aimLabel: string;
+  aimNote: string | null;
 };
 
 export type BankInput = {
@@ -155,6 +161,9 @@ export function bankShotRead(path: BankPath): ShotRead {
     coaching: hasCue
       ? "Aim the cue ball at the ghost. That sends the object ball into the rail."
       : "Tap the cue ball. The pink line is the one-rail bank.",
+    contact: null,
+    shaftText: null,
+    shaftNote: null,
   };
 }
 
@@ -247,30 +256,57 @@ export function evaluateRail(
     x: Math.min(box.maxX, Math.max(box.minX, input.pocket.aim.x)),
     y: Math.min(box.maxY, Math.max(box.minY, input.pocket.aim.y)),
   };
-  const mirror = reflectAcross(entry, line);
-  const across = sub(mirror, input.object);
-  const denom = dot(across, line.normal);
-  if (Math.abs(denom) < 1e-8) return { ok: false, reason: "no-crossing" };
-  const t = -dot(sub(input.object, line.origin), line.normal) / denom;
-  if (t <= 0.02 || t >= 0.995) return { ok: false, reason: "no-crossing" };
-  let contact = add(input.object, scale(across, t));
-  let along = line.axis === "x" ? contact.y : contact.x;
+  let aimSystem: "immonen" | "mirror" = "mirror";
+  let aimLabel = "Mirror aim";
+  let aimNumber: number | null = null;
+  let contact = { x: 0, y: 0 };
+  let along = 0;
   let slid = false;
-  const onCushion = line.segments.some(([lo, hi]) => along >= lo + 0.08 && along <= hi - 0.08);
-  if (!onCushion) {
-    // A corner bank whose mirror point lands in the jaw is still the shot a
-    // player plays: the cushion just outside that jaw, into the same pocket.
-    if (!railTouchesPocket(line.id, input.pocket, input.xIn, input.yIn)) {
-      return { ok: false, reason: "off-segment" };
+  const matched = immonenAim({
+    object: input.object,
+    pocket: input.pocket,
+    rail: line.id,
+    xIn: input.xIn,
+    yIn: input.yIn,
+  });
+  if (matched) {
+    const matchedAlong = line.axis === "x" ? matched.point.y : matched.point.x;
+    const onCushionMatch = line.segments.some(([lo, hi]) => matchedAlong >= lo + 0.08 && matchedAlong <= hi - 0.08);
+    const leave = sub(input.pocket.aim, matched.point);
+    if (onCushionMatch && len(leave) > 0.4 && dist(input.object, matched.point) > 0.8) {
+      contact = matched.point;
+      along = matchedAlong;
+      aimSystem = "immonen";
+      aimNumber = matched.number;
+      const shown = Math.round(matched.number);
+      aimLabel = `Immonen ${shown} -> ${shown}`;
     }
-    const snapped = snapAlong(line, along);
-    if (snapped == null) return { ok: false, reason: "off-segment" };
-    along = snapped;
-    slid = true;
-    contact = line.axis === "x" ? { x: line.at, y: along } : { x: along, y: line.at };
   }
-  if (line.axis === "x" && Math.abs(contact.x - line.at) > 0.05) return { ok: false, reason: "no-crossing" };
-  if (line.axis === "y" && Math.abs(contact.y - line.at) > 0.05) return { ok: false, reason: "no-crossing" };
+  if (aimSystem !== "immonen") {
+    const mirror = reflectAcross(entry, line);
+    const across = sub(mirror, input.object);
+    const denom = dot(across, line.normal);
+    if (Math.abs(denom) < 1e-8) return { ok: false, reason: "no-crossing" };
+    const t = -dot(sub(input.object, line.origin), line.normal) / denom;
+    if (t <= 0.02 || t >= 0.995) return { ok: false, reason: "no-crossing" };
+    contact = add(input.object, scale(across, t));
+    along = line.axis === "x" ? contact.y : contact.x;
+    const onCushion = line.segments.some(([lo, hi]) => along >= lo + 0.08 && along <= hi - 0.08);
+    if (!onCushion) {
+      // A corner bank whose mirror point lands in the jaw is still the shot a
+      // player plays: the cushion just outside that jaw, into the same pocket.
+      if (!railTouchesPocket(line.id, input.pocket, input.xIn, input.yIn)) {
+        return { ok: false, reason: "off-segment" };
+      }
+      const snapped = snapAlong(line, along);
+      if (snapped == null) return { ok: false, reason: "off-segment" };
+      along = snapped;
+      slid = true;
+      contact = line.axis === "x" ? { x: line.at, y: along } : { x: along, y: line.at };
+    }
+    if (line.axis === "x" && Math.abs(contact.x - line.at) > 0.05) return { ok: false, reason: "no-crossing" };
+    if (line.axis === "y" && Math.abs(contact.y - line.at) > 0.05) return { ok: false, reason: "no-crossing" };
+  }
 
   const inDir = normalize(sub(contact, input.object));
   const toPocket = sub(entry, contact);
@@ -335,7 +371,18 @@ export function evaluateRail(
     ballHit,
     diamondsFromPocket,
     shallow: diamondsFromPocket < 1.05,
+    aimSystem,
+    aimLabel,
+    aimNote: null,
   };
+  if (aimSystem === "immonen" && aimNumber != null) {
+    const toContact = sub(contact, input.object);
+    const toPocket = sub(entry, contact);
+    const turn = cross(toContact, toPocket);
+    const cutSign = cueRead.direction === "left" ? 1 : cueRead.direction === "right" ? -1 : 0;
+    const reverse = cutSign !== 0 && Math.sign(turn) !== 0 && Math.sign(turn) === cutSign;
+    path.aimNote = immonenNotes(aimNumber, reverse);
+  }
   path.warning = bankWarning(path);
   return { ok: true, path };
 }

@@ -293,7 +293,8 @@ describe("bank reflection", () => {
     );
     expect(paths.length).toBeGreaterThan(0);
     for (const path of paths) {
-      if (!path.slid) expect(path.offRailDeg).toBeCloseTo(path.intoRailDeg, 4);
+      if (path.aimSystem === "mirror" && !path.slid) expect(path.offRailDeg).toBeCloseTo(path.intoRailDeg, 4);
+      if (path.aimSystem === "immonen") expect(path.aimLabel).toMatch(/^Immonen /);
       expect(path.diamonds).toBeGreaterThan(0);
       expect(path.diamonds).toBeLessThan(8);
       expect(path.ballHit).toBeNull();
@@ -366,8 +367,9 @@ describe("owner-reported banks", () => {
     for (const path of paths) {
       expect(path.wrongSide).toBe(false);
       expect(path.cutDeg ?? 0).toBeLessThanOrEqual(85);
-      if (!path.slid) expect(path.offRailDeg).toBeCloseTo(path.intoRailDeg, 4);
-      else expect(path.warning).toMatch(/jaw|Thin|Tough/);
+      if (path.aimSystem === "mirror" && !path.slid) expect(path.offRailDeg).toBeCloseTo(path.intoRailDeg, 4);
+      if (path.aimSystem === "immonen") expect(path.aimLabel).toMatch(/^Immonen /);
+      else if (path.slid) expect(path.warning).toMatch(/jaw|Thin|Tough/);
     }
   });
 

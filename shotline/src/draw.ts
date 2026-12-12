@@ -44,6 +44,10 @@ export type OverlayScene = {
   showDegrees?: boolean;
   /** Cue ball's own path. No object ball and no ghost. */
   cueOnly?: boolean;
+  /** Big corner handles, like a photo crop. */
+  cropping?: boolean;
+  /** Finger position while a corner is dragged. The loupe sits above it. */
+  loupe?: Vec2 | null;
 };
 
 const easeMemo = new Map<string, Vec2[]>();
@@ -65,18 +69,27 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
   ctx.lineJoin = "round";
   const { project } = scene;
   if (scene.cornersCss.length > 0) {
-    strokePoly(ctx, scene.cornersCss, "rgba(244, 239, 228, 0.72)", 1.6, scene.cornersCss.length === 4);
+    strokePoly(
+      ctx,
+      scene.cornersCss,
+      scene.cropping ? "rgba(244, 239, 228, 0.92)" : "rgba(244, 239, 228, 0.72)",
+      scene.cropping ? 2.4 : 1.6,
+      scene.cornersCss.length === 4,
+    );
   }
   if (!scene.calibrating && scene.cornersCss.length === 4) {
     for (const point of scene.cornersCss) {
       if (!finite(point)) continue;
-      ctx.beginPath();
-      ctx.arc(point.x, point.y, 11, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(8, 10, 12, 0.55)";
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#e4b56a";
-      ctx.stroke();
+      if (scene.cropping) cropHandle(ctx, point.x, point.y);
+      else {
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 11, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(8, 10, 12, 0.55)";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#e4b56a";
+        ctx.stroke();
+      }
     }
   }
   if (scene.calibrating) {
@@ -205,6 +218,10 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
   if (usable) {
     const ghostAt = project(shot.ghost);
     if (finite(ghostAt)) tag(ctx, ghostAt.x + 30, ghostAt.y - 6, "ghost", "rgba(244,239,228,0.92)");
+    if (shot.contact) {
+      const at = project(shot.contact);
+      if (finite(at)) contactDot(ctx, at.x, at.y, GOLD);
+    }
   }
 }
 
@@ -327,6 +344,70 @@ function leader(ctx: CanvasRenderingContext2D, anchor: Vec2, label: Vec2, boxW: 
   ctx.strokeStyle = color;
   ctx.globalAlpha = 0.7;
   ctx.lineWidth = 1.25;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function cropHandle(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, 22, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(8, 10, 12, 0.28)";
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "#f4efe4";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x - 11, y);
+  ctx.lineTo(x + 11, y);
+  ctx.moveTo(x, y - 11);
+  ctx.lineTo(x, y + 11);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "#e4b56a";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y, 2.4, 0, Math.PI * 2);
+  ctx.fillStyle = "#e4b56a";
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawLoupe(ctx: CanvasRenderingContext2D, finger: Vec2, viewW: number, viewH: number) {
+  const radius = 56;
+  const zoom = 2.2;
+  const cx = Math.max(radius + 8, Math.min(viewW - radius - 8, finger.x));
+  const cy = Math.max(radius + 8, finger.y - 86);
+  const dpr = ctx.getTransform().a || 1;
+  const source = (radius * 2) / zoom;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.drawImage(
+    ctx.canvas,
+    (finger.x - source / 2) * dpr,
+    (finger.y - source / 2) * dpr,
+    source * dpr,
+    source * dpr,
+    cx - radius,
+    cy - radius,
+    radius * 2,
+    radius * 2,
+  );
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#f4efe4";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - 12, cy);
+  ctx.lineTo(cx + 12, cy);
+  ctx.moveTo(cx, cy - 12);
+  ctx.lineTo(cx, cy + 12);
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = "#e4b56a";
   ctx.stroke();
   ctx.restore();
 }
