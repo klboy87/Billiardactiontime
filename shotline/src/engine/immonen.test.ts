@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { immonenAim, immonenNotes, immonenNumber } from "./immonen.ts";
-import { buildPockets, viewSize } from "./table.ts";
+import { BALL_RADIUS_IN, buildPockets, viewSize } from "./table.ts";
 
 describe("Immonen matching numbers", () => {
   it("follows the published from-rail scale", () => {
@@ -25,8 +25,7 @@ describe("Immonen matching numbers", () => {
     expect(aim).not.toBeNull();
     expect(aim!.number).toBeGreaterThan(14);
     expect(aim!.number).toBeLessThan(18);
-    expect(aim!.point.y).toBeGreaterThan(2);
-    expect(aim!.point.y).toBeLessThan(8);
+    expect(aim!.point.y).toBeCloseTo(BALL_RADIUS_IN, 5);
     const sameRail = buildPockets(xIn, yIn, "standard").find((item) => item.id === "near-left")!;
     expect(immonenAim({ object, pocket: sameRail, rail: "near", xIn, yIn })).toBeNull();
   });

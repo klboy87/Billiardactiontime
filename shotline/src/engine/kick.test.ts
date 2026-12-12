@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ballCenterLimits, buildPockets } from "./table.ts";
+import { BALL_RADIUS_IN, ballCenterLimits, buildPockets } from "./table.ts";
 import { add, dist, dot, len, normalize, scale, sub } from "./vec.ts";
 import { kickFromContact, kickRailLimit, pocketEndPoint, solveKick, traceDirection, type KickTable } from "./kick.ts";
 
@@ -36,6 +36,14 @@ describe("kick reflection", () => {
       expect(hit.diamonds).toBeGreaterThanOrEqual(0);
       expect(hit.diamonds).toBeLessThanOrEqual(8);
       expect(hit.diamondText.length).toBeGreaterThan(4);
+      expect(dist(hit.center, hit.cushionContact)).toBeCloseTo(BALL_RADIUS_IN, 5);
+      expect(hit.center).toEqual(hit.contact);
+      if (hit.rail === "left") expect(hit.cushionContact.x).toBeCloseTo(0, 5);
+      if (hit.rail === "right") expect(hit.cushionContact.x).toBeCloseTo(xIn, 5);
+      if (hit.rail === "near") expect(hit.cushionContact.y).toBeCloseTo(0, 5);
+      if (hit.rail === "far") expect(hit.cushionContact.y).toBeCloseTo(yIn, 5);
+      const along = hit.rail === "left" || hit.rail === "right" ? "y" : "x";
+      expect(hit.cushionContact[along]).toBeCloseTo(hit.center[along], 5);
     }
   });
 

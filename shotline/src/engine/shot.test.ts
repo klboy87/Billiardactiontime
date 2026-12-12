@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dot, len, normalize, sub } from "./vec.ts";
-import { buildPockets, BALL_DIAMETER_IN, BALL_RADIUS_IN, NOSE_FROM_POCKET_IN } from "./table.ts";
+import { buildPockets, BALL_DIAMETER_IN, BALL_RADIUS_IN } from "./table.ts";
 import {
   ballFraction,
   compensatedAim,
@@ -177,7 +177,7 @@ describe("pockets, scratches, and blocks", () => {
     const bounce = traceCuePath({ x: 25, y: 40 }, { x: 0, y: -1 }, 80, 50, 100, pockets, [], 0);
     expect(bounce.scratches).toBe(false);
     expect(bounce.points.length).toBeGreaterThanOrEqual(3);
-    expect(Math.min(...bounce.points.map((p) => p.y))).toBeCloseTo(NOSE_FROM_POCKET_IN + BALL_RADIUS_IN, 2);
+    expect(Math.min(...bounce.points.map((p) => p.y))).toBeCloseTo(BALL_RADIUS_IN, 2);
     expect(bounce.points[bounce.points.length - 1].y).toBeGreaterThan(10);
   });
 

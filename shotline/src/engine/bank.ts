@@ -44,6 +44,10 @@ export type BankBounce = {
   railName: string;
   /** Ball-center contact, one radius inside the rubber. */
   contact: Vec2;
+  /** Ball center. Same point as `contact`. */
+  center: Vec2;
+  /** Rubber nose. Same point as `nose`, on x = 0, x = w, y = 0, or y = h. */
+  cushionContact: Vec2;
   /** Same contact pulled out to the cushion nose. */
   nose: Vec2;
   normal: Vec2;
@@ -247,7 +251,7 @@ export function bankWarning(path: Pick<BankPath, "cutDeg" | "ghostOffTable" | "s
   if (path.cutDeg != null && path.cutDeg > BANK_THIN_CUT) notes.push("Thin cut");
   if (path.ghostOffTable) notes.push("Tough");
   if (path.slid) notes.push("Off the jaw");
-  if (path.aimBlocked || path.ballHit) notes.push("Hits a ball");
+  if (path.aimBlocked || path.ballHit) notes.push("Blocked by ball");
   return notes.length ? notes.join(" · ") : null;
 }
 
@@ -454,7 +458,7 @@ export function evaluateRail(
     aimNote: null,
     railCount: 1,
     bounces: [
-      makeBounce(1, line.id, line.name, contact, line.normal, intoRailDeg, shownOff, diamonds),
+      makeBounce(1, line.id, line.name, contact, line.normal, intoRailDeg, shownOff, diamonds, input.xIn, input.yIn),
     ],
   };
   if (aimSystem === "immonen" && aimNumber != null) {
@@ -697,7 +701,7 @@ function buildMirrorPath(input: BankInput, traced: TracedBounce[], target: Vec2)
   const bounces = traced.map((hit, index) => {
     const diamonds = diamondCount(hit.rail, hit.contact, input.xIn, input.yIn);
     const off = index === traced.length - 1 && Math.abs(correction) >= 0.2 ? clampAngle(hit.into - correction) : hit.off;
-    return makeBounce(index + 1, hit.rail, RAIL_NAME[hit.rail], hit.contact, hit.normal, hit.into, off, diamonds);
+    return makeBounce(index + 1, hit.rail, RAIL_NAME[hit.rail], hit.contact, hit.normal, hit.into, off, diamonds, input.xIn, input.yIn);
   });
   const last = traced[traced.length - 1];
   const lastBounce = bounces[bounces.length - 1];
@@ -830,6 +834,14 @@ function imageCoord(v: number, k: number, size: number): number {
   return a % 2 === 0 ? -a * size + v : -(a - 1) * size - v;
 }
 
+/** Rubber nose directly outside a ball-center bounce. Left x = 0, right x = w, near y = 0, far y = h. */
+export function cushionContactPoint(rail: RailId, center: Vec2, xIn: number, yIn: number): Vec2 {
+  if (rail === "left") return { x: 0, y: center.y };
+  if (rail === "right") return { x: xIn, y: center.y };
+  if (rail === "near") return { x: center.x, y: 0 };
+  return { x: center.x, y: yIn };
+}
+
 function makeBounce(
   index: number,
   rail: RailId,
@@ -839,14 +851,20 @@ function makeBounce(
   intoDeg: number,
   offDeg: number,
   diamonds: number,
+  xIn: number,
+  yIn: number,
 ): BankBounce {
   const n = normalize(normal);
+  const center = { x: contact.x, y: contact.y };
+  const nose = cushionContactPoint(rail, center, xIn, yIn);
   return {
     index,
     rail,
     railName,
     contact,
-    nose: { x: contact.x - n.x * BALL_RADIUS_IN, y: contact.y - n.y * BALL_RADIUS_IN },
+    center,
+    cushionContact: nose,
+    nose,
     normal: n,
     intoDeg,
     offDeg,
@@ -912,7 +930,7 @@ function segmentBallHit(a: Vec2, b: Vec2, balls: readonly Vec2[]): Vec2 | null {
   for (const ball of balls) {
     // The cue ball sits just behind the object. That is the shot, not a ball in the way.
     if (dist(ball, a) < BALL_DIAMETER_IN * 0.95) continue;
-    if (pointSegmentDistance(ball, a, b) >= BALL_DIAMETER_IN - 0.08) continue;
+    if (pointSegmentDistance(ball, a, b) >= BALL_DIAMETER_IN) continue;
     const along = dot(sub(ball, a), ab) / abLen2;
     if (along > 0.04 && along < 1.02 && along < nearest) {
       nearest = along;

@@ -1,6 +1,6 @@
 import { ghostPoint, pocketMouth, rollPath, traceAim } from "shot-engine";
 import { contactPoint, shaftTip } from "./shaft.ts";
-import { BALL_DIAMETER_IN, BALL_RADIUS_IN, NOSE_FROM_POCKET_IN, type Pocket } from "./table.ts";
+import { BALL_DIAMETER_IN, BALL_RADIUS_IN, type Pocket } from "./table.ts";
 import {
   add,
   closestPointOnSegment,
@@ -225,11 +225,11 @@ type ViewFrame = {
 };
 
 /**
- * Shot Line measures from pocket center to pocket center. The shared engine's
- * playing surface starts at the rubber nose, and its long rails run along y = 0.
+ * The white frame sits on the cushions, so it is the shared engine's playing
+ * surface. Long rails run along y = 0 in the engine.
  */
 function viewFrame(xIn: number, yIn: number): ViewFrame {
-  const nose = NOSE_FROM_POCKET_IN;
+  const nose = 0;
   const clothW = Math.max(1, xIn - 2 * nose);
   const clothH = Math.max(1, yIn - 2 * nose);
   const portrait = clothH > clothW;
@@ -667,7 +667,7 @@ function firstBlocker(a: Vec2, b: Vec2, balls: readonly Vec2[]): Vec2 | null {
   let best: Vec2 | null = null;
   let bestT = Infinity;
   for (const ball of balls) {
-    if (pointSegmentDistance(ball, a, b) >= BALL_DIAMETER_IN - 0.04) continue;
+    if (pointSegmentDistance(ball, a, b) >= BALL_DIAMETER_IN) continue;
     const t = dot(sub(ball, a), ab) / abLen2;
     if (t < bestT) {
       bestT = t;
