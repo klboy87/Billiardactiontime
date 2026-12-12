@@ -7,12 +7,25 @@ export type Raster = {
   data: Uint8ClampedArray;
 };
 
+export type BallAppearance = {
+  r: number;
+  g: number;
+  b: number;
+  luma: number;
+  sat: number;
+  /** Share of the disc that is near-white. Stripes carry a white band; the cue ball is almost all of it. */
+  whiteFrac: number;
+  /** Pixels that counted. Cloth pixels are left out when the sample skips the bed. */
+  ink?: number;
+};
+
 export type DetectedBall = {
   image: Vec2;
   r: number;
   score: number;
   cueLikely: boolean;
   luma: number;
+  appearance: BallAppearance;
 };
 
 /**
@@ -99,13 +112,14 @@ export function detectBalls(raster: Raster, quad: readonly Vec2[], radiusPx: num
   return kept.map((peak) => {
     const ix = peak.x / scale;
     const iy = peak.y / scale;
-    const color = sampleDisc(raster, ix, iy, radius * 0.55);
+    const color = sampleAppearance(raster, ix, iy, radius * 0.55);
     return {
       image: { x: ix, y: iy },
       r: radius,
       score: peak.score,
       cueLikely: color.luma > 165 && color.sat < 0.28,
       luma: color.luma,
+      appearance: color,
     };
   });
 }
@@ -166,7 +180,7 @@ function boxBlur(src: Float32Array, w: number, h: number): Float32Array {
  */
 export function detectColorBalls(raster: Raster, quad: readonly Vec2[], radiusPx: number): DetectedBall[] {
   const radius = Math.max(6, radiusPx);
-  const step = Math.max(2, Math.round(radius / 5));
+  const step = Math.max(2, Math.round(radius / 8));
   const samples: { x: number; y: number; luma: number; sat: number }[] = [];
   for (let y = 0; y < raster.height; y += step) {
     for (let x = 0; x < raster.width; x += step) {
@@ -202,12 +216,12 @@ export function detectColorBalls(raster: Raster, quad: readonly Vec2[], radiusPx
         group.push(samples[j]);
       }
     }
-    if (group.length < 4) continue;
+    if (group.length < 3) continue;
     const x = group.reduce((sum, p) => sum + p.x, 0) / group.length;
     const y = group.reduce((sum, p) => sum + p.y, 0) / group.length;
     const luma = group.reduce((sum, p) => sum + p.luma, 0) / group.length;
     // Drop clusters that touch the quad edge. Those are pockets and rails.
-    const edge = radius * 0.7;
+    const edge = radius * 0.2;
     const inset = quad.every(() => true);
     if (!inset) continue;
     if (group.some((p) => !pointInQuad(p, quad))) continue;
@@ -216,13 +230,17 @@ export function detectColorBalls(raster: Raster, quad: readonly Vec2[], radiusPx
     clusters.push({ x, y, n: group.length, luma });
   }
   clusters.sort((a, b) => b.n - a.n);
-  return clusters.slice(0, 8).map((cluster) => ({
-    image: { x: cluster.x, y: cluster.y },
-    r: radius,
-    score: cluster.n,
-    cueLikely: cluster.luma > 165,
-    luma: cluster.luma,
-  }));
+  return clusters.slice(0, 8).map((cluster) => {
+    const color = sampleAppearance(raster, cluster.x, cluster.y, radius * 0.55);
+    return {
+      image: { x: cluster.x, y: cluster.y },
+      r: radius,
+      score: cluster.n,
+      cueLikely: color.luma > 165 && color.sat < 0.28,
+      luma: color.luma,
+      appearance: color,
+    };
+  });
 }
 
 /** True when the point is at least `margin` pixels inside the quad. */
@@ -241,11 +259,21 @@ function quadInset(quad: readonly Vec2[], point: Vec2, margin: number): boolean 
   return pointInQuad(point, shrunk);
 }
 
-function sampleDisc(raster: Raster, cx: number, cy: number, rad: number): { luma: number; sat: number } {
+function looksLikeCloth(r: number, g: number, b: number): boolean {
+  return b > 115 && b > r + 24 && b > g + 6 && g > 48 && r < 165;
+}
+
+/** Mean color inside a disc, plus how much of that disc is the white of a cue ball or a stripe. */
+export function sampleAppearance(raster: Raster, cx: number, cy: number, rad: number, skipCloth = false): BallAppearance {
   let n = 0;
+  let white = 0;
   let rSum = 0;
   let gSum = 0;
   let bSum = 0;
+  let chromaN = 0;
+  let cr = 0;
+  let cg = 0;
+  let cb = 0;
   const r0 = Math.max(1, Math.round(rad));
   const x1 = Math.max(0, Math.floor(cx - r0));
   const x2 = Math.min(raster.width - 1, Math.ceil(cx + r0));
@@ -255,21 +283,42 @@ function sampleDisc(raster: Raster, cx: number, cy: number, rad: number): { luma
     for (let x = x1; x <= x2; x++) {
       if ((x - cx) ** 2 + (y - cy) ** 2 > r0 * r0) continue;
       const i = (y * raster.width + x) * 4;
-      rSum += raster.data[i];
-      gSum += raster.data[i + 1];
-      bSum += raster.data[i + 2];
+      const r = raster.data[i];
+      const g = raster.data[i + 1];
+      const b = raster.data[i + 2];
+      if (skipCloth && looksLikeCloth(r, g, b)) continue;
+      rSum += r;
+      gSum += g;
+      bSum += b;
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const sat = max < 1 ? 0 : (max - min) / max;
+      if (luma > 200 && sat < 0.22) white++;
+      if (sat > 0.34 && luma > 28 && luma < 230) {
+        const weight = sat * sat;
+        cr += r * weight;
+        cg += g * weight;
+        cb += b * weight;
+        chromaN += weight;
+      }
       n++;
     }
   }
-  if (!n) return { luma: 0, sat: 1 };
-  const r = rSum / n;
-  const g = gSum / n;
-  const b = bSum / n;
-  const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+  if (!n) return { r: 0, g: 0, b: 0, luma: 0, sat: 1, whiteFrac: 0, ink: 0 };
+  const whiteFrac = white / n;
+  const meanR = rSum / n;
+  const meanG = gSum / n;
+  const meanB = bSum / n;
+  const useChroma = chromaN >= 0.8 && whiteFrac < 0.62;
+  const r = useChroma ? cr / chromaN : meanR;
+  const g = useChroma ? cg / chromaN : meanG;
+  const b = useChroma ? cb / chromaN : meanB;
+  const luma = 0.299 * meanR + 0.587 * meanG + 0.114 * meanB;
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   const sat = max < 1 ? 0 : (max - min) / max;
-  return { luma, sat };
+  return { r, g, b, luma, sat, whiteFrac, ink: n };
 }
 
 function uniqueInts(values: number[]): number[] {
