@@ -988,7 +988,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       res.writeHead(302, { Location: SPONSORS[x[1]].url, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'origin' });
       return res.end();
     }
-    // billiardactiontime.com/jacksonville for Facebook posts about the Pro Billiard Series All Stars (Dec 14-20, 2026).
+    // billiardactiontime.com/jacksonville for Facebook posts about the Pro Billiard Series All Stars (Dec 15-20, 2026).
     if ((m === 'GET' || m === 'HEAD') && (p === '/jacksonville' || p === '/jacksonville/')) {
       res.writeHead(302, { Location: '/blog/pool-events-december-2026-sevilla-hanoi-jacksonville-how-to-watch?utm_source=facebook&utm_medium=social&utm_campaign=jacksonville#jacksonville-results', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
       return res.end();
