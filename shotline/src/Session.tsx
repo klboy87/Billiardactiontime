@@ -127,7 +127,7 @@ export function Session({
   const [detecting, setDetecting] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [recording, setRecording] = useState(false);
-  const [stageOnly, setStageOnly] = useState(false);
+  const [stageOnly, setStageOnly] = useState(() => new URLSearchParams(window.location.search).get("full") === "1");
   const [recordSeconds, setRecordSeconds] = useState(0);
   const canRecord =
     typeof MediaRecorder !== "undefined" &&
@@ -181,6 +181,7 @@ export function Session({
   const extrasRef = useRef(extras);
   extrasRef.current = extras;
   const detectedRef = useRef<Vec2[]>([]);
+  const obstacleScan = useRef(false);
   const pointerRef = useRef<PointerDrag | null>(null);
   const recordRef = useRef<{ rec: MediaRecorder; chunks: Blob[]; timer: number } | null>(null);
   const paintRef = useRef<() => void>(() => {});
@@ -325,6 +326,36 @@ export function Session({
     if (!kickSolutions.length) return null;
     return kickSolutions[Math.min(kickIndex, kickSolutions.length - 1)] ?? null;
   }, [mode, kickTable, kickManual, kickContact, kickSolutions, kickIndex, kickRails]);
+  useEffect(() => {
+    const zoom = Number(new URLSearchParams(window.location.search).get("zoom"));
+    if (!(zoom > 1) || !bank || !mapping) return;
+    let tries = 0;
+    let timer = 0;
+    const aim = () => {
+      const imageEl = imageRef.current;
+      const { cssW, cssH } = sizeRef.current;
+      tries += 1;
+      if (!imageEl?.naturalWidth || cssW < 20 || cssH < 20) {
+        if (tries < 40) timer = window.setTimeout(aim, 50);
+        return;
+      }
+      const cushion = bank.bounces[0]?.cushionContact ?? bank.contact;
+      const image = applyH(mapping.toImage, cushion);
+      if (!Number.isFinite(image.x)) return;
+      const srcW = imageEl.naturalWidth;
+      const srcH = imageEl.naturalHeight;
+      const base = fitContain(srcW, srcH, cssW, cssH);
+      const z = Math.max(1, Math.min(4, zoom));
+      zoomRef.current = z;
+      panRef.current = {
+        x: base.w * z * (0.5 - image.x / srcW),
+        y: base.h * z * (0.42 - image.y / srcH),
+      };
+    };
+    aim();
+    return () => window.clearTimeout(timer);
+  }, [bank, mapping, stageOnly, mediaReady]);
+
   const bankEmpty = useMemo(() => {
     const traveler = cueOnly ? cue : objectBall;
     if (!traveler) return cueOnly ? "Tap the cue ball, then a pocket." : "Tap the object ball, then a pocket.";
@@ -483,6 +514,24 @@ export function Session({
             setPocketId("left-side");
             setRailId("near");
             setTool("object");
+            setStepLocked(true);
+          } else if (layout === "bank-avoid") {
+            setTableSize("7");
+            setFilming("end");
+            setMode("bank");
+            setPocketId("far-left");
+            setRailId("auto");
+            setBankRails("min");
+            setTool("pocket");
+            setStepLocked(true);
+          } else if (layout === "bank-zoom") {
+            setTableSize("7");
+            setFilming("end");
+            setMode("bank");
+            setPocketId("far-right");
+            setRailId("left");
+            setBankRails(1);
+            setTool("pocket");
             setStepLocked(true);
           } else if (layout === "bank-near-right" || layout === "bank-add-rail") {
             setTableSize("7");
@@ -1427,11 +1476,42 @@ export function Session({
     setMode("straight");
     setCorners([]);
     cornersRef.current = [];
+    obstacleScan.current = false;
+    detectedRef.current = [];
     resetBalls();
     applyCapture(reduceCapture({ ...captureRef.current, phase: "still" }, { type: "retake" }));
     await clearCapture();
     if (source.kind === "kept") onRetake?.();
     else videoRef.current?.play().catch(() => {});
+  }
+
+  function readPlacedBalls(): Vec2[] {
+    const frame = cleanFrame();
+    const matrix = frameRef.current.toTable;
+    if (!frame || !matrix) return [];
+    const raster = canvasRaster(frame);
+    if (!raster) return [];
+    const { xIn, yIn } = frameRef.current;
+    const toImage = frameRef.current.toImage;
+    if (!toImage) return [];
+    const radius = ballRadiusPx(toImage, xIn, yIn);
+    const blobs = detectColorBalls(raster, cornersRef.current, radius);
+    const found = blobs.length >= 2 ? blobs : detectBalls(raster, cornersRef.current, radius);
+    const placed: Vec2[] = [];
+    const ranked = [...found].sort((a, b) => Number(b.cueLikely) - Number(a.cueLikely) || b.luma - a.luma);
+    for (const ball of ranked) {
+      const table = applyH(matrix, ball.image);
+      if (!Number.isFinite(table.x) || table.x < 0 || table.y < 0 || table.x > xIn || table.y > yIn) continue;
+      const next = clampToTable(table, xIn, yIn);
+      if (placed.some((other) => dist(other, next) < BALL_RADIUS_IN * 1.4)) continue;
+      placed.push(next);
+    }
+    return placed;
+  }
+
+  function keepChosen(placed: Vec2[]): Vec2[] {
+    const chosen = [cueRef.current, objectRef.current].filter((ball): ball is Vec2 => ball != null);
+    return placed.filter((ball) => chosen.every((other) => dist(ball, other) >= BALL_RADIUS_IN * 2));
   }
 
   async function onDetect() {
@@ -1443,38 +1523,14 @@ export function Session({
     setDetectNote("");
     await new Promise((resolve) => setTimeout(resolve, 40));
     try {
-      const frame = cleanFrame();
-      if (!frame) {
-        setDetectNote("The picture isn't ready yet.");
-        return;
-      }
-      const ctx = frame.getContext("2d", { willReadFrequently: true });
-      if (!ctx) return;
-      const pixels = ctx.getImageData(0, 0, frame.width, frame.height);
-      const raster: Raster = { width: frame.width, height: frame.height, data: pixels.data };
-      const radius = ballRadiusPx(mapping.toImage, view.xIn, view.yIn);
-      const blobs = detectColorBalls(raster, corners, radius);
-      const found = blobs.length >= 2 ? blobs : detectBalls(raster, corners, radius);
-      const placed: Vec2[] = [];
-      const seen: Vec2[] = [];
-      const ranked = [...found].sort((a, b) => Number(b.cueLikely) - Number(a.cueLikely) || b.luma - a.luma);
-      for (const ball of ranked) {
-        const table = applyH(mapping.toTable, ball.image);
-        if (!Number.isFinite(table.x) || table.x < 0 || table.y < 0 || table.x > view.xIn || table.y > view.yIn) {
-          continue;
-        }
-        const next = clampToTable(table, view.xIn, view.yIn);
-        if (seen.some((other) => dist(other, next) < BALL_RADIUS_IN * 1.4)) continue;
-        seen.push(next);
-        placed.push(next);
-      }
+      const placed = readPlacedBalls();
       if (placed.length === 0) {
         setDetectNote("Nothing round stood out. Tap the cue ball yourself.");
         return;
       }
       setCue(placed[0] ?? null);
       setObjectBall(placed[1] ?? null);
-      setExtras(placed.slice(2, 6));
+      setExtras(placed.slice(2, 8));
       detectedRef.current = placed;
       setPocketId("auto");
       setRailId("auto");
@@ -1489,6 +1545,28 @@ export function Session({
       setDetecting(false);
     }
   }
+
+  useEffect(() => {
+    if (!calibrated || editCorners || source.kind === "sample") return;
+    if (obstacleScan.current) return;
+    if (extrasRef.current.length > 0) {
+      obstacleScan.current = true;
+      return;
+    }
+    obstacleScan.current = true;
+    const placed = readPlacedBalls();
+    if (placed.length === 0) return;
+    detectedRef.current = placed;
+    const chosen = cueRef.current != null || objectRef.current != null;
+    if (!chosen) {
+      setCue(placed[0] ?? null);
+      setObjectBall(placed[1] ?? null);
+      setExtras(placed.slice(2, 8));
+      if (placed[1]) setTool("pocket");
+      return;
+    }
+    setExtras(keepChosen(placed).slice(0, 8));
+  }, [calibrated, editCorners, source.kind]);
 
   async function saveFrame() {
     const canvas = canvasRef.current;

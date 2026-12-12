@@ -4,6 +4,7 @@ import {
   TABLE_PRESETS,
   applyRail,
   cueAfterContact,
+  cushionContact,
   dailyPuzzle,
   decodeShotState,
   encodeShotState,
@@ -225,4 +226,44 @@ test('shot state round-trips through a URL and the daily puzzle is stable for a 
   assert.equal(loaded.table, a.table);
   assert.equal(loaded.balls.length, 1);
   assert.equal(loaded.pocket, a.pocket);
+});
+
+test('every rail bounce exports the ball center and the cushion contact', () => {
+  const table = TABLE_PRESETS['9ft'];
+  const { w, h, ballR } = table;
+  const shots = [
+    { origin: { x: 40, y: 20 }, dir: { x: -1, y: 0.12 }, edge: 'left', axis: 'x', cushion: 0, center: ballR },
+    { origin: { x: 40, y: 18 }, dir: { x: 1, y: 0.08 }, edge: 'right', axis: 'x', cushion: w, center: w - ballR },
+    { origin: { x: 30, y: 24 }, dir: { x: 0.04, y: -1 }, edge: 'bottom', axis: 'y', cushion: 0, center: ballR },
+    { origin: { x: 28, y: 22 }, dir: { x: -0.06, y: 1 }, edge: 'top', axis: 'y', cushion: h, center: h - ballR },
+  ];
+  for (const shot of shots) {
+    const hit = firstRailHit(shot.origin, shot.dir, table);
+    assert.ok(hit, shot.edge);
+    assert.equal(hit.edge, shot.edge);
+    const along = shot.axis === 'x' ? 'y' : 'x';
+    assert.equal(hit.cushionContact[shot.axis], shot.cushion);
+    assert.ok(Math.abs(hit.center[shot.axis] - shot.center) < 1e-9, shot.edge);
+    assert.equal(hit.center[along], hit.cushionContact[along]);
+    assert.ok(Math.abs(Math.hypot(hit.center.x - hit.cushionContact.x, hit.center.y - hit.cushionContact.y) - ballR) < 1e-9);
+    assert.deepEqual(cushionContact(hit.center, shot.edge, table), hit.cushionContact);
+  }
+
+  const rolled = rollPath({ x: 22, y: 16 }, { x: 1, y: 0.35 }, table, { maxDist: 220 });
+  assert.ok(rolled.bounces.length >= 2);
+  for (const bounce of rolled.bounces) {
+    const gap = Math.hypot(bounce.center.x - bounce.cushionContact.x, bounce.center.y - bounce.cushionContact.y);
+    assert.ok(Math.abs(gap - ballR) < 1e-6, bounce.edge);
+    const onNose =
+      bounce.cushionContact.x === 0 ||
+      bounce.cushionContact.x === w ||
+      bounce.cushionContact.y === 0 ||
+      bounce.cushionContact.y === h;
+    assert.equal(onNose, true, bounce.edge);
+    if (bounce.edge === 'left' || bounce.edge === 'right') {
+      assert.equal(bounce.center.y, bounce.cushionContact.y);
+    } else {
+      assert.equal(bounce.center.x, bounce.cushionContact.x);
+    }
+  }
 });
