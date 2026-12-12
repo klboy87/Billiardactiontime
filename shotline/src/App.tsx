@@ -10,7 +10,10 @@ type Screen =
   | { name: "session"; source: Source };
 
 export default function App() {
-  const demo = useMemo(() => new URLSearchParams(window.location.search).has("demo"), []);
+  const demo = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.has("demo") || params.has("s");
+  }, []);
   const [tableSize, setTableSize] = useState<TableSizeId>("9");
   const [screen, setScreen] = useState<Screen>(demo ? { name: "session", source: { kind: "sample" } } : { name: "home" });
   const [cameraError, setCameraError] = useState("");

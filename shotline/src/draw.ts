@@ -200,7 +200,9 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
           : shot.objectEnd;
       strokeWorld(ctx, project, smoothWorld("object", [scene.objectBall, objectStop]), objectColor, LINE_WIDTH, []);
     }
-    if (shot.cuePath.length > 1 && !shot.stopsAtContact) {
+    if (shot.stopsAtContact) {
+      ring(ctx, project, shot.ghost, BALL_RADIUS_IN * 1.15, SKY, 2.25);
+    } else if (shot.cuePath.length > 1) {
       const cueColor = shot.scratches ? SCRATCH : SKY;
       strokeWorld(ctx, project, smoothWorld("cue-path", shot.cuePath), cueColor, 2.75, [9, 8]);
     }
@@ -386,7 +388,7 @@ export function drawLoupe(ctx: CanvasRenderingContext2D, finger: Vec2, viewW: nu
   const radius = 56;
   const zoom = 2.2;
   const cx = Math.max(radius + 8, Math.min(viewW - radius - 8, finger.x));
-  const cy = Math.max(radius + 8, finger.y - 86);
+  const cy = Math.max(radius + 8, Math.min(viewH - radius - 8, finger.y - 86));
   const dpr = ctx.getTransform().a || 1;
   const source = (radius * 2) / zoom;
   ctx.save();

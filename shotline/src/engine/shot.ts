@@ -1,5 +1,6 @@
+import { ghostPoint, pocketMouth, rollPath, traceAim } from "shot-engine";
 import { contactPoint, shaftTip } from "./shaft.ts";
-import { BALL_DIAMETER_IN, BALL_RADIUS_IN, NOSE_FROM_POCKET_IN, ballCenterLimits, type Pocket } from "./table.ts";
+import { BALL_DIAMETER_IN, BALL_RADIUS_IN, NOSE_FROM_POCKET_IN, type Pocket } from "./table.ts";
 import {
   add,
   closestPointOnSegment,
@@ -54,8 +55,7 @@ export type CutInfo = {
 };
 
 export function ghostBall(object: Vec2, aim: Vec2, diameter = BALL_DIAMETER_IN): Vec2 {
-  const u = normalize(sub(aim, object));
-  return sub(object, scale(u, diameter));
+  return ghostPoint(object, aim, diameter);
 }
 
 export function ballFraction(cutDeg: number): number {
@@ -199,48 +199,120 @@ export function traceCuePath(
   let scratchPocketId: string | undefined;
   let stoppedByBall: Vec2 | undefined;
 
-  for (let bounce = 0; bounce < 8 && remaining > 0.2; bounce++) {
-    const rail = nextRail(pos, dir, xIn, yIn);
-    const ballHit = nextObstacle(pos, dir, obstacles, remaining);
-    const railT = rail ? rail.t : Infinity;
-
-    if (ballHit && ballHit.t < railT && ballHit.t <= remaining) {
-      pos = add(pos, scale(dir, ballHit.t));
-      points.push(pos);
-      stoppedByBall = ballHit.ball;
-      remaining = 0;
-      break;
-    }
-
-    if (!rail || rail.t > remaining) {
-      pos = add(pos, scale(dir, remaining));
-      points.push(pos);
-      remaining = 0;
-      break;
-    }
-
-    const pocketId = pocketAtRail(rail, pockets);
-    if (pocketId) {
-      const travel = Math.min(rail.t, remaining);
-      pos = add(pos, scale(dir, travel));
-      points.push(pos);
-      scratches = true;
-      scratchPocketId = pocketId;
-      break;
-    }
-
-    const travel = Math.min(rail.t, remaining);
-    pos = add(pos, scale(dir, travel));
-    points.push(pos);
-    remaining -= travel;
-    if (remaining <= 0.2) break;
-    dir = reflect(dir, rail.normal, sideSpin);
-    pos = add(pos, scale(dir, 0.06));
+  const frame = viewFrame(xIn, yIn);
+  const rolled = rollPath(frame.toE(pos), frame.toDir(dir), frame.table, {
+    maxDist: remaining,
+    english: sideSpin,
+    obstacles: obstacles.map((ball) => frame.toE(ball)),
+  });
+  for (let i = 1; i < rolled.points.length; i++) points.push(frame.fromE(rolled.points[i]));
+  if (rolled.pocketIndex != null) {
+    scratches = true;
+    scratchPocketId = pocketIdFor(rolled.pocketIndex, frame, pockets);
   }
+  if (rolled.blockedBy != null) stoppedByBall = obstacles[rolled.blockedBy];
 
   let distanceIn = 0;
   for (let i = 1; i < points.length; i++) distanceIn += dist(points[i], points[i - 1]);
   return { points, distanceIn, scratches, scratchPocketId, stoppedByBall };
+}
+
+type ViewFrame = {
+  table: { w: number; h: number; ballR: number; cornerPocketR: number; sidePocketR: number };
+  toE: (p: Vec2) => Vec2;
+  fromE: (p: Vec2) => Vec2;
+  toDir: (d: Vec2) => Vec2;
+};
+
+/**
+ * Shot Line measures from pocket center to pocket center. The shared engine's
+ * playing surface starts at the rubber nose, and its long rails run along y = 0.
+ */
+function viewFrame(xIn: number, yIn: number): ViewFrame {
+  const nose = NOSE_FROM_POCKET_IN;
+  const clothW = Math.max(1, xIn - 2 * nose);
+  const clothH = Math.max(1, yIn - 2 * nose);
+  const portrait = clothH > clothW;
+  return {
+    table: {
+      w: portrait ? clothH : clothW,
+      h: portrait ? clothW : clothH,
+      ballR: BALL_RADIUS_IN,
+      cornerPocketR: 2.4,
+      sidePocketR: 2.1,
+    },
+    toE(p) {
+      const cloth = { x: p.x - nose, y: p.y - nose };
+      return portrait ? { x: cloth.y, y: cloth.x } : cloth;
+    },
+    fromE(p) {
+      const cloth = portrait ? { x: p.y, y: p.x } : p;
+      return { x: cloth.x + nose, y: cloth.y + nose };
+    },
+    toDir(d) {
+      return portrait ? { x: d.y, y: d.x } : { x: d.x, y: d.y };
+    },
+  };
+}
+
+function pocketIdFor(index: number, frame: ViewFrame, pockets: readonly Pocket[]): string | undefined {
+  const at = frame.fromE(pocketMouth(frame.table, index));
+  let best: Pocket | undefined;
+  let bestD = Infinity;
+  for (const pocket of pockets) {
+    const d = dist(pocket.aim, at);
+    if (d < bestD) {
+      bestD = d;
+      best = pocket;
+    }
+  }
+  return best && bestD < 8 ? best.id : undefined;
+}
+
+/** Cue-ball path after contact, from the shared engine (stun, follow, and draw). */
+export function engineCueTrace(input: {
+  cue: Vec2;
+  object: Vec2;
+  aimAt: Vec2;
+  extras: readonly Vec2[];
+  xIn: number;
+  yIn: number;
+  pockets: readonly Pocket[];
+  speed: Speed;
+  spin: Spin;
+  maxDist?: number;
+}): TraceResult & { cueStops: boolean } {
+  const frame = viewFrame(input.xIn, input.yIn);
+  const cue = frame.toE(input.cue);
+  const object = frame.toE(input.object);
+  const aimAt = frame.toE(input.aimAt);
+  const ghost = ghostPoint(object, aimAt, BALL_DIAMETER_IN);
+  const aim = Math.atan2(ghost.y - cue.y, ghost.x - cue.x);
+  const traced = traceAim({
+    table: frame.table,
+    cue,
+    balls: [object, ...input.extras.map((ball) => frame.toE(ball))],
+    objectIndex: 0,
+    aim,
+    spin: Math.max(-1, Math.min(1, input.spin.y)),
+    speed: SPEED_MPS[input.speed] / 0.0254,
+    english: input.spin.x,
+    maxDist: input.maxDist,
+  });
+  const points = traced.cuePath.map((point) => frame.fromE(point));
+  let distanceIn = 0;
+  for (let i = 1; i < points.length; i++) distanceIn += dist(points[i], points[i - 1]);
+  const stoppedByBall =
+    traced.cueBlockedBy != null && traced.cueBlockedBy > 0 ? input.extras[traced.cueBlockedBy - 1] : undefined;
+  return {
+    points,
+    distanceIn,
+    scratches: traced.scratched,
+    scratchPocketId:
+      traced.scratchPocketIndex == null ? undefined : pocketIdFor(traced.scratchPocketIndex, frame, input.pockets),
+    stoppedByBall,
+    cueStops: traced.cueStops,
+  };
 }
 
 export function directionEntersPocket(object: Vec2, dir: Vec2, pocket: Pocket): boolean {
@@ -376,20 +448,29 @@ export function solveShot(input: ShotInput): ShotRead {
   const toleranceDeg = enters ? Math.min(maxAimError(makes, 1), maxAimError(makes, -1)) : 0;
   const difficulty = difficultyFor(toleranceDeg);
 
-  const depart = departureDirection(info.v, info.u, spin.y, spin.x, speed);
-  const stopsAtContact = !depart;
-  const budgetIn = depart ? cueRollIn(info.v, info.u, spin.y, speed) : 0;
-
   let cuePath: Vec2[] = [ghost];
   let cueDistanceIn = 0;
   let scratches = false;
   let scratchPocketId: string | undefined;
-  if (depart && !ghostOffTable && !overlapping) {
-    const traced = traceCuePath(ghost, depart, budgetIn, xIn, yIn, pockets, extras, spin.x);
+  let stopsAtContact = true;
+  if (!ghostOffTable && !overlapping) {
+    const traced = engineCueTrace({
+      cue,
+      object,
+      aimAt: aim,
+      extras,
+      xIn,
+      yIn,
+      pockets,
+      speed,
+      spin,
+      maxDist: cueRollIn(info.v, info.u, spin.y, speed),
+    });
     cuePath = traced.points;
     cueDistanceIn = traced.distanceIn;
     scratches = traced.scratches;
     scratchPocketId = traced.scratchPocketId;
+    stopsAtContact = traced.cueStops;
     if (traced.stoppedByBall && !blocked) {
       blocked = { at: traced.stoppedByBall, phase: "cue" };
     }
@@ -619,68 +700,6 @@ function rayBoxExit(origin: Vec2, dirIn: Vec2, xIn: number, yIn: number): Vec2 |
   if (d.y > 0) consider((yIn - origin.y) / d.y);
   if (!Number.isFinite(best)) return null;
   return add(origin, scale(d, best));
-}
-
-type RailHit = { t: number; point: Vec2; normal: Vec2; edge: "left" | "right" | "near" | "far" };
-
-function nextRail(pos: Vec2, dir: Vec2, xIn: number, yIn: number): RailHit | null {
-  const box = ballCenterLimits(xIn, yIn);
-  const minX = box.minX;
-  const maxX = box.maxX;
-  const minY = box.minY;
-  const maxY = box.maxY;
-  let best: RailHit | null = null;
-  const consider = (t: number, normal: Vec2, edge: RailHit["edge"]) => {
-    if (t < 0.05) return;
-    const point = add(pos, scale(dir, t));
-    if (edge === "left" || edge === "right") {
-      if (point.y < minY - 0.2 || point.y > maxY + 0.2) return;
-    } else if (point.x < minX - 0.2 || point.x > maxX + 0.2) return;
-    if (!best || t < best.t) best = { t, point, normal, edge };
-  };
-  if (dir.x < -1e-8) consider((minX - pos.x) / dir.x, { x: 1, y: 0 }, "left");
-  if (dir.x > 1e-8) consider((maxX - pos.x) / dir.x, { x: -1, y: 0 }, "right");
-  if (dir.y < -1e-8) consider((minY - pos.y) / dir.y, { x: 0, y: 1 }, "near");
-  if (dir.y > 1e-8) consider((maxY - pos.y) / dir.y, { x: 0, y: -1 }, "far");
-  return best;
-}
-
-function nextObstacle(
-  pos: Vec2,
-  dir: Vec2,
-  obstacles: readonly Vec2[],
-  maxT: number,
-): { t: number; ball: Vec2 } | null {
-  let best: { t: number; ball: Vec2 } | null = null;
-  for (const ball of obstacles) {
-    const t = rayHitCircle(pos, dir, ball, BALL_DIAMETER_IN);
-    if (t == null || t > maxT) continue;
-    if (!best || t < best.t) best = { t, ball };
-  }
-  return best;
-}
-
-function pocketAtRail(hit: RailHit, pockets: readonly Pocket[]): string | null {
-  const point = {
-    x: hit.edge === "left" ? hit.point.x - NOSE_FROM_POCKET_IN : hit.edge === "right" ? hit.point.x + NOSE_FROM_POCKET_IN : hit.point.x,
-    y: hit.edge === "near" ? hit.point.y - NOSE_FROM_POCKET_IN : hit.edge === "far" ? hit.point.y + NOSE_FROM_POCKET_IN : hit.point.y,
-  };
-  let best: { id: string; d: number } | null = null;
-  for (const pocket of pockets) {
-    const d = dist(point, pocket.aim);
-    const limit = pocket.kind === "corner" ? 3.15 : 3.05;
-    if (d < limit && (!best || d < best.d)) best = { id: pocket.id, d };
-  }
-  return best?.id ?? null;
-}
-
-function reflect(dir: Vec2, normal: Vec2, sideSpin: number): Vec2 {
-  const n = normalize(normal);
-  const d = dot(dir, n);
-  const bounced = sub(dir, scale(n, 2 * d));
-  const tangent = { x: -n.y, y: n.x };
-  const kick = clamp11(sideSpin) * 0.42;
-  return normalize(add(bounced, scale(tangent, kick)));
 }
 
 /** First positive intersection of a ray with a circle. Radius is for the center path. */

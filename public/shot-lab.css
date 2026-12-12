@@ -1,0 +1,152 @@
+/* Shot Lab is a dark, phone-first tool. The site header stays; the rest of the chrome steps aside. */
+body:has(.shotlab) { background: #07111f; }
+body:has(.shotlab) .subtop,
+body:has(.shotlab) footer,
+body:has(.shotlab) .ftr,
+body:has(.shotlab) .support-strip,
+body:has(.shotlab) .spn,
+body:has(.shotlab) .spn-adv,
+body:has(.shotlab) nav.seo-nav { display: none !important; }
+body:has(.shotlab) .page.seo { padding: 8px 10px 16px; }
+
+.shotlab {
+  --sl-bg: #07111f;
+  --sl-card: #0e2033;
+  --sl-text: #e8eef7;
+  --sl-muted: #9bacc2;
+  --sl-line: #1f3856;
+  --sl-gold: #f0c14d;
+  --sl-sky: #8fd0ff;
+  --sl-green: #148a38;
+  color: var(--sl-text);
+  background: var(--sl-bg);
+  border: 1px solid var(--sl-line);
+  border-radius: 16px;
+  padding: 10px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.shotlab h1 {
+  font-family: var(--display);
+  font-size: 28px;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  margin: 0;
+}
+.sl-top, .sl-row, .sl-spin, .sl-fine, .sl-power {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sl-top { justify-content: space-between; }
+.sl-tabs, .sl-sizes { display: flex; gap: 6px; }
+.shotlab button, .shotlab label.sl-check {
+  font: 700 14px/1.1 var(--body);
+  color: var(--sl-text);
+  background: var(--sl-card);
+  border: 1px solid var(--sl-line);
+  border-radius: 999px;
+  min-height: 36px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.shotlab button[aria-pressed="true"], .shotlab .primary {
+  background: var(--sl-green);
+  border-color: var(--sl-green);
+  color: #fff;
+}
+.shotlab .primary { min-height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 700; }
+.sl-read {
+  margin: 0;
+  flex: 0 0 auto;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.sl-read[data-warn="scratch"] { color: #ff8b96; }
+.sl-stage {
+  position: relative;
+  height: 196px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #07140f;
+}
+.sl-stage canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+.sl-spin { align-items: stretch; }
+.sl-spin-btns { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.sl-spin-btns button { width: 100%; min-height: 32px; }
+.sl-pad {
+  width: 64px;
+  height: 108px;
+  flex: none;
+  position: relative;
+  border-radius: 36px;
+  border: 1px solid var(--sl-line);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255,255,255,.08), transparent 42%),
+    #0b1b30;
+  touch-action: none;
+}
+.sl-pad i {
+  position: absolute;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: var(--sl-gold);
+  border: 2px solid #1a1406;
+  pointer-events: none;
+}
+.sl-power { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: 13px; font-weight: 700; }
+.sl-power input, .sl-fine input[type="range"] {
+  width: 100%;
+  min-height: 28px;
+  accent-color: var(--sl-green);
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.sl-fine { display: grid; grid-template-columns: auto 1fr auto auto; gap: 6px; align-items: center; }
+.sl-fine button { min-width: 52px; padding: 8px 8px; }
+.sl-fine output { min-width: 52px; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sl-check { display: flex; align-items: center; gap: 8px; margin: 0; }
+.sl-check input { width: auto; min-height: 0; }
+.sl-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sl-actions .primary { grid-column: 1 / -1; }
+.sl-note { margin: 0; min-height: 1.2em; color: var(--sl-muted); font-size: 13px; }
+.sl-about { margin-top: 14px; }
+.sl-about h2 { font-size: 28px; }
+.sl-export {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(4, 8, 14, .82);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.sl-export.open { display: flex; }
+.sl-export figure {
+  margin: 0;
+  width: min(100%, 420px);
+  background: #0e2033;
+  border-radius: 16px;
+  padding: 10px;
+  border: 1px solid #1f3856;
+}
+.sl-export img { width: 100%; height: auto; border-radius: 10px; display: block; background: #07111f; }
+.sl-export figcaption { margin: 8px 2px; font-size: 13px; color: #9bacc2; }
+.sl-export .sl-actions { margin-top: 8px; }
+
+@media (max-width: 420px) {
+  .shotlab h1 { font-size: 24px; }
+  .sl-stage { height: 188px; }
+}
