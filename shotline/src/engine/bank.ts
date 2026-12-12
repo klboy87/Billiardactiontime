@@ -1,6 +1,9 @@
 import {
   BALL_DIAMETER_IN,
   BALL_RADIUS_IN,
+  ballCenterLimits,
+  jawOnBallPath,
+  NOSE_FROM_POCKET_IN,
   type Pocket,
 } from "./table.ts";
 import {
@@ -17,6 +20,7 @@ import {
 } from "./shot.ts";
 import {
   add,
+  cross,
   dist,
   dot,
   len,
@@ -238,7 +242,12 @@ export function evaluateRail(
   const gap = dot(sub(input.object, line.origin), line.normal);
   if (gap < 0.6) return { ok: false, reason: "too-close" };
 
-  const mirror = reflectAcross(input.pocket.aim, line);
+  const box = ballCenterLimits(input.xIn, input.yIn);
+  const entry = {
+    x: Math.min(box.maxX, Math.max(box.minX, input.pocket.aim.x)),
+    y: Math.min(box.maxY, Math.max(box.minY, input.pocket.aim.y)),
+  };
+  const mirror = reflectAcross(entry, line);
   const across = sub(mirror, input.object);
   const denom = dot(across, line.normal);
   if (Math.abs(denom) < 1e-8) return { ok: false, reason: "no-crossing" };
@@ -264,7 +273,7 @@ export function evaluateRail(
   if (line.axis === "y" && Math.abs(contact.y - line.at) > 0.05) return { ok: false, reason: "no-crossing" };
 
   const inDir = normalize(sub(contact, input.object));
-  const toPocket = sub(input.pocket.aim, contact);
+  const toPocket = sub(entry, contact);
   if (len(inDir) < 0.5 || len(toPocket) < 0.4) return { ok: false, reason: "too-close" };
   const outDir = normalize(toPocket);
   const contactDist = dist(input.object, contact);
@@ -277,7 +286,11 @@ export function evaluateRail(
     return { ok: false, reason: "pocket" };
   }
   // A shallow corner entry still goes in if the center clears most of the mouth.
-  if (rayWindowT(contact, outDir, input.pocket.jawA, input.pocket.jawB, BALL_RADIUS_IN * 0.4) == null) {
+  const mouthA = jawOnBallPath(input.pocket.jawA, input.xIn, input.yIn);
+  const mouthB = jawOnBallPath(input.pocket.jawB, input.xIn, input.yIn);
+  const throughMouth = rayWindowT(contact, outDir, mouthA, mouthB, BALL_RADIUS_IN * 0.6) != null;
+  const towardEntry = dot(sub(entry, contact), outDir) > 0.3 && Math.abs(cross(outDir, sub(entry, contact))) < 0.55;
+  if (!throughMouth && !towardEntry) {
     return { ok: false, reason: "misses" };
   }
   if (crossesPocket(contact, outDir, dist(contact, input.pocket.aim), input.pockets, input.pocket.id)) {
@@ -294,7 +307,7 @@ export function evaluateRail(
   const offRailDeg = clampAngle(intoRailDeg - correction);
   const diamonds = diamondCount(line.id, contact, input.xIn, input.yIn);
   const unit = Math.max(input.xIn, input.yIn) / 8;
-  const pocketAlong = line.axis === "x" ? input.pocket.aim.y : input.pocket.aim.x;
+  const pocketAlong = line.axis === "x" ? entry.y : entry.x;
   const diamondsFromPocket = Math.abs(along - pocketAlong) / unit;
   const correctedEnd =
     Math.abs(correction) < 0.2 ? null : correctedLeave(contact, outDir, line.normal, offRailDeg, input.xIn, input.yIn);
@@ -487,7 +500,7 @@ function crossesPocket(
 ): boolean {
   for (const pocket of pockets) {
     if (pocket.id === ignoreId) continue;
-    const t = rayWindowT(origin, dir, pocket.jawA, pocket.jawB, BALL_RADIUS_IN);
+    const t = rayWindowT(origin, dir, pocket.jawA, pocket.jawB, NOSE_FROM_POCKET_IN + BALL_RADIUS_IN);
     if (t != null && t < maxT - 0.2) return true;
   }
   return false;
@@ -534,10 +547,11 @@ export function leaveDirection(naturalOut: Vec2, inwardNormal: Vec2, offDeg: num
 function rayInsetExit(origin: Vec2, dirIn: Vec2, xIn: number, yIn: number): Vec2 | null {
   const d = normalize(dirIn);
   if (len(d) < 0.5) return null;
-  const minX = BALL_RADIUS_IN;
-  const maxX = xIn - BALL_RADIUS_IN;
-  const minY = BALL_RADIUS_IN;
-  const maxY = yIn - BALL_RADIUS_IN;
+  const box = ballCenterLimits(xIn, yIn);
+  const minX = box.minX;
+  const maxX = box.maxX;
+  const minY = box.minY;
+  const maxY = box.maxY;
   let best = Infinity;
   const consider = (t: number) => {
     if (t > 0.4 && t < best) best = t;
@@ -551,12 +565,12 @@ function rayInsetExit(origin: Vec2, dirIn: Vec2, xIn: number, yIn: number): Vec2
 }
 
 function rails(xIn: number, yIn: number, pockets: readonly Pocket[]): RailLine[] {
-  const r = BALL_RADIUS_IN;
+  const box = ballCenterLimits(xIn, yIn);
   return [
-    rail("near", "Near rail", "y", r, { x: 0, y: 1 }, [r, xIn - r], pockets, xIn, yIn),
-    rail("right", "Right rail", "x", xIn - r, { x: -1, y: 0 }, [r, yIn - r], pockets, xIn, yIn),
-    rail("far", "Far rail", "y", yIn - r, { x: 0, y: -1 }, [r, xIn - r], pockets, xIn, yIn),
-    rail("left", "Left rail", "x", r, { x: 1, y: 0 }, [r, yIn - r], pockets, xIn, yIn),
+    rail("near", "Near rail", "y", box.minY, { x: 0, y: 1 }, [box.minX, box.maxX], pockets, xIn, yIn),
+    rail("right", "Right rail", "x", box.maxX, { x: -1, y: 0 }, [box.minY, box.maxY], pockets, xIn, yIn),
+    rail("far", "Far rail", "y", box.maxY, { x: 0, y: -1 }, [box.minX, box.maxX], pockets, xIn, yIn),
+    rail("left", "Left rail", "x", box.minX, { x: 1, y: 0 }, [box.minY, box.maxY], pockets, xIn, yIn),
   ];
 }
 

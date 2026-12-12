@@ -74,46 +74,41 @@ export function followTable(
   return { corners, score, lost: false };
 }
 
-/** Best-effort pocket corners on blue or green cloth. Null when the picture isn't a clear table. */
+/**
+ * Pocket corners on blue or green cloth.
+ * The playing-surface edge is the cushion nose (a short brightness step), not the
+ * bright middle of the bed and not the outer cushion. Four nose lines meet in the
+ * pocket openings. Null when that frame is not confident.
+ */
 export function detectClothQuad(raster: Raster): Vec2[] | null {
-  const maxSide = 280;
+  const maxSide = 720;
   const scale = Math.min(1, maxSide / Math.max(raster.width, raster.height));
   const w = Math.max(24, Math.round(raster.width * scale));
   const h = Math.max(24, Math.round(raster.height * scale));
-  const mask = new Uint8Array(w * h);
-  let count = 0;
+  const rgb = new Uint8Array(w * h * 3);
   for (let y = 0; y < h; y++) {
     const sy = Math.min(raster.height - 1, Math.round(y / scale));
     for (let x = 0; x < w; x++) {
       const sx = Math.min(raster.width - 1, Math.round(x / scale));
       const i = (sy * raster.width + sx) * 4;
-      if (!blueCloth(raster.data[i], raster.data[i + 1], raster.data[i + 2])) continue;
-      mask[y * w + x] = 1;
-      count++;
+      const o = (y * w + x) * 3;
+      rgb[o] = raster.data[i];
+      rgb[o + 1] = raster.data[i + 1];
+      rgb[o + 2] = raster.data[i + 2];
     }
   }
-  const fraction = count / (w * h);
-  if (fraction < 0.08 || fraction > 0.78) return null;
-  const pts: Vec2[] = [];
-  const step = Math.max(1, Math.round(Math.min(w, h) / 80));
-  for (let y = 0; y < h; y += step) {
-    for (let x = 0; x < w; x += step) {
-      if (mask[y * w + x]) pts.push({ x, y });
-    }
-  }
-  const component = largestComponent(mask, w);
-  const kept: Vec2[] = [];
-  for (const point of pts) {
-    if (component[Math.round(point.y) * w + Math.round(point.x)]) kept.push(point);
-  }
-  const hull = convexHull(kept.length > 20 ? kept : pts);
-  const quad = simplifyQuad(hull);
+  const bed = estimateBed(rgb, w, h);
+  if (!bed) return null;
+  const mask = clothFamily(rgb, w, h, bed);
+  if (!mask) return null;
+  const noses = trimNoseOutliers(nosePoints(rgb, mask, w, h));
+  if (noses.length < 48) return null;
+  const quad = noseQuad(noses);
   if (!quad) return null;
-  const full = orderPocketCorners(quad.map((point) => ({ x: point.x / scale, y: point.y / scale })));
-  const extended = extendCornersToPockets(raster, full);
-  const chosen = tableQuadIssue(extended) === "" ? extended : full;
-  if (tableQuadIssue(chosen) !== "") return null;
-  return chosen;
+  const snapped = nudgeIntoPockets(rgb, w, h, quad);
+  const full = orderPocketCorners(snapped.map((point) => ({ x: point.x / scale, y: point.y / scale })));
+  if (tableQuadIssue(full) !== "") return null;
+  return full;
 }
 
 /** Near-left, near-right, far-right, far-left. The near rail is the low edge of the picture. */
@@ -359,34 +354,290 @@ function quadArea(points: readonly Vec2[]): number {
   return Math.abs(area) / 2;
 }
 
-/** Walk out from each cloth corner into the dark pocket hole and sit on the darkest pixel. */
-function extendCornersToPockets(raster: Raster, corners: readonly Vec2[]): Vec2[] {
-  const center = centroid(corners);
-  return corners.map((corner) => {
-    const dx = corner.x - center.x;
-    const dy = corner.y - center.y;
-    const span = Math.hypot(dx, dy) || 1;
-    const ux = dx / span;
-    const uy = dy / span;
-    const limit = Math.min(raster.width, raster.height) * 0.16;
-    let best = corner;
-    let darkest = 255;
-    let leftCloth = false;
-    for (let t = 0; t < limit; t += 1.4) {
-      const x = corner.x + ux * t;
-      const y = corner.y + uy * t;
-      if (x < 1 || y < 1 || x >= raster.width - 2 || y >= raster.height - 2) break;
-      const sample = pixel(raster, x, y);
-      const luma = (sample.r + sample.g + sample.b) / 3;
-      if (blueCloth(sample.r, sample.g, sample.b)) continue;
-      leftCloth = true;
-      if (luma < darkest) {
-        darkest = luma;
-        best = { x, y };
-      }
-      if (darkest < 50 && luma > darkest + 40 && t > 8) break;
+function estimateBed(rgb: Uint8Array, w: number, h: number): { r: number; g: number; b: number } | null {
+  const samples: { m: number; r: number; g: number; b: number }[] = [];
+  const x0 = Math.floor(w * 0.3);
+  const x1 = Math.floor(w * 0.7);
+  const y0 = Math.floor(h * 0.34);
+  const y1 = Math.floor(h * 0.66);
+  for (let y = y0; y < y1; y += 2) {
+    for (let x = x0; x < x1; x += 2) {
+      const i = (y * w + x) * 3;
+      const r = rgb[i];
+      const g = rgb[i + 1];
+      const b = rgb[i + 2];
+      const c = chromaOf(r, g, b);
+      if (c.n < 22) continue;
+      if (b > r + 12 || g > r + 18) samples.push({ m: c.m, r, g, b });
     }
-    return leftCloth && darkest < 90 ? best : corner;
+  }
+  if (samples.length < 30) return null;
+  samples.sort((a, b) => b.m - a.m);
+  const top = samples.slice(0, Math.max(40, Math.floor(samples.length / 5)));
+  const n = top.length;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  for (const sample of top) {
+    r += sample.r;
+    g += sample.g;
+    b += sample.b;
+  }
+  return { r: r / n, g: g / n, b: b / n };
+}
+
+function chromaOf(r: number, g: number, b: number): { x: number; y: number; z: number; m: number; n: number } {
+  const m = (r + g + b) / 3;
+  const x = r - m;
+  const y = g - m;
+  const z = b - m;
+  return { x, y, z, m, n: Math.hypot(x, y, z) };
+}
+
+/** Largest region whose hue matches the bed, including the darker cushion cloth. */
+function clothFamily(rgb: Uint8Array, w: number, h: number, bed: { r: number; g: number; b: number }): Uint8Array | null {
+  const hue = chromaOf(bed.r, bed.g, bed.b);
+  if (hue.n < 16) return null;
+  const mask = new Uint8Array(w * h);
+  let count = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 3;
+      const c = chromaOf(rgb[i], rgb[i + 1], rgb[i + 2]);
+      if (c.n < 12 || c.m < 18 || c.m > 250) continue;
+      const dot = (c.x * hue.x + c.y * hue.y + c.z * hue.z) / (c.n * hue.n);
+      if (dot < 0.86) continue;
+      mask[y * w + x] = 1;
+      count++;
+    }
+  }
+  if (count < w * h * 0.04 || count > w * h * 0.82) return null;
+  const kept = largestComponent(mask, w);
+  let keptCount = 0;
+  for (const value of kept) keptCount += value;
+  if (keptCount < w * h * 0.03) return null;
+  return kept;
+}
+
+function clothAt(mask: Uint8Array, w: number, h: number, x: number, y: number): boolean {
+  if (x < 0 || y < 0 || x >= w || y >= h) return false;
+  return mask[y * w + x] === 1;
+}
+
+/** A gap is a ball when it is not wood and not a black pocket, and cloth resumes. */
+function ballGap(rgb: Uint8Array, w: number, h: number, x: number, y: number): boolean {
+  if (x < 0 || y < 0 || x >= w || y >= h) return false;
+  const i = (y * w + x) * 3;
+  const r = rgb[i];
+  const g = rgb[i + 1];
+  const b = rgb[i + 2];
+  const m = (r + g + b) / 3;
+  const wood = r > g + 6 && r > b + 6 && m < 170;
+  return !wood && m >= 22;
+}
+
+/**
+ * One point per ray on the cushion nose. A short darker band outside a brightness
+ * step is the cushion; a slow vignette keeps the outer cloth pixel.
+ */
+function nosePoints(rgb: Uint8Array, mask: Uint8Array, w: number, h: number): Vec2[] {
+  let sx = 0;
+  let sy = 0;
+  let n = 0;
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i]) continue;
+    sx += i % w;
+    sy += Math.floor(i / w);
+    n++;
+  }
+  if (n < 80) return [];
+  const cx = sx / n;
+  const cy = sy / n;
+  const noses: Vec2[] = [];
+  const rays = 360;
+  for (let k = 0; k < rays; k++) {
+    const ang = (k / rays) * Math.PI * 2;
+    const ux = Math.cos(ang);
+    const uy = Math.sin(ang);
+    const samples: { x: number; y: number; luma: number }[] = [];
+    let t = 0;
+    const limit = Math.hypot(w, h);
+    while (t < limit) {
+      const x = Math.round(cx + ux * t);
+      const y = Math.round(cy + uy * t);
+      if (x < 0 || y < 0 || x >= w || y >= h) break;
+      if (!mask[y * w + x]) {
+        let resume = -1;
+        let wood = false;
+        for (let gap = 1; gap <= 26; gap++) {
+          const x2 = Math.round(cx + ux * (t + gap));
+          const y2 = Math.round(cy + uy * (t + gap));
+          if (!ballGap(rgb, w, h, x2, y2)) {
+            wood = true;
+            break;
+          }
+          if (clothAt(mask, w, h, x2, y2)) {
+            resume = t + gap;
+            break;
+          }
+        }
+        if (resume > 0 && !wood) {
+          t = resume;
+          continue;
+        }
+        break;
+      }
+      const i = (y * w + x) * 3;
+      samples.push({ x, y, luma: (rgb[i] + rgb[i + 1] + rgb[i + 2]) / 3 });
+      t += 1;
+    }
+    if (samples.length < 12) continue;
+    let nose = samples[samples.length - 1];
+    const start = Math.floor(samples.length * 0.55);
+    let bestDrop = 0;
+    let bestAt = -1;
+    for (let i = start; i < samples.length - 4; i++) {
+      const before = samples[i].luma;
+      let after = 0;
+      for (let j = 1; j <= 4; j++) after += samples[i + j].luma;
+      after /= 4;
+      const drop = before - after;
+      const tailCount = samples.length - i - 1;
+      let tail = 0;
+      for (let j = i + 1; j < samples.length; j++) tail += samples[j].luma;
+      tail /= tailCount;
+      if (drop > 8 && tail < before - 5 && tailCount >= 3 && tailCount <= samples.length * 0.28 && drop > bestDrop) {
+        bestDrop = drop;
+        bestAt = i;
+      }
+    }
+    if (bestAt >= 0) nose = samples[bestAt];
+    noses.push({ x: nose.x, y: nose.y });
+  }
+  return noses;
+}
+
+function noseQuad(noses: readonly Vec2[]): Vec2[] | null {
+  const hull = convexHull(noses.map((point) => ({ x: point.x, y: point.y })));
+  const quad = simplifyQuad(hull);
+  if (!quad) return null;
+  const center = centroid(quad);
+  const lines: { x: number; y: number; dx: number; dy: number }[] = [];
+  for (let i = 0; i < 4; i++) {
+    const line = railLine(noses, quad[i], quad[(i + 1) % 4], center);
+    if (!line) return null;
+    lines.push(line);
+  }
+  const corners: Vec2[] = [];
+  for (let i = 0; i < 4; i++) {
+    const hit = intersectLines(lines[i], lines[(i + 1) % 4]);
+    if (!hit) return null;
+    corners.push(hit);
+  }
+  return corners;
+}
+
+function railLine(
+  points: readonly Vec2[],
+  a: Vec2,
+  b: Vec2,
+  center: Vec2,
+): { x: number; y: number; dx: number; dy: number } | null {
+  const span = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const band = Math.max(10, span * 0.08);
+  const near: { point: Vec2; radius: number }[] = [];
+  for (const point of points) {
+    const distance = Math.abs((b.x - a.x) * (a.y - point.y) - (a.x - point.x) * (b.y - a.y)) / span;
+    const t = ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / (span * span);
+    if (t >= 0.04 && t <= 0.96 && distance < band) {
+      near.push({ point, radius: Math.hypot(point.x - center.x, point.y - center.y) });
+    }
+  }
+  near.sort((p, q) => p.radius - q.radius);
+  // The outer cushion sits farther from the bed than the nose. Fit the inner run.
+  const inner = near.slice(0, Math.max(6, Math.ceil(near.length * 0.55)));
+  const use = inner.length >= 6 ? inner.map((item) => item.point) : [a, b];
+  let mx = 0;
+  let my = 0;
+  for (const point of use) {
+    mx += point.x;
+    my += point.y;
+  }
+  mx /= use.length;
+  my /= use.length;
+  let sxx = 0;
+  let syy = 0;
+  let sxy = 0;
+  for (const point of use) {
+    sxx += (point.x - mx) * (point.x - mx);
+    syy += (point.y - my) * (point.y - my);
+    sxy += (point.x - mx) * (point.y - my);
+  }
+  const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  return { x: mx, y: my, dx: Math.cos(theta), dy: Math.sin(theta) };
+}
+
+function intersectLines(
+  a: { x: number; y: number; dx: number; dy: number },
+  b: { x: number; y: number; dx: number; dy: number },
+): Vec2 | null {
+  const det = a.dx * b.dy - a.dy * b.dx;
+  if (Math.abs(det) < 1e-6) return null;
+  const t = ((b.x - a.x) * b.dy - (b.y - a.y) * b.dx) / det;
+  return { x: a.x + a.dx * t, y: a.y + a.dy * t };
+}
+
+/** Drop rays that jumped onto a second table, which sit much farther out than their neighbors. */
+function trimNoseOutliers(noses: readonly Vec2[]): Vec2[] {
+  if (noses.length < 16) return [...noses];
+  const center = centroid(noses);
+  const ranked = noses.map((point) => ({
+    point,
+    ang: Math.atan2(point.y - center.y, point.x - center.x),
+    radius: Math.hypot(point.x - center.x, point.y - center.y),
+  }));
+  ranked.sort((a, b) => a.ang - b.ang);
+  const kept: Vec2[] = [];
+  for (let i = 0; i < ranked.length; i++) {
+    const window: number[] = [];
+    for (let k = -10; k <= 10; k++) window.push(ranked[(i + k + ranked.length) % ranked.length].radius);
+    window.sort((a, b) => a - b);
+    const median = window[Math.floor(window.length / 2)];
+    if (ranked[i].radius < median * 1.08) kept.push(ranked[i].point);
+  }
+  return kept;
+}
+
+/**
+ * The rail lines meet at the jaw. Step a short way out into the dark opening
+ * and sit on that local pocket, not on the cabinet shadow beyond the rail.
+ */
+function nudgeIntoPockets(rgb: Uint8Array, w: number, h: number, corners: readonly Vec2[]): Vec2[] {
+  const reach = Math.min(w, h) * 0.04;
+  const radius = Math.max(8, Math.round(reach));
+  return corners.map((corner) => {
+    let count = 0;
+    let sx = 0;
+    let sy = 0;
+    for (let y = -radius; y <= radius; y++) {
+      for (let x = -radius; x <= radius; x++) {
+        if (x * x + y * y > radius * radius) continue;
+        const xx = Math.round(corner.x + x);
+        const yy = Math.round(corner.y + y);
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        const i = (yy * w + xx) * 3;
+        const r = rgb[i];
+        const g = rgb[i + 1];
+        const b = rgb[i + 2];
+        const luma = (r + g + b) / 3;
+        if (luma > 34 || Math.max(r, g, b) - Math.min(r, g, b) > 24) continue;
+        count++;
+        sx += xx;
+        sy += yy;
+      }
+    }
+    if (count < 10) return corner;
+    return { x: sx / count, y: sy / count };
   });
 }
 

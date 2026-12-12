@@ -16,7 +16,7 @@ import {
 } from "./capture.ts";
 import { drawOverlay } from "./draw.ts";
 import { bankShotRead, banksForTarget, describeReject, evaluateRail, RAIL_NAME, type BankPath, type RailId } from "./engine/bank.ts";
-import { kickFromContact, nearestRail, pocketEndPoint, solveKick, type KickPath, type KickRails } from "./engine/kick.ts";
+import { kickFromContact, kickRailLimit, nearestRail, pocketEndPoint, solveKick, type KickPath, type KickRails } from "./engine/kick.ts";
 import { pocketMap } from "./engine/map.ts";
 import { chooseFrame, deltaOf, sharpnessOf, type ScoredFrame } from "./engine/frames.ts";
 import { detectBalls, detectColorBalls, type Raster } from "./engine/detect.ts";
@@ -311,10 +311,10 @@ export function Session({
   }, [mode, kickTable, kickManual, kickRails]);
   const kickPath = useMemo<KickPath | null>(() => {
     if (mode !== "kick" || !kickTable) return null;
-    if (kickManual && kickContact) return kickFromContact(kickTable, kickContact.rail, kickContact.along);
+    if (kickManual && kickContact) return kickFromContact(kickTable, kickContact.rail, kickContact.along, kickRailLimit(kickRails));
     if (!kickSolutions.length) return null;
     return kickSolutions[Math.min(kickIndex, kickSolutions.length - 1)] ?? null;
-  }, [mode, kickTable, kickManual, kickContact, kickSolutions, kickIndex]);
+  }, [mode, kickTable, kickManual, kickContact, kickSolutions, kickIndex, kickRails]);
   const bankEmpty = useMemo(() => {
     const traveler = cueOnly ? cue : objectBall;
     if (!traveler) return cueOnly ? "Tap the cue ball, then a pocket." : "Tap the object ball, then a pocket.";

@@ -1,5 +1,5 @@
 import { bankLabels, type BankPath } from "./engine/bank.ts";
-import type { KickPath } from "./engine/kick.ts";
+import { railNormal, type KickHit, type KickPath } from "./engine/kick.ts";
 import { chooseLabelSpot } from "./engine/labels.ts";
 import { BALL_RADIUS_IN } from "./engine/table.ts";
 import type { Pocket } from "./engine/table.ts";
@@ -217,7 +217,7 @@ function drawKick(
   showNumbers: boolean,
   showDegrees: boolean,
 ) {
-  const pts = smoothWorld("kick", kick.points);
+  const pts = smoothWorld("kick", kickPointsOnNose(kick));
   for (let i = 1; i < pts.length; i++) {
     const color = KICK_COLORS[(i - 1) % KICK_COLORS.length];
     strokeWorld(ctx, project, [pts[i - 1], pts[i]], color, LINE_WIDTH, []);
@@ -231,35 +231,18 @@ function drawKick(
     if (finite(endAt)) tag(ctx, endAt.x, endAt.y - 34, "END", POCKET);
   }
   for (const hit of kick.hits) {
-    const at = project(hit.contact);
-    if (!finite(at)) continue;
+    const nose = project(noseContact(hit));
+    if (!finite(nose)) continue;
     const color = KICK_COLORS[(hit.index - 1) % KICK_COLORS.length];
-    if (showNumbers) numberMark(ctx, at.x, at.y, String(hit.index), color);
-    else diamondMarker(ctx, at.x, at.y, 6);
-    if (showDegrees) tag(ctx, at.x + 18, at.y - 16, `${Math.round(hit.intoDeg)}°`, color);
+    contactDot(ctx, nose.x, nose.y, color);
+    if (showNumbers && finite(nose)) tag(ctx, nose.x + 12, nose.y - 12, String(hit.index), color);
+    if (showDegrees && finite(nose)) tag(ctx, nose.x + 14, nose.y + 12, `${Math.round(hit.intoDeg)}°`, color);
   }
   for (const mark of kick.marks) {
     const at = project(mark.at);
     if (!finite(at)) continue;
     tag(ctx, at.x, at.y + 16, mark.kind === "pocket" ? mark.name : "Ball", mark.kind === "pocket" ? POCKET : SCRATCH);
   }
-}
-
-function numberMark(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, color: string) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(x, y, 11, 0, Math.PI * 2);
-  ctx.fillStyle = INK;
-  ctx.fill();
-  ctx.lineWidth = 2.4;
-  ctx.strokeStyle = color;
-  ctx.stroke();
-  ctx.fillStyle = color;
-  ctx.font = "700 12px Outfit, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, x, y + 0.5);
-  ctx.restore();
 }
 
 function screenPoints(project: (p: Vec2) => Vec2, points: (Vec2 | null | undefined)[]): Vec2[] {
@@ -293,7 +276,7 @@ function drawBank(
 
   const at = bankLine.length >= 3 ? bankLine[1] : project(bank.contact);
   if (!finite(at)) return;
-  if (showNumbers) diamondMarker(ctx, at.x, at.y, bank.shallow ? 12 : 7);
+  contactDot(ctx, at.x, at.y, BANK);
   const labels = bankLabels(bank);
   const lines = [...(showDegrees ? [labels.into, labels.off] : []), ...(showNumbers ? [labels.diamonds] : [])];
   const blockers = [...avoid, at];
@@ -348,20 +331,29 @@ function leader(ctx: CanvasRenderingContext2D, anchor: Vec2, label: Vec2, boxW: 
   ctx.restore();
 }
 
-function diamondMarker(ctx: CanvasRenderingContext2D, x: number, y: number, half = 7) {
+function contactDot(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
   ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(Math.PI / 4);
-  ctx.shadowColor = "rgba(0,0,0,0.45)";
-  ctx.shadowBlur = 4;
   ctx.beginPath();
-  ctx.rect(-half, -half, half * 2, half * 2);
-  ctx.fillStyle = INK;
+  ctx.arc(x, y, 3.1, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(8, 10, 12, 0.85)";
   ctx.fill();
-  ctx.lineWidth = half > 9 ? 3.2 : 2.4;
-  ctx.strokeStyle = BANK;
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = color;
   ctx.stroke();
   ctx.restore();
+}
+
+/** Ball-center contact, pulled out to the rubber nose so the line meets the cushion. */
+function noseContact(hit: KickHit): Vec2 {
+  const n = railNormal(hit.rail);
+  return { x: hit.contact.x - n.x * BALL_RADIUS_IN, y: hit.contact.y - n.y * BALL_RADIUS_IN };
+}
+
+function kickPointsOnNose(kick: KickPath): Vec2[] {
+  return kick.points.map((point) => {
+    const hit = kick.hits.find((item) => Math.hypot(item.contact.x - point.x, item.contact.y - point.y) < 0.15);
+    return hit ? noseContact(hit) : point;
+  });
 }
 
 function strokeWorld(
@@ -392,10 +384,10 @@ function paintStroke(ctx: CanvasRenderingContext2D, color: string, width: number
   ctx.lineJoin = "round";
   ctx.miterLimit = 2;
   ctx.setLineDash(dash);
-  ctx.lineWidth = width + 3.2;
+  ctx.lineWidth = width + 1.5;
   ctx.strokeStyle = "rgba(6, 8, 10, 0.82)";
   ctx.stroke();
-  ctx.lineWidth = width + 1.5;
+  ctx.lineWidth = width + 0.6;
   ctx.globalAlpha = 0.35;
   ctx.strokeStyle = color;
   ctx.stroke();

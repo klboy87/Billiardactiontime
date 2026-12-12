@@ -7,7 +7,7 @@ import {
   type RailId,
 } from "./bank.ts";
 import { rayWindowT } from "./shot.ts";
-import { BALL_DIAMETER_IN, BALL_RADIUS_IN, type Pocket } from "./table.ts";
+import { BALL_DIAMETER_IN, BALL_RADIUS_IN, NOSE_FROM_POCKET_IN, ballCenterLimits, type Pocket } from "./table.ts";
 import {
   add,
   closestPointOnSegment,
@@ -22,6 +22,15 @@ import {
 
 /** How many rails a solved kick may use. Tracing supports the same cap. */
 export const KICK_RAIL_MAX = 10;
+
+/** "Any" stays short. A longer kick is a deliberate 7+ choice. */
+export const KICK_ANY_RAILS = 4;
+
+export function kickRailLimit(rails: KickRails): number {
+  if (rails === "any") return KICK_ANY_RAILS;
+  if (rails === "7+") return KICK_RAIL_MAX;
+  return Math.max(1, Math.min(KICK_RAIL_MAX, rails));
+}
 
 export type KickRails = "any" | "7+" | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
@@ -73,8 +82,7 @@ export type KickTable = {
 type RailHit = { rail: RailId; t: number; contact: Vec2; normal: Vec2 };
 
 function boxOf(xIn: number, yIn: number) {
-  const r = BALL_RADIUS_IN;
-  return { minX: r, maxX: xIn - r, minY: r, maxY: yIn - r, w: Math.max(1, xIn - 2 * r), h: Math.max(1, yIn - 2 * r) };
+  return ballCenterLimits(xIn, yIn);
 }
 
 function clampAlong(value: number, lo: number, hi: number): number {
@@ -195,7 +203,7 @@ function legMarks(
   const found: KickMark[] = [];
   const d = normalize(dir);
   for (const pocket of table.pockets) {
-    const t = rayWindowT(origin, d, pocket.jawA, pocket.jawB, BALL_RADIUS_IN * 0.35);
+    const t = rayWindowT(origin, d, pocket.jawA, pocket.jawB, NOSE_FROM_POCKET_IN + BALL_RADIUS_IN + 0.35);
     if (t != null && t > 0.15 && t < maxT - 0.12) {
       found.push({
         kind: "pocket",
@@ -220,6 +228,20 @@ function legMarks(
   return found;
 }
 
+function pocketBeside(contact: Vec2, rail: RailId, table: KickTable) {
+  for (const pocket of table.pockets) {
+    const onRail =
+      (rail === "left" && pocket.aim.x < 2) ||
+      (rail === "right" && pocket.aim.x > table.xIn - 2) ||
+      (rail === "near" && pocket.aim.y < 2) ||
+      (rail === "far" && pocket.aim.y > table.yIn - 2);
+    if (!onRail) continue;
+    const along = rail === "left" || rail === "right" ? Math.abs(contact.y - pocket.aim.y) : Math.abs(contact.x - pocket.aim.x);
+    if (along < 3.2) return pocket;
+  }
+  return null;
+}
+
 function traceFrom(table: KickTable, origin: Vec2, dir: Vec2, skip: RailId | null, limit: number): { hits: KickHit[]; marks: KickMark[] } {
   const max = Math.max(0, Math.min(KICK_RAIL_MAX, limit));
   let pos = origin;
@@ -232,6 +254,8 @@ function traceFrom(table: KickTable, origin: Vec2, dir: Vec2, skip: RailId | nul
     if (!hit) break;
     marks.push(...legMarks(pos, d, hit.t, table, hits.length));
     const made = makeHit(hits.length + 1, hit, d, table.correctionDeg, table.xIn, table.yIn);
+    const pocket = pocketBeside(made.contact, made.rail, table);
+    if (pocket) marks.push({ kind: "pocket", at: made.contact, name: pocket.name, afterRail: hits.length });
     hits.push(made);
     pos = hit.contact;
     d = made.outDir;
@@ -291,16 +315,17 @@ function assemble(table: KickTable, hits: KickHit[], marks: KickMark[], manual: 
   };
 }
 
-/** Dragged first-rail contact. The line follows that point, then keeps bouncing. */
-export function kickFromContact(table: KickTable, rail: RailId, along: number): KickPath | null {
+/** Dragged first-rail contact. The line follows that point, then bounces `limit` rails in all. */
+export function kickFromContact(table: KickTable, rail: RailId, along: number, limit = KICK_RAIL_MAX): KickPath | null {
   const contact = railContact(rail, along, table.xIn, table.yIn);
   const travel = sub(contact, table.start);
   if (len(travel) < 0.45) return null;
+  const capped = Math.max(1, Math.min(KICK_RAIL_MAX, limit));
   const inDir = normalize(travel);
   const firstHit: RailHit = { rail, t: len(travel), contact, normal: railNormal(rail) };
   const first = makeHit(1, firstHit, inDir, table.correctionDeg, table.xIn, table.yIn);
   const marks = legMarks(table.start, inDir, len(travel), table, 0);
-  const rest = traceFrom(table, contact, first.outDir, rail, KICK_RAIL_MAX - 1);
+  const rest = traceFrom(table, contact, first.outDir, rail, capped - 1);
   const hits = [first, ...rest.hits.map((hit, index) => ({ ...hit, index: index + 2 }))];
   return assemble(table, hits, [...marks, ...rest.marks], true);
 }
@@ -312,10 +337,9 @@ function shortestLeg(path: KickPath): number {
 }
 
 function railCounts(rails: KickRails): number[] {
-  if (rails === "any") return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  if (rails === "any") return [1, 2, 3, 4];
   if (rails === "7+") return [7, 8, 9, 10];
-  const n = Math.max(1, Math.min(KICK_RAIL_MAX, rails));
-  return [n];
+  return [kickRailLimit(rails)];
 }
 
 /**
@@ -325,8 +349,8 @@ function railCounts(rails: KickRails): number[] {
 export function solveKick(table: KickTable, rails: KickRails): KickPath[] {
   if (!table.end) return [];
   const box = boxOf(table.xIn, table.yIn);
-  const startI = { x: table.start.x - BALL_RADIUS_IN, y: table.start.y - BALL_RADIUS_IN };
-  const endI = { x: table.end.x - BALL_RADIUS_IN, y: table.end.y - BALL_RADIUS_IN };
+  const startI = { x: table.start.x - box.minX, y: table.start.y - box.minY };
+  const endI = { x: table.end.x - box.minX, y: table.end.y - box.minY };
   const found: KickPath[] = [];
   for (const n of railCounts(rails)) {
     for (let i = -n; i <= n; i++) {
@@ -364,7 +388,7 @@ export function solveKick(table: KickTable, rails: KickRails): KickPath[] {
     const first = path.hits[0];
     if (!first) return path;
     const along = first.rail === "left" || first.rail === "right" ? first.contact.y : first.contact.x;
-    const bent = kickFromContact(table, first.rail, along);
+    const bent = kickFromContact(table, first.rail, along, path.rails);
     return bent ? { ...bent, manual: false } : path;
   });
 }
