@@ -1,5 +1,6 @@
 import {
   angleFromRail,
+  cushionContactPoint,
   diamondCount,
   diamondLabel,
   leaveDirection,
@@ -39,7 +40,12 @@ export type KickHit = {
   index: number;
   rail: RailId;
   railName: string;
+  /** Ball center, one radius inside the rubber. */
   contact: Vec2;
+  /** Same point as `contact`. */
+  center: Vec2;
+  /** Rubber nose: x = 0 or x = w on the side rails, y = 0 or y = h on the end rails. */
+  cushionContact: Vec2;
   intoDeg: number;
   offDeg: number;
   diamonds: number;
@@ -183,11 +189,14 @@ function makeHit(index: number, hit: RailHit, inDir: Vec2, correction: number, x
     out = leaveDirection(out, hit.normal, off);
   }
   const diamonds = diamondCount(hit.rail, hit.contact, xIn, yIn);
+  const center = { x: hit.contact.x, y: hit.contact.y };
   return {
     index,
     rail: hit.rail,
     railName: RAIL_NAME[hit.rail],
     contact: hit.contact,
+    center,
+    cushionContact: cushionContactPoint(hit.rail, center, xIn, yIn),
     intoDeg: into,
     offDeg: off,
     diamonds,
@@ -223,7 +232,7 @@ function legMarks(
       const along = dot(sub(ball, origin), d);
       if (along < 0.35 || along > maxT - 0.12) continue;
       const at = add(origin, scale(d, along));
-      if (dist(at, ball) <= BALL_DIAMETER_IN * 0.92) {
+      if (dist(at, ball) < BALL_DIAMETER_IN) {
         found.push({ kind: "ball", at, name: "a ball", afterRail });
       }
     }
