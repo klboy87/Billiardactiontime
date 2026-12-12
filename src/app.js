@@ -49,6 +49,7 @@ import * as TS from './trickshots.js';
 import * as PL from './play.js';
 import * as GR from './gear.js';
 import * as SL from './shotline.js';
+import * as BG from './billiards.js';
 import * as TR from './tresults.js';
 import { giftGuidePage, GIFT_GUIDE_PATH } from './giftguide.js';
 
@@ -57,7 +58,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=
 // Google AdSense needs its script hosts, ad frames and reporting endpoints; everything else stays same-origin
 // (inline scripts remain blocked).
 const ADS = 'https://pagead2.googlesyndication.com https://tpc.googlesyndication.com https://*.googlesyndication.com https://*.doubleclick.net https://www.googletagservices.com https://adservice.google.com https://www.google.com https://*.gstatic.com https://*.adtrafficquality.google https://fundingchoicesmessages.google.com';
-const CSP = `default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-eval' ${ADS}; frame-src ${ADS} https://*.google.com https://www.youtube-nocookie.com; connect-src 'self' ${ADS} https://*.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
+const CSP = `default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-eval' ${ADS}; frame-src 'self' ${ADS} https://*.google.com https://www.youtube-nocookie.com; connect-src 'self' ${ADS} https://*.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
 const SECURITY = { 'Strict-Transport-Security': 'max-age=31536000', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': CSP };
 
 // Fingerprinted CSS/JS: every HTML page links /styles.css, /app.js, ... as /styles.css?v=<content hash>, and
@@ -295,6 +296,20 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       const file = SL.resolveFile(p);
       if (!file) return json(req, res, 404, { error: 'Not found' }, headers);
       return send(req, res, 200, fs.readFileSync(file), { 'Content-Type': SL.contentType(file), ...headers });
+    }
+
+    // Private 3D billiards game. Same gate as Shot Line and /api/admin. The build uses
+    // relative asset URLs (base: './'), so the bare path redirects to the trailing slash.
+    if (BG.isBilliardsPath(p)) {
+      const secure = cfg.publicUrl.startsWith('https://');
+      if (!cfg.adminToken) throw new HttpError(403, 'Admin is disabled until ADMIN_TOKEN is set');
+      if (!tokenOk(req, cfg.adminToken) && !BG.cookieOk(req, db, cfg.adminToken)) throw new HttpError(401, 'Invalid admin token');
+      const headers = { ...BG.privateHeaders(), 'Set-Cookie': BG.sessionCookie(db, cfg.adminToken, { secure }) };
+      if (m !== 'GET' && m !== 'HEAD') return json(req, res, 404, { error: 'Not found' }, headers);
+      if (p === BG.PREFIX) return send(req, res, 302, '', { ...headers, Location: BG.PREFIX + '/' });
+      const file = BG.resolveFile(p);
+      if (!file) return json(req, res, 404, { error: 'Not found' }, headers);
+      return send(req, res, 200, fs.readFileSync(file), { 'Content-Type': BG.contentType(file), ...headers });
     }
 
     if (m === 'GET' && p === '/api/health') return json(req, res, 200, { ok: true });
@@ -723,14 +738,18 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
 
     // Clears the tool session. Does not require the bearer: it only drops a cookie, it does not grant access.
     if (m === 'POST' && p === '/api/admin/logout') {
-      try { SL.endSession(db); } catch { /* still tell the browser to drop the cookie */ }
-      return json(req, res, 200, { ok: true }, { 'Cache-Control': 'no-store', 'Set-Cookie': SL.clearCookie({ secure: cfg.publicUrl.startsWith('https://') }) });
+      try { SL.endSession(db); } catch { /* still tell the browser to drop the cookies */ }
+      const secure = cfg.publicUrl.startsWith('https://');
+      return json(req, res, 200, { ok: true }, { 'Cache-Control': 'no-store', 'Set-Cookie': [SL.clearCookie({ secure }), BG.clearCookie({ secure })] });
     }
 
     if (p.startsWith('/api/admin/')) {
       admin(req);
-      // Lets the dashboard link open the tool: the browser will send this cookie on /admin/shotline only.
-      if (cfg.adminToken) res.setHeader('Set-Cookie', SL.sessionCookie(db, cfg.adminToken, { secure: cfg.publicUrl.startsWith('https://') }));
+      // Lets the dashboard links open the tools: each cookie is scoped to its own path.
+      if (cfg.adminToken) {
+        const secure = cfg.publicUrl.startsWith('https://');
+        res.setHeader('Set-Cookie', [SL.sessionCookie(db, cfg.adminToken, { secure }), BG.sessionCookie(db, cfg.adminToken, { secure })]);
+      }
       if (m === 'GET' && p === '/api/admin/auctions') return json(req, res, 200, { auctions: A.allAuctions(db) });
       if ((x = p.match(/^\/api\/admin\/auctions\/([A-Za-z0-9]{4,10})\/(delete|restore|purge)$/)) && m === 'POST') {
         const a = A.getAuction(db, x[1]);
