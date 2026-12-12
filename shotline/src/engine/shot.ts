@@ -1,4 +1,5 @@
-import { BALL_DIAMETER_IN, BALL_RADIUS_IN, type Pocket } from "./table.ts";
+import { contactPoint, shaftTip } from "./shaft.ts";
+import { BALL_DIAMETER_IN, BALL_RADIUS_IN, NOSE_FROM_POCKET_IN, ballCenterLimits, type Pocket } from "./table.ts";
 import {
   add,
   closestPointOnSegment,
@@ -318,6 +319,11 @@ export type ShotRead = {
   coaching: string;
   /** Cue ball goes to the pocket itself. No object ball and no ghost. */
   cueOnly?: boolean;
+  /** Contact point on the back of the object ball. Null for a cue-only shot. */
+  contact: Vec2 | null;
+  /** Shaft-edge aiming line. Null for a cue-only shot. */
+  shaftText: string | null;
+  shaftNote: string | null;
 };
 
 export type ShotInput = {
@@ -400,6 +406,7 @@ export function solveShot(input: ShotInput): ShotRead {
 
   const clear = enters && !blocked && !wrongSide && !overlapping && !ghostOffTable;
   const makeable = clear && !scratches;
+  const shaft = shaftTip(info.degrees, info.direction);
 
   const read: ShotRead = {
     pocket,
@@ -425,6 +432,9 @@ export function solveShot(input: ShotInput): ShotRead {
     objectDir,
     missIn,
     coaching: "",
+    contact: contactPoint(object, pocket.aim),
+    shaftText: shaft.text,
+    shaftNote: shaft.note,
   };
   read.coaching = coachingFor(read, spin);
   return read;
@@ -467,6 +477,9 @@ export function solveCueToPocket(input: Omit<ShotInput, "object" | "throwOn">): 
     missIn: enters ? 0 : missDistance(cue, travel, pocket.aim),
     coaching: blocked ? "A ball is in the way." : enters ? "Cue ball to the pocket." : "The cue ball misses that pocket.",
     cueOnly: true,
+    contact: null,
+    shaftText: null,
+    shaftNote: null,
   };
   return read;
 }
@@ -611,10 +624,11 @@ function rayBoxExit(origin: Vec2, dirIn: Vec2, xIn: number, yIn: number): Vec2 |
 type RailHit = { t: number; point: Vec2; normal: Vec2; edge: "left" | "right" | "near" | "far" };
 
 function nextRail(pos: Vec2, dir: Vec2, xIn: number, yIn: number): RailHit | null {
-  const minX = BALL_RADIUS_IN;
-  const maxX = xIn - BALL_RADIUS_IN;
-  const minY = BALL_RADIUS_IN;
-  const maxY = yIn - BALL_RADIUS_IN;
+  const box = ballCenterLimits(xIn, yIn);
+  const minX = box.minX;
+  const maxX = box.maxX;
+  const minY = box.minY;
+  const maxY = box.maxY;
   let best: RailHit | null = null;
   const consider = (t: number, normal: Vec2, edge: RailHit["edge"]) => {
     if (t < 0.05) return;
@@ -647,9 +661,13 @@ function nextObstacle(
 }
 
 function pocketAtRail(hit: RailHit, pockets: readonly Pocket[]): string | null {
+  const point = {
+    x: hit.edge === "left" ? hit.point.x - NOSE_FROM_POCKET_IN : hit.edge === "right" ? hit.point.x + NOSE_FROM_POCKET_IN : hit.point.x,
+    y: hit.edge === "near" ? hit.point.y - NOSE_FROM_POCKET_IN : hit.edge === "far" ? hit.point.y + NOSE_FROM_POCKET_IN : hit.point.y,
+  };
   let best: { id: string; d: number } | null = null;
   for (const pocket of pockets) {
-    const d = dist(hit.point, pocket.aim);
+    const d = dist(point, pocket.aim);
     const limit = pocket.kind === "corner" ? 3.15 : 3.05;
     if (d < limit && (!best || d < best.d)) best = { id: pocket.id, d };
   }

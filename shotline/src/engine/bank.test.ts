@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BALL_RADIUS_IN, buildPockets, viewSize, type Pocket } from "./table.ts";
+import { BALL_RADIUS_IN, NOSE_FROM_POCKET_IN, buildPockets, viewSize, type Pocket } from "./table.ts";
 import { dist, normalize, sub } from "./vec.ts";
 import { cutInfo, ghostBall } from "./shot.ts";
 import {
@@ -127,7 +127,7 @@ describe("bank reflection", () => {
   });
 
   it("puts the contact where the object-to-mirror line meets the cushion", () => {
-    const railX = xIn - BALL_RADIUS_IN;
+    const railX = xIn - (NOSE_FROM_POCKET_IN + BALL_RADIUS_IN);
     const object = { x: 20, y: 20 };
     const aim = { x: 20, y: 80 };
     const pocket: Pocket = {
@@ -230,21 +230,23 @@ describe("bank reflection", () => {
   });
 
   it("rejects a path that falls into a different pocket on the way", () => {
-    // Object is in the near-left mouth. The mirror contact on the right rail is
-    // on the cushion, so the ball would have to cross that jaw to get there.
-    const aim = { x: 1.2, y: 58.8 };
-    const pocket: Pocket = {
-      id: "fake",
-      name: "Fake",
-      short: "Fake",
-      kind: "corner",
-      jawA: { x: aim.x - 2, y: aim.y },
-      jawB: { x: aim.x + 2, y: aim.y },
-      aim,
-      hole: { x: aim.x, y: aim.y + 2 },
+    // A pocket mouth sits on the lane from the object ball to the right cushion.
+    const blocker: Pocket = {
+      id: "blocker",
+      name: "Blocker",
+      short: "Blocker",
+      kind: "side",
+      jawA: { x: 28, y: 22 },
+      jawB: { x: 28, y: 30 },
+      aim: { x: 28, y: 26 },
+      hole: { x: 26, y: 26 },
     };
     const hit = evaluateRail(
-      input({ object: { x: 1.2, y: 1.2 }, pocket, pockets: [...pockets, pocket] }),
+      input({
+        object: { x: 12, y: 32 },
+        pocket: pockets.find((item) => item.id === "near-left")!,
+        pockets: [...pockets, blocker],
+      }),
       "right",
     );
     expect(hit.ok).toBe(false);
@@ -291,7 +293,8 @@ describe("bank reflection", () => {
     );
     expect(paths.length).toBeGreaterThan(0);
     for (const path of paths) {
-      if (!path.slid) expect(path.offRailDeg).toBeCloseTo(path.intoRailDeg, 4);
+      if (path.aimSystem === "mirror" && !path.slid) expect(path.offRailDeg).toBeCloseTo(path.intoRailDeg, 4);
+      if (path.aimSystem === "immonen") expect(path.aimLabel).toMatch(/^Immonen /);
       expect(path.diamonds).toBeGreaterThan(0);
       expect(path.diamonds).toBeLessThan(8);
       expect(path.ballHit).toBeNull();
@@ -353,19 +356,20 @@ describe("owner-reported banks", () => {
   it("offers a bank into the near-left corner from a center cue and a ball by that corner", () => {
     const paths = bankPaths(
       input({
-        object: { x: 10, y: 16 },
-        cue: { x: 25, y: 48 },
+        object: { x: 12, y: 32 },
+        cue: { x: 6, y: 28 },
         pocket: nearLeft,
       }),
     );
     expect(paths.length).toBeGreaterThan(0);
     expect(paths.every((path) => path.pocket.id === "near-left")).toBe(true);
-    expect(paths.some((path) => path.rail === "left" || path.rail === "near")).toBe(true);
+    expect(paths.some((path) => path.rail === "right" || path.rail === "far")).toBe(true);
     for (const path of paths) {
       expect(path.wrongSide).toBe(false);
       expect(path.cutDeg ?? 0).toBeLessThanOrEqual(85);
-      if (!path.slid) expect(path.offRailDeg).toBeCloseTo(path.intoRailDeg, 4);
-      else expect(path.warning).toMatch(/jaw|Thin|Tough/);
+      if (path.aimSystem === "mirror" && !path.slid) expect(path.offRailDeg).toBeCloseTo(path.intoRailDeg, 4);
+      if (path.aimSystem === "immonen") expect(path.aimLabel).toMatch(/^Immonen /);
+      else if (path.slid) expect(path.warning).toMatch(/jaw|Thin|Tough/);
     }
   });
 
@@ -380,7 +384,7 @@ describe("owner-reported banks", () => {
     );
     expect(hit.ok).toBe(true);
     if (!hit.ok) return;
-    expect(hit.path.contact.y).toBeCloseTo(BALL_RADIUS_IN, 5);
+    expect(hit.path.contact.y).toBeCloseTo(NOSE_FROM_POCKET_IN + BALL_RADIUS_IN, 5);
     expect(hit.path.intoRailDeg).toBeGreaterThan(20);
     expect(hit.path.intoRailDeg).toBeLessThan(85);
     expect(hit.path.offRailDeg).toBeCloseTo(hit.path.intoRailDeg, 4);
@@ -399,12 +403,38 @@ describe("owner-reported banks", () => {
 
   it("marks a bank whose contact is within a diamond of the pocket", () => {
     const hit = evaluateRail(
-      input({ object: { x: 8, y: 70 }, cue: { x: 22, y: 40 }, pocket: farLeft }),
-      "left",
+      input({ object: { x: 12, y: 88 }, cue: { x: 24, y: 50 }, pocket: farLeft }),
+      "right",
     );
     expect(hit.ok).toBe(true);
     if (!hit.ok) return;
     expect(hit.path.diamondsFromPocket).toBeLessThan(1.05);
     expect(hit.path.shallow).toBe(true);
+  });
+
+  it("never banks off a rail that holds the pocket, and never leaves flatter than 5°", () => {
+    const holds: Record<string, string[]> = {
+      "near-left": ["near", "left"],
+      "near-right": ["near", "right"],
+      "far-right": ["far", "right"],
+      "far-left": ["far", "left"],
+      "left-side": ["left"],
+      "right-side": ["right"],
+      "near-side": ["near"],
+      "far-side": ["far"],
+    };
+    for (const pocket of pockets) {
+      const forbidden = holds[pocket.id] ?? [];
+      const direct = evaluateRail(
+        input({ object: { x: 24, y: 40 }, cue: { x: 24, y: 55 }, pocket }),
+        forbidden[0] as "near",
+      );
+      expect(direct.ok, pocket.id).toBe(false);
+      const paths = bankPaths(input({ object: { x: 18, y: 36 }, cue: { x: 28, y: 52 }, pocket }));
+      for (const path of paths) {
+        expect(forbidden, `${pocket.id} ${path.rail}`).not.toContain(path.rail);
+        expect(path.offRailDeg, `${pocket.id} ${path.rail}`).toBeGreaterThanOrEqual(5);
+      }
+    }
   });
 });
