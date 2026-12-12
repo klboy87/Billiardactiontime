@@ -1,12 +1,17 @@
-/* Site-wide email sign-up pop-up (every page). Owner rules, Dec 6 2026:
-   - Shows about 15 seconds after a page opens.
+/* Site-wide email sign-up pop-up (every page). Owner rules (Dec 6 and Dec 11, 2026):
+   - First ask: about 15 seconds after a page opens.
+   - If they say no (No thanks or X), ask ONE more time once they have been on the site about 2 minutes
+     (time counted across pages in this visit).
+   - If they say no the second time too, don't ask again for 3 days (one flag for the whole site).
    - Only "No thanks" or the X closes it (no tap-outside, no Escape).
-   - Closing it on any page snoozes it on every page for 3 days (one flag for the whole site).
    - Never shown to anyone signed up on this device, or anyone who arrived from one of our emails. */
 (function () {
-  var KEY_CLOSED = 'bat_popup_closed', KEY_SUB = 'bat_subscribed', SNOOZE = 3 * 864e5, DELAY = 15000;
+  var KEY_CLOSED = 'bat_popup_closed', KEY_SUB = 'bat_subscribed', KEY_NO = 'bat_popup_no', SNOOZE = 3 * 864e5, FIRST = 15000, SECOND = 120000;
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function sget(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function sset(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
 
   // People who click through from our newsletter are already subscribers.
   if (/[?&]utm_source=newsletter\b/.test(location.search)) set(KEY_SUB, '1');
@@ -18,8 +23,13 @@
     return Date.now() - Number(get(KEY_CLOSED) || 0) < SNOOZE;
   }
   if (blocked()) return;
+  // When this visit started (kept across pages until the browser tab is closed).
+  var start = Number(sget('bat_visit_start')) || Date.now();
+  sset('bat_visit_start', String(start));
+  // First ask 15 s after this page opens; after one "no", the second ask waits until ~2 min on the site.
+  var DELAY = get(KEY_NO) === '1' ? Math.max(FIRST, SECOND - (Date.now() - start)) : FIRST;
 
-  setTimeout(function () {
+  function show() {
     if (blocked() || document.querySelector('.email-pop')) return;   // re-check: they may have signed up or closed it elsewhere meanwhile
     var wrap = document.createElement('div');
     wrap.className = 'email-pop';
@@ -36,7 +46,10 @@
     document.body.appendChild(wrap);
 
     var close = function () {
-      if (!get(KEY_SUB)) set(KEY_CLOSED, String(Date.now()));
+      if (!get(KEY_SUB)) {
+        if (get(KEY_NO) === '1') { set(KEY_CLOSED, String(Date.now())); del(KEY_NO); }   // second no: rest for 3 days
+        else { set(KEY_NO, '1'); setTimeout(show, Math.max(15000, SECOND - (Date.now() - start))); }   // first no: one more ask at ~2 min
+      }
       wrap.remove();
     };
     wrap.querySelector('.email-pop-x').addEventListener('click', close);
@@ -59,5 +72,6 @@
         .catch(function (err) { msg.textContent = '⚠ ' + err.message; btn.disabled = false; });
     });
     var input = form.querySelector('input'); if (input && window.innerWidth > 700) input.focus();
-  }, DELAY);
+  }
+  setTimeout(show, DELAY);
 })();

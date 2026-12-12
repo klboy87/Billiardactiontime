@@ -223,25 +223,19 @@
           <p style="margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center">${new Date() < new Date('2026-12-01T08:00:00Z') ? '<a class="btn btn-gold" href="/mosconi-cup-2026">🏆 Mosconi Cup Nov 27–30: Teams &amp; How to Watch</a>' : ''}<a class="btn btn-gold" href="/tonight/" id="tonightBtn">🌙 Tournaments Tonight</a><a class="btn btn-gold" href="/this-weekend/">🔥 This Weekend →</a></p>
         </div>
       </section>
+      <section data-near-me hidden></section>
       <p class="muted" style="text-align:center;margin:10px 0 0">🎱 New to pool? <a href="/learn-pool/"><b>Start here → Learn Pool</b></a></p>
       <section class="subtop home-sub" id="homeSub"><div class="subtop-in"><p class="subtop-txt"><b>📬 Never miss a tournament.</b> <span>Get a daily pool tip and the best tournaments near you by email. Free, unsubscribe any time.</span></p>
         <form class="sub-form subtop-form" id="homeSubForm"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-green btn-sm" type="submit">Sign up</button></form><p class="sub-msg" id="homeSubMsg" aria-live="polite"></p></div></section>
       <p class="muted" style="text-align:center;margin:10px 0 0">📬 Want real mail? <a href="/mail-club"><b>Get our monthly recap letter in your mailbox →</b></a></p>
-      <div id="mmSpot"></div>
       <section class="sec tiles">
         <a class="tile t-blue" href="#/search"><div class="ic">🔍</div><h3>Find a Tournament</h3></a>
         <a class="tile t-orange" href="#/calendar"><div class="ic">📅</div><h3>Find by Date</h3></a>
         <a class="tile t-pink" href="/tournaments/"><div class="ic">🗺️</div><h3>Browse by State</h3></a>
-        <button class="tile t-purple" id="homeFlyerBtn" type="button"><div class="ic">📷</div><h3>Scan a Flyer</h3></button>
         <a class="tile t-green" href="#/post"><span class="free">FREE</span><div class="ic">➕</div><h3>Post a Tournament</h3></a>
         <a class="tile t-gold" href="/tournament-results"><span class="free">NEW</span><div class="ic">🏆</div><h3>Tournament Results</h3></a>
-        <a class="tile t-red" href="#/auctions"><span class="free">NEW</span><div class="ic">🔨</div><h3>Calcutta Auctions</h3></a>
-        <a class="tile t-teal" href="#/matches"><span class="free">NEW</span><div class="ic">🎯</div><h3>Match Finder</h3></a>
-        <a class="tile t-money" href="#/money"><span class="free">NEW</span><div class="ic">💰</div><h3>Money Matches</h3></a>
         <a class="tile t-blue" href="/pool-halls/"><span class="free">NEW</span><div class="ic">🏠</div><h3>Pool Halls</h3></a>
       </section>
-      <input type="file" id="homeFlyerInput" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none">
-      <p class="muted" id="homeFlyerStatus" style="text-align:center"></p>
       <section class="sec">
         <h2>This Weekend</h2>
         <div id="weekendStats" class="wk">${loading()}</div>
@@ -281,8 +275,8 @@
         </div>
       </section>`;
 
-    homeMoneySpot();
     if (window.batWireInvite) window.batWireInvite();
+    if (window.batNearMe) window.batNearMe();
     (() => {   // home email signup: one step, remembered so subscribers don't see it again
       const box = document.getElementById('homeSub'), form = document.getElementById('homeSubForm'), msg = document.getElementById('homeSubMsg');
       try { if (localStorage.getItem('bat_subscribed')) { box.hidden = true; return; } } catch {}
@@ -296,28 +290,6 @@
     document.getElementById('homeSearch').addEventListener('submit', e => {
       e.preventDefault();
       location.hash = '#/search?' + qs({ q: document.getElementById('homeQuery').value.trim() });
-    });
-
-    document.getElementById('homeFlyerBtn').addEventListener('click', () => document.getElementById('homeFlyerInput').click());
-    document.getElementById('homeFlyerInput').addEventListener('change', async e => {
-      const file = e.target.files[0];
-      const status = document.getElementById('homeFlyerStatus');
-      if (!file) return;
-      let cfg;
-      try { cfg = await api('/api/config'); } catch { cfg = { scan: false }; }
-      if (!cfg.scan) { status.textContent = "Flyer scanning isn't turned on for this site yet."; e.target.value = ''; return; }
-      status.textContent = 'Reading flyer…';
-      const reader = new FileReader();
-      reader.onload = async () => {
-        try {
-          const data = await api('/api/scan', { method: 'POST', body: { image: reader.result } });
-          sessionStorage.setItem('bat_scanned_flyer', JSON.stringify(data.fields || {}));
-          try { sessionStorage.setItem('bat_scanned_flyer_image', reader.result); } catch { /* too big, skip */ }
-          status.textContent = 'Got it! Opening the post form…';
-          location.hash = '#/post';
-        } catch (err) { status.textContent = 'Could not read that flyer: ' + err.message; e.target.value = ''; }
-      };
-      reader.readAsDataURL(file);
     });
 
     // Tonight's count on the hero button (local date)
@@ -814,46 +786,8 @@
     });
   };
 
-  routes['/scan'] = async () => {
-    app.innerHTML = `
-      <div class="pagehead"><h1>Flyer Scanner</h1><p class="muted">Upload a photo of a tournament flyer and we'll read the details for you.</p></div>
-      <div class="card bigflyer" id="scanCard">${loading('Checking flyer scanner status…')}</div>`;
-    const card = document.getElementById('scanCard');
-    let cfg;
-    try { cfg = await api('/api/config'); } catch { cfg = { scan: false }; }
-    if (!cfg.scan) {
-      card.innerHTML = `<p class="muted">The flyer scanner isn't turned on for this site yet. The site owner needs to add an
-        <code>ANTHROPIC_API_KEY</code> to the server's <code>.env</code> file to enable AI flyer reading.
-        This is separate from tournament syncing -- syncing (pulling tournaments from a linked source site) runs automatically
-        once <code>SOURCE_URL</code> is set and does not require this key.</p>
-        <a class="btn btn-out" href="#/post">Post a tournament manually instead</a>`;
-      return;
-    }
-    card.innerHTML = `
-      <div class="upgrid">
-        <input type="file" id="flyerInput" accept="image/png,image/jpeg,image/webp,image/gif">
-        <button class="btn btn-blue upbtn" id="flyerBtn">Scan Flyer</button>
-      </div>
-      <div id="scanResult"></div>`;
-    document.getElementById('flyerBtn').addEventListener('click', async () => {
-      const input = document.getElementById('flyerInput');
-      const result = document.getElementById('scanResult');
-      if (!input.files[0]) { result.innerHTML = errorBox('Choose an image first.'); return; }
-      const reader = new FileReader();
-      reader.onload = async () => {
-        result.innerHTML = loading('Reading flyer…');
-        try {
-          const data = await api('/api/scan', { method: 'POST', body: { image: reader.result } });
-          const f = data.fields || {};
-          sessionStorage.setItem('bat_scanned_flyer', JSON.stringify(f));
-          try { sessionStorage.setItem('bat_scanned_flyer_image', reader.result); } catch { /* image too big for storage, skip it */ }
-          result.innerHTML = `<div class="loadwrap"><p class="muted">Got it! Taking you to the post form with these details filled in…</p></div>`;
-          location.hash = '#/post';
-        } catch (e) { result.innerHTML = errorBox(e.message); }
-      };
-      reader.readAsDataURL(input.files[0]);
-    });
-  };
+  // The flyer scanner page was retired (Dec 2026): old links open the post form.
+  routes['/scan'] = async () => { location.replace('/post'); };
 
   routes['/claim'] = async (params, id) => {
     app.innerHTML = `<div class="pagehead"><h1>Claim This Tournament</h1></div>
@@ -1088,6 +1022,18 @@
         <table class="t"><thead><tr><th>Day</th><th></th><th style="text-align:right">People</th></tr></thead><tbody>${barRows(x.daily.slice().reverse().map(d => ({ ...d, label: dayLabel(d.day) })), 'label', 'people')}</tbody></table>
         ${x.pages.length ? `<p class="muted" style="margin:8px 0 4px;font-size:.85em">Pages they clicked from (last ${sc.days} days):</p><table class="t"><tbody>${barRows(x.pages, 'page', 'people')}</tbody></table>` : ''}`).join('')
         : `<p class="muted">No clicks yet. Every click on the BridgeMates banner and on Amazon gear links is counted here from now on (one person counts once a day; bots are ignored).</p>`}`;
+    // How long people stay (from public/engage.js), real visitors only.
+    const en = pv.engage || null;
+    const secs = n => n >= 60 ? Math.floor(n / 60) + 'm ' + String(n % 60).padStart(2, '0') + 's' : n + 's';
+    const pageName = pg => pg === '/' ? 'Home page' : pg;
+    const engageHtml = en ? `
+      <h2>⏱️ How Long People Stay <span class="muted" style="font-size:.7em;font-weight:400">real visitors only${en.since ? ', counting since ' + esc(en.since) : ''}</span></h2>
+      <table class="t"><thead><tr><th></th><th style="text-align:right">Visitors</th><th style="text-align:right">Avg time on site</th><th style="text-align:right">Pages per visit</th><th style="text-align:right">Viewed 2+ pages</th></tr></thead><tbody>
+        ${[['Today', en.today], ['Last 7 days', en.week], ['Last 30 days', en.month]].map(([l, v]) => `<tr><td><b>${l}</b></td><td style="text-align:right">${v.visitors}</td><td style="text-align:right"><b>${secs(v.avgSeconds)}</b></td><td style="text-align:right">${v.pagesPerVisit}</td><td style="text-align:right">${v.morePagesPct}%</td></tr>`).join('')}
+      </tbody></table>
+      ${en.pages.length ? `<h3 style="margin:14px 0 6px">Pages people stay on longest <span class="muted" style="font-size:.75em;font-weight:400">last 30 days, 5+ visitors</span></h3><table class="t"><thead><tr><th>Page</th><th style="text-align:right">Visitors</th><th style="text-align:right">Avg time</th></tr></thead><tbody>${en.pages.map(r => `<tr><td style="word-break:break-all">${esc(pageName(r.page))}</td><td style="text-align:right">${r.visitors}</td><td style="text-align:right">${secs(r.avgSeconds)}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${en.exits.length ? `<h3 style="margin:14px 0 6px">Pages people leave from most <span class="muted" style="font-size:.75em;font-weight:400">last 30 days</span></h3><table class="t"><thead><tr><th>Page</th><th style="text-align:right">Left from here</th><th style="text-align:right">Of visitors on it</th></tr></thead><tbody>${en.exits.map(r => `<tr><td style="word-break:break-all">${esc(pageName(r.page))}</td><td style="text-align:right">${r.exits}</td><td style="text-align:right">${r.exitPct}%</td></tr>`).join('')}</tbody></table>` : ''}
+      <p class="muted" style="font-size:.85em">Time only counts while the page is open on screen. "Viewed 2+ pages" is the share of visitors who clicked on to a second page; higher is better. Bots and cloud networks are left out.${!en.month.visitors ? ' Numbers start showing as people visit.' : ''}</p>` : '';
     // Shot Line app: banner clicks and invite sign-ups, kept apart from sponsors and from the daily email list.
     const sl = pv.shotLine || null;
     const spotNames = { home: 'Home page box', 'invite-page': 'Invite page (/shot-line)', other: 'Other' };
@@ -1126,11 +1072,12 @@
         const g = pv.geo; if (!g) return '';
         const tbl = (rows, label) => rows.length ? `<table class="t"><thead><tr><th>${label}</th><th style="text-align:right">Today</th><th style="text-align:right">7 days</th><th style="text-align:right">30 days</th><th style="width:30%"></th></tr></thead><tbody>${(() => { const max = Math.max(1, ...rows.map(r => r.month)); return rows.map(r => `<tr><td>${esc(r.name)}</td><td style="text-align:right">${r.today}</td><td style="text-align:right">${r.week}</td><td style="text-align:right"><b>${r.month}</b></td><td><div style="background:currentColor;opacity:.35;height:10px;border-radius:5px;width:${Math.max(2, Math.round(r.month / max * 100))}%"></div></td></tr>`).join(''); })()}</tbody></table>` : '<p class="muted">None yet.</p>';
         const t = g.totals || {}, m = t.month || { located: 0, visitors: 0 };
-        return `<h2>🌎 Where Visitors Are From <span class="muted" style="font-size:.7em;font-weight:400">${m.located} located visitors in the last 30 days</span></h2>
+        return `<h2>🌎 Where Visitors Are From <span class="muted" style="font-size:.7em;font-weight:400">${m.located} real visitors located in the last 30 days</span></h2>
+          <p class="muted" style="font-size:.85em;margin-top:-4px">Real people only: visits from cloud and hosting companies (bots that pretend to be a phone or browser) are left out${m.cloud ? ` (${m.cloud} in the last 30 days${(g.cloudOrgs || []).length ? ', mostly ' + g.cloudOrgs.slice(0, 3).map(o => esc(o.org || '?')).join(', ') : ''})` : ''}.</p>
           ${!g.ready && !m.located ? '<p class="muted">Getting the location database ready (it downloads automatically, about a minute after the site starts). Visitor locations will start showing here right after.</p>' : ''}
           <h3 style="margin:10px 0 6px">US states</h3>${tbl(g.states, 'State')}
           <h3 style="margin:16px 0 6px">Countries</h3>${tbl(g.countries, 'Country')}
-          <p class="muted" style="font-size:.85em">Each visitor counts once a day. Locations come from the visitor's internet connection, so they're close but not exact (phones sometimes show the carrier's home state). Counting started ${esc(g.since || 'today')}${m.visitors ? `; ${m.visitors - m.located} of the ${m.visitors} visitors in the last 30 days couldn't be located (most from before location tracking started)` : ''}. No addresses are stored. <a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a>.</p>`;
+          <p class="muted" style="font-size:.85em">Each visitor counts once a day. Locations come from the visitor's internet connection, so they're close but not exact (phones sometimes show the carrier's home state). Counting real people started ${esc(g.since || 'today')} (earlier numbers mixed in bots, so they were reset). No addresses are stored. <a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a>.</p>`;
       })()}
       <p class="muted" style="font-size:.85em">Tip: add <code>?utm_source=newsletter</code> to links in your newsletter (for example <code>billiardactiontime.com/?utm_source=newsletter</code>) so those visits show as Newsletter instead of Direct.</p>
       <h2>Most Viewed Pages <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.days || 30} days</span></h2>
@@ -1158,6 +1105,7 @@
         <div class="stat"><strong>${pv.monthly}</strong><span>Last 30 Days</span></div>
         <div class="stat"><strong>${pv.total}</strong><span>All-Time</span></div>
       </div>
+      ${engageHtml}
       ${shotLineHtml}
       ${trafficHtml}
       <h2>Listings</h2>
@@ -2041,7 +1989,8 @@
       } catch (err) { msg.innerHTML = errorBox(err.message); btn.disabled = false; }
     });
   }
-  routes['/money'] = async (params, id) => (id === 'new' ? moneyPostForm(params) : moneyList(params));
+  // Money Matches were retired (Dec 2026): old links land on the home page.
+  routes['/money'] = async () => { location.replace('/'); };
 
   // Admin: approve, feature, enter the final score, edit, delete (archive), repost, delete forever.
   function moneyAdminHtml(list) {
@@ -2399,7 +2348,8 @@
     if (params.get('c')) document.getElementById('comments').scrollIntoView({ block: 'start' });
   }
 
-  routes['/matches'] = async (params, id) => (id === 'new' ? matchPostForm() : id && /^\d+$/.test(id) ? matchDetail(params, id) : matchBoard(params));
+  // Match Finder was retired (Dec 2026): old links land on the home page.
+  routes['/matches'] = async () => { location.replace('/'); };
 
   // ------------------------------------------------------------ CALCUTTA / LIVE AUCTIONS
   // Records only, like the Staking Board: the site never takes, holds or pays out money.
@@ -2815,8 +2765,8 @@
   }
   const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
 
-  routes['/auctions'] = async (params, id) => (id === 'new' ? auctionCreate() : auctionsHome());
-  routes['/a'] = async (params, code) => (code ? auctionRoom(params, code) : auctionsHome());
+  // Calcutta auctions were retired (Dec 2026): old links land on the home page.
+  routes['/auctions'] = routes['/a'] = async () => { location.replace('/'); };
 
   routes['/account'] = async () => {
     const since = memberSince();
@@ -2990,7 +2940,7 @@
   // -------------------------------------------------------------- router
   // Sections also live at real addresses (/calendar, /matches, …) so search engines can list them.
   // A "#/…" link still wins when present; otherwise the address itself picks the page.
-  const APP_PATHS = new Set(['search', 'calendar', 'games', 'venues', 'near', 'results', 'matches', 'stakes', 'tournament-results', 'auctions', 'post', 'scan', 'alerts', 'newsletter', 'scout', 'account', 'claim', 'report']);
+  const APP_PATHS = new Set(['search', 'calendar', 'games', 'venues', 'near', 'results', 'stakes', 'tournament-results', 'post', 'alerts', 'newsletter', 'scout', 'account', 'claim', 'report']);
   function pathRoute() {
     const seg = location.pathname.split('/')[1] || '';
     return APP_PATHS.has(seg) ? location.pathname.replace(/\/+$/, '') + location.search : '/';
@@ -3025,6 +2975,7 @@
     const { pathPart, params, segs } = parseHash();
     window.scrollTo(0, 0);
     trackPage(pathPart);
+    try { window.dispatchEvent(new Event('bat:route')); } catch {}
     const shorts = document.getElementById('homeShorts');
     if (shorts) shorts.hidden = !(segs.length === 0 || pathPart === '/');
     // exact match first
@@ -3059,7 +3010,6 @@
   });
 
   memberSince();
-  moneyTicker();
   window.addEventListener('hashchange', render);
   window.addEventListener('popstate', render);
   // Same-page navigation for links to the app's own sections: no full reload, just draw the new page.

@@ -64,7 +64,7 @@ const BASE_GUIDES = [
 <h2>6. Promote it</h2>
 <p>Post the event on the room's social pages and in local pool groups at least a week ahead, and again the day before. <a href="/post">List it free on Billiard Action Time</a> — it gets its own page and a share graphic sized for Facebook and Instagram, and it shows up on your state and city pages.</p>
 <h2>7. Want a Calcutta?</h2>
-<p>For bigger events, a <a href="/guides/calcutta-auction-explained">Calcutta auction</a> adds excitement. Our free <a href="/auctions">Calcutta tool</a> handles bidding and payouts from players' phones. Check your local laws first.</p>`
+<p>For bigger events, a <a href="/guides/calcutta-auction-explained">Calcutta auction</a> adds excitement. Check your local laws first.</p>`
   },
   {
     slug: 'double-elimination-brackets', title: 'Double-Elimination Brackets Explained (With Byes and the "True Double" Final)',
@@ -131,7 +131,7 @@ const BASE_GUIDES = [
 <li>Collect money as you go, not after the tournament.</li>
 <li>Keep a clear written record of every owner and price.</li>
 </ul>
-<p>Our free <a href="/auctions">online Calcutta tool</a> lets everyone bid from their phone and works out the payouts for you.</p>
+
 <p class="muted"><b>Important:</b> Calcutta auctions are treated differently from place to place. Check your local and state laws before running one. Billiard Action Time does not take, hold or pay out money.</p>`
   },
   {
@@ -339,7 +339,7 @@ const BASE_GUIDES = [
 <h2>2. Ask at the pool room</h2>
 <p>The person at the counter knows every event in the room and usually the ones nearby. Look for flyers at the counter, on the walls and near the restrooms. Many rooms run the same event on the same night each week, such as an 8-Ball tournament every Tuesday or a 9-Ball tournament every Sunday afternoon.</p>
 <h2>3. Join the local pool groups</h2>
-<p>Search Facebook for your city or region plus "pool" or "billiards." These groups are where directors post flyers, changes and cancellations. When you see a flyer for an event we don't have, you can <a href="/post">post it free</a> or <a href="/scan">scan the flyer</a> and it will show up for everyone.</p>
+<p>Search Facebook for your city or region plus "pool" or "billiards." These groups are where directors post flyers, changes and cancellations. When you see a flyer for an event we don't have, you can <a href="/post">post it free</a> and it will show up for everyone.</p>
 <h2>4. Leagues lead to tournaments</h2>
 <p>League nights are a good way to meet the local players, and league players always know where the weekend tournaments are. Many leagues also run their own tournaments and qualifiers.</p>
 <h2>5. Plan around the big ones</h2>
@@ -447,7 +447,7 @@ export function aboutPage(cfg) {
   <ul>
   <li><b>Tournament listings, updated every day.</b> We gather events from tournament directors, pool rooms, public tournament calendars and players' submissions, check them for duplicates and mistakes, and organize them by state, city, game and date.</li>
   <li><b>This weekend's tournaments.</b> One page per state that always shows the coming weekend.</li>
-  <li><b>Free tools for directors and players:</b> <a href="/post">free tournament posting</a> with share graphics, a <a href="/scan">flyer scanner</a>, an online <a href="/auctions">Calcutta auction</a>, the <a href="/matches">Match Finder</a> and the <a href="/money-matches/">Money Match</a> board.</li>
+  <li><b>Free tools for directors and players:</b> <a href="/post">free tournament posting</a> with share graphics.</li>
   <li><b><a href="/guides/">Guides</a></b> on game rules, brackets, payouts, handicaps and running a tournament.</li>
   </ul>
   <h2>Accuracy</h2>
@@ -467,7 +467,7 @@ export function contactPage(cfg) {
   <p style="font-size:1.15em"><b>Email:</b> <a href="mailto:${EMAIL}">${EMAIL}</a></p>
   <h2>Quick links</h2>
   <ul>
-  <li><b>Post a tournament:</b> <a href="/post">list it free here</a>, or snap a flyer with the <a href="/scan">flyer scanner</a>.</li>
+  <li><b>Post a tournament:</b> <a href="/post">list it free here</a>.</li>
   <li><b>Fix a listing:</b> open the tournament and tap "Report a problem," or email us the link and the correction.</li>
   <li><b>Run a pool room or a tour?</b> Email us your schedule and we can add your weekly events automatically.</li>
   <li><b>Advertising and sponsorship:</b> email us to sponsor the site.</li>

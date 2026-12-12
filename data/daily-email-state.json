@@ -143,7 +143,15 @@
     "30-day-pool-training-plan",
     "one-pocket",
     "how-to-improve-your-pool-stroke",
-    "straight-pool-rules"
+    "straight-pool-rules",
+    "pool-position-play",
+    "pool-tournament-etiquette",
+    "how-to-practice-pool-alone",
+    "pool-table-sizes",
+    "pool-pre-shot-routine",
+    "find-pool-tournaments-near-you",
+    "common-pool-mistakes",
+    "how-to-read-a-tournament-flyer"
   ],
   "log": [
     {
@@ -284,6 +292,34 @@
       "picks": [
         "how-to-improve-your-pool-stroke",
         "straight-pool-rules"
+      ]
+    },
+    {
+      "date": "2026-12-09",
+      "picks": [
+        "pool-position-play",
+        "pool-tournament-etiquette"
+      ]
+    },
+    {
+      "date": "2026-12-10",
+      "picks": [
+        "how-to-practice-pool-alone",
+        "pool-table-sizes"
+      ]
+    },
+    {
+      "date": "2026-12-11",
+      "picks": [
+        "pool-pre-shot-routine",
+        "find-pool-tournaments-near-you"
+      ]
+    },
+    {
+      "date": "2026-12-12",
+      "picks": [
+        "common-pool-mistakes",
+        "how-to-read-a-tournament-flyer"
       ]
     }
   ]

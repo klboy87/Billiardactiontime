@@ -5,6 +5,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import * as D from './db.js';
+import { STATE_NAMES } from './normalize.js';
 import { GAMES, TABLE_SIZES, normalizeState, parseDate, parseTime, parseMoney, parseInteger, clean, detectLevel, zip5 } from './normalize.js';
 import { safeUrl } from './mapping.js';
 import { ingest, runSync } from './sync.js';
@@ -177,11 +178,13 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
   }
   // Visitor locations (country, state) waiting to be saved; geoSeen avoids looking up the same visitor twice.
   const pendingGeo = new Map(), geoSeen = new Set();
+  // Time on site (from /api/engage), added up in memory and saved with the other counts.
+  const pendingEngage = new Map();
   function noteGeo(req, day, visitor) {   // location once per visitor per day
     const vk = day + '|' + visitor;
     if (!geo || geoSeen.has(vk) || pendingGeo.size >= 50_000) return;
     geoSeen.add(vk); if (geoSeen.size > 200_000) geoSeen.clear();
-    try { const loc = geo.locate(clientIp(req)); if (loc) pendingGeo.set(vk, [day, visitor, loc.country, loc.countryName, loc.region]); } catch {}
+    try { const loc = geo.locate(clientIp(req)); if (loc) pendingGeo.set(vk, [day, visitor, loc.country, loc.countryName, loc.region, loc.org, loc.hosting]); } catch {}
   }
   // Which article each visitor read (for "Most read this week" in the weekly email).
   const pendingArticles = new Map();
@@ -208,6 +211,11 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     } catch { return null; }
   }
   function flushPageviews() {
+    if (pendingEngage.size) {
+      const e = [...pendingEngage.values()];
+      pendingEngage.clear();
+      try { D.recordPageTimeBulk(db, e); } catch (err) { log('time-on-site flush failed: ' + (err.message || err)); }
+    }
     if (pendingGeo.size) {
       const g = [...pendingGeo.values()];
       pendingGeo.clear();
@@ -310,6 +318,38 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         } catch (e) { console.warn('outbound click not recorded:', e.message); }
       }
       return send(req, res, 204, '');
+    }
+    // Time on page (public/engage.js sends this when a page is left or hidden). Bots and cloud networks are ignored.
+    if (m === 'POST' && p === '/api/engage') {
+      const b = await readJson(req, 2000).catch(() => null);
+      const page = typeof b?.page === 'string' ? b.page.replace(/[?].*$/, '').replace(/[^\w\/#.-]/g, '').slice(0, 80) : '';
+      const ms = Math.max(0, Math.min(Number(b?.ms) || 0, 30 * 60_000));
+      if (page && page.startsWith('/') && !isBot(req.headers['user-agent']) && pendingEngage.size < 50_000) {
+        const loc = geo ? geo.locate(clientIp(req)) : null;
+        if (!loc?.hosting) {
+          const day = D.todayIso(), visitor = visitorId(req, day), k = day + '|' + visitor + '|' + page;
+          const e = pendingEngage.get(k) || { day, visitor, page, ms: 0, views: 0, last: 0 };
+          e.ms += Math.round(ms); e.views += b.view ? 1 : 0; e.last = Date.now();
+          pendingEngage.set(k, e);
+        }
+      }
+      return send(req, res, 204, '');
+    }
+    // Upcoming tournaments in the visitor's own state (from their location), for the "near you" boxes.
+    if (m === 'GET' && p === '/api/near-me') {
+      const loc = geo ? geo.locate(clientIp(req)) : null;
+      const st = loc && loc.country === 'US' && !loc.hosting ? Object.keys(STATE_NAMES).find(c => STATE_NAMES[c] === loc.region) : null;
+      if (!st) return json(req, res, 200, { state: null }, { 'Cache-Control': 'private, no-store' });
+      const today = D.todayIso(), end = new Date(Date.parse(today + 'T00:00:00Z') + 7 * 864e5).toISOString().slice(0, 10);
+      const all = SEO.listedTournaments(db).filter(t => t.venue.state === st && t.date >= today && t.date <= end)
+        .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || '')));
+      let results = [];
+      try { results = TR.listPublic(db, { state: st, limit: 3 }).results.map(r => ({ name: r.name, venue: r.venue, city: r.city, date: r.date, winner: r.places[0]?.name || '' })); } catch {}
+      return json(req, res, 200, {
+        state: st, stateName: STATE_NAMES[st], count: all.length, tonight: all.filter(t => t.date === today).length,
+        tournaments: all.slice(0, 6).map(t => ({ name: t.name, date: t.date, time: t.time || null, game: t.game || null, venue: t.venue.name, city: t.venue.city, path: SEO.tournamentPath(db, t) })),
+        statePath: SEO.legacyStatePath(st), tonightPath: SEO.tonightPath(st), results
+      }, { 'Cache-Control': 'private, no-store' });
     }
     if (m === 'POST' && p === '/api/track') {
       const b = await readJson(req, 4000).catch(() => null);
@@ -478,7 +518,8 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
 
     // ---- Live / Calcutta auctions ----
     if (m === 'GET' && p === '/api/auctions') return json(req, res, 200, { auctions: A.listedAuctions(db) }, { 'Cache-Control': 'no-cache' });
-    if (m === 'POST' && p === '/api/auctions') {
+    if (m === 'POST' && p === '/api/auctions') return json(req, res, 410, { error: 'Calcutta auctions have been retired.' });
+    if (false) {
       if (limited(clientIp(req) + ':auction')) return json(req, res, 429, { error: 'Too many auctions created. Try again in an hour.' });
       const v = A.validateAuction(await readJson(req, 50_000));
       if (v.error) return json(req, res, 400, { error: v.error });
@@ -537,7 +578,8 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       try { return json(req, res, 200, { fields: await readMoneyFlyer(b.image, cfg, { fetchFn }) }); }
       catch (e) { return json(req, res, 502, { error: e.message }); }
     }
-    if (m === 'POST' && p === '/api/money-matches') {
+    if (m === 'POST' && p === '/api/money-matches') return json(req, res, 410, { error: 'Money Matches have been retired.' });
+    if (false) {
       const isAdmin = tokenOk(req, cfg.adminToken);
       if (!isAdmin && limitedBy(joinHits, clientIp(req) + ':mmpost', 5, 3_600_000)) return json(req, res, 429, { error: 'Too many posts. Try again in an hour.' });
       const v = MM.validate(await readJson(req, 3_500_000));
@@ -577,7 +619,8 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
 
     // ---- Match Finder ----
     if (m === 'GET' && p === '/api/matches') return json(req, res, 200, { posts: M.listOpen(db) }, { 'Cache-Control': 'no-store' });
-    if (m === 'POST' && p === '/api/matches') {
+    if (m === 'POST' && p === '/api/matches') return json(req, res, 410, { error: 'Match Finder has been retired.' });
+    if (false) {
       if (limitedBy(joinHits, clientIp(req) + ':match', 6, 3_600_000)) return json(req, res, 429, { error: 'Too many posts. Try again in an hour.' });
       const v = M.validatePost(await readJson(req, 10_000));
       if (v.error) return json(req, res, 400, { error: v.error });
@@ -763,7 +806,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         flushPageviews();
         const traffic = D.visitBreakdown(db);
         traffic.pages = traffic.pages.map(r => ({ ...r, label: PAGES[r.page] || r.page }));
-        return json(req, res, 200, { ...D.pageviewCounts(db), traffic, sponsorClicks: D.sponsorClickStats(db), shotLine: D.shotLineStats(db), geo: { ...D.visitGeoStats(db), ready: !!geo?.ready?.() } });
+        return json(req, res, 200, { ...D.pageviewCounts(db), traffic, sponsorClicks: D.sponsorClickStats(db), shotLine: D.shotLineStats(db), engage: D.engagementStats(db), geo: { ...D.visitGeoStats(db), ready: !!geo?.ready?.() } });
       }
       if (m === 'POST' && p === '/api/admin/shotline-invites/remove') {
         const b = (await readJson(req)) || {};
@@ -876,6 +919,10 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     // Links built from a missing value ("…/null", "…/undefined") were being crawled: send them to the page above.
     if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^(.*?)\/(?:null|undefined)\/?$/))) return moved(x[1] === '/tournament' ? '/tournaments/' : x[1] || '/');
     if ((m === 'GET' || m === 'HEAD') && (p === '/tournament' || p === '/tournament/')) return moved('/tournaments/');
+    if ((m === 'GET' || m === 'HEAD') && (p === '/scan' || p === '/scan/')) return moved('/post');   // flyer scanner page retired (Dec 2026)
+    // Match Finder, Calcutta auctions and Money Matches were retired (Dec 2026): send old links and search results home.
+    if ((m === 'GET' || m === 'HEAD') && /^\/money-match(?:es)?(?:\/.*)?$/.test(p) && !/^\/money-match-flyer\//.test(p)) return moved('/');
+    if ((m === 'GET' || m === 'HEAD') && /^\/(?:matches|auctions|match-finder|calcutta|calcuttas|calcutta-auctions?|match\/\d+|a\/[A-Za-z0-9]{4,10})\/?$/.test(p)) return moved('/');
     if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/gear\/([a-z0-9-]{3,60})\/?$/))) { SEO.ensureFooter(db); const out = GR.buyingPage(cfg, x[1]); if (!out) return notFoundPage(); trackVisit(req, 'gear'); return html(200, out); }
     if ((m === 'GET' || m === 'HEAD') && (p === GIFT_GUIDE_PATH || p === GIFT_GUIDE_PATH + '/')) { if (p !== GIFT_GUIDE_PATH) return moved(GIFT_GUIDE_PATH); SEO.ensureFooter(db); trackVisit(req, 'gear'); return html(200, giftGuidePage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (p === '/gear' || p === '/gear/')) { if (p === '/gear') return moved('/gear/'); SEO.ensureFooter(db); trackVisit(req, 'gear'); return html(200, GR.gearPage(cfg)); }
@@ -1063,11 +1110,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     }
     if (m === 'GET' && (p === '/state' || p === '/state/')) return moved('/tournaments/');
     if (m === 'GET' && p === '/sitemap.xml') return send(req, res, 200, SEO.sitemapXml(db, cfg, (() => {
-      const { upcoming, results } = MM.listPublic(db), all = [...upcoming, ...results];
-      const players = new Set(all.flatMap(mm => [MM.playerSlug(mm.player1), MM.playerSlug(mm.player2)]).filter(Boolean));
-       return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: SHOT_LINE_PATH, pri: '0.7' }, { path: '/gear/', pri: '0.7' }, { path: GIFT_GUIDE_PATH, pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: '/terms', pri: '0.3' },
-        { path: '/money-matches/', pri: '0.8' }, ...upcoming.map(mm => ({ path: mm.path, lastmod: mm.updatedAt.slice(0, 10), pri: '0.7' })),   // past matches stay off the sitemap (same rule as tournaments)
-        ...[...players].map(s => ({ path: `/money-matches/player/${s}`, pri: '0.4' }))];
+      return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: SHOT_LINE_PATH, pri: '0.7' }, { path: '/gear/', pri: '0.7' }, { path: GIFT_GUIDE_PATH, pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: '/terms', pri: '0.3' },];
     })()), { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
     if (m === 'GET' && p === '/ads.txt' && !fs.existsSync(path.join(PUBLIC_DIR, 'ads.txt'))) {  // public/ads.txt wins when present
       const txt = SEO.adsTxt(cfg);

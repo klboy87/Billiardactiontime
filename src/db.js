@@ -126,6 +126,13 @@ CREATE TABLE IF NOT EXISTS visit_geo (
   PRIMARY KEY (day, visitor)
 );
 CREATE INDEX IF NOT EXISTS idx_visit_geo_day ON visit_geo(day);
+-- Time on site: visible time and page views per visitor per page per day (from public/engage.js).
+-- last_at (ms) tells which page was the visitor's last that day (their exit page).
+CREATE TABLE IF NOT EXISTS page_time (
+  day TEXT NOT NULL, visitor TEXT NOT NULL, page TEXT NOT NULL, ms INTEGER NOT NULL DEFAULT 0, views INTEGER NOT NULL DEFAULT 0, last_at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, visitor, page)
+);
+CREATE INDEX IF NOT EXISTS idx_page_time_day ON page_time(day);
 CREATE TABLE IF NOT EXISTS shotline_invites (
   email TEXT PRIMARY KEY, spot TEXT, visitor TEXT, day TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -214,7 +221,8 @@ export function openDb(file) {
   db.exec(MONEY_SCHEMA);
   db.exec(RESULTS_SCHEMA);
   // Columns added after launch: add them to databases created before they existed.
-  for (const sql of ['ALTER TABLE auctions ADD COLUMN ends_ms INTEGER', 'ALTER TABLE auctions ADD COLUMN starts_ms INTEGER',
+  for (const sql of ['ALTER TABLE visit_geo ADD COLUMN org TEXT', 'ALTER TABLE visit_geo ADD COLUMN hosting INTEGER',   // network owner; 1 = cloud/hosting (bots), 0 = home/phone
+    'ALTER TABLE auctions ADD COLUMN ends_ms INTEGER', 'ALTER TABLE auctions ADD COLUMN starts_ms INTEGER',
     'ALTER TABLE stakes ADD COLUMN prev_status TEXT',
     'ALTER TABLE auctions ADD COLUMN prev_status TEXT',                          // status before it was archived                            // status before it was archived
     'ALTER TABLE stake_pieces ADD COLUMN paid_in INTEGER NOT NULL DEFAULT 0',   // backer paid for their piece
@@ -494,8 +502,8 @@ export function pageviewCounts(db, todayStr = todayIso()) {
 export function recordVisitGeoBulk(db, entries) {
   if (!entries.length) return;
   tx(db, () => {
-    const stmt = db.prepare('INSERT OR IGNORE INTO visit_geo (day, visitor, country, country_name, region) VALUES (?,?,?,?,?)');
-    for (const [day, visitor, country, countryName, region] of entries) stmt.run(day, visitor, country, countryName, region);
+    const stmt = db.prepare('INSERT OR IGNORE INTO visit_geo (day, visitor, country, country_name, region, org, hosting) VALUES (?,?,?,?,?,?,?)');
+    for (const [day, visitor, country, countryName, region, org, hosting] of entries) stmt.run(day, visitor, country, countryName, region, org ?? null, hosting == null ? null : hosting ? 1 : 0);
   });
 }
 // Where visitors are from, for the admin dashboard: countries and US states for today, 7 and 30 days.
@@ -505,7 +513,7 @@ export function visitGeoStats(db, { todayStr = todayIso() } = {}) {
   const group = (col, where) => {
     const out = new Map();
     for (const [k, from] of Object.entries(ranges)) {
-      for (const r of db.prepare(`SELECT ${col} name, COUNT(*) n FROM visit_geo WHERE day >= ? AND ${where} GROUP BY ${col}`).all(from)) {
+      for (const r of db.prepare(`SELECT ${col} name, COUNT(*) n FROM visit_geo WHERE day >= ? AND hosting = 0 AND ${where} GROUP BY ${col}`).all(from)) {
         const row = out.get(r.name) || { name: r.name, today: 0, week: 0, month: 0 };
         row[k] = Number(r.n); out.set(r.name, row);
       }
@@ -514,12 +522,45 @@ export function visitGeoStats(db, { todayStr = todayIso() } = {}) {
   };
   const totals = {};
   for (const [k, from] of Object.entries(ranges)) {
-    const located = Number(db.prepare(`SELECT COUNT(*) n FROM visit_geo WHERE day >= ? AND country IS NOT NULL`).get(from).n);
+    const located = Number(db.prepare(`SELECT COUNT(*) n FROM visit_geo WHERE day >= ? AND country IS NOT NULL AND hosting = 0`).get(from).n);
+    const cloud = Number(db.prepare(`SELECT COUNT(*) n FROM visit_geo WHERE day >= ? AND hosting = 1`).get(from).n);
     const all = Number(db.prepare(`SELECT COUNT(*) n FROM (SELECT DISTINCT day, visitor FROM visits WHERE day >= ?)`).get(from).n);
-    totals[k] = { located, visitors: all };
+    totals[k] = { located, cloud, visitors: all };
   }
-  const first = db.prepare(`SELECT MIN(day) d FROM visit_geo`).get().d || null;
-  return { totals, countries: group('country_name', 'country IS NOT NULL').slice(0, 40), states: group('region', "country = 'US' AND region IS NOT NULL").slice(0, 60), since: first };
+  const first = db.prepare(`SELECT MIN(day) d FROM visit_geo WHERE hosting IS NOT NULL`).get().d || null;
+  // Cloud/hosting networks seen in the last 30 days (the bots that were filtered out), for transparency.
+  const cloudOrgs = db.prepare(`SELECT org, COUNT(*) n FROM visit_geo WHERE day >= ? AND hosting = 1 GROUP BY org ORDER BY n DESC LIMIT 8`).all(ranges.month).map(r => ({ org: r.org, count: Number(r.n) }));
+  return { totals, cloudOrgs, countries: group('country_name', 'country IS NOT NULL').slice(0, 40), states: group('region', "country = 'US' AND region IS NOT NULL").slice(0, 60), since: first };
+}
+export function recordPageTimeBulk(db, entries) {
+  if (!entries.length) return;
+  tx(db, () => {
+    const stmt = db.prepare(`INSERT INTO page_time (day, visitor, page, ms, views, last_at) VALUES (?,?,?,?,?,?)
+      ON CONFLICT(day, visitor, page) DO UPDATE SET ms = ms + excluded.ms, views = views + excluded.views, last_at = MAX(last_at, excluded.last_at)`);
+    for (const e of entries) stmt.run(e.day, e.visitor, e.page, e.ms, e.views, e.last);
+  });
+}
+// How long people stay, for the admin dashboard.
+export function engagementStats(db, { todayStr = todayIso() } = {}) {
+  const daysAgo = n => { const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  const ranges = { today: todayStr, week: daysAgo(6), month: daysAgo(29) };
+  const out = {};
+  for (const [k, from] of Object.entries(ranges)) {
+    const r = db.prepare(`SELECT COUNT(*) visitors, COALESCE(SUM(ms), 0) ms, COALESCE(SUM(views), 0) views, COALESCE(SUM(views >= 2), 0) multi
+      FROM (SELECT day, visitor, SUM(ms) ms, SUM(views) views FROM page_time WHERE day >= ? GROUP BY day, visitor)`).get(from);
+    const v = Number(r.visitors);
+    out[k] = { visitors: v, avgSeconds: v ? Math.round(Number(r.ms) / v / 1000) : 0, pagesPerVisit: v ? Math.round(Number(r.views) / v * 10) / 10 : 0, morePagesPct: v ? Math.round(Number(r.multi) * 100 / v) : 0 };
+  }
+  const from = ranges.month;
+  // Pages people stay on longest (at least 5 visitors), and the pages they most often leave from.
+  const pages = db.prepare(`SELECT page, COUNT(*) visitors, SUM(ms) ms FROM page_time WHERE day >= ? GROUP BY page HAVING COUNT(*) >= 5 ORDER BY SUM(ms) * 1.0 / COUNT(*) DESC LIMIT 12`).all(from)
+    .map(r => ({ page: r.page, visitors: Number(r.visitors), avgSeconds: Math.round(Number(r.ms) / Number(r.visitors) / 1000) }));
+  const exits = db.prepare(`WITH last AS (SELECT p.day, p.visitor, p.page FROM page_time p JOIN (SELECT day, visitor, MAX(last_at) m FROM page_time WHERE day >= ? GROUP BY day, visitor) x
+      ON x.day = p.day AND x.visitor = p.visitor AND x.m = p.last_at)
+    SELECT l.page, COUNT(*) exits, (SELECT COUNT(*) FROM page_time q WHERE q.page = l.page AND q.day >= ?) visitors FROM last l GROUP BY l.page HAVING visitors >= 5 ORDER BY exits DESC LIMIT 12`).all(from, from)
+    .map(r => ({ page: r.page, exits: Number(r.exits), visitors: Number(r.visitors), exitPct: Math.round(Number(r.exits) * 100 / Number(r.visitors)) }));
+  const since = db.prepare(`SELECT MIN(day) d FROM page_time`).get().d || null;
+  return { ...out, pages, exits, since };
 }
 export function recordVisitsBulk(db, entries) {
   if (!entries.length) return;

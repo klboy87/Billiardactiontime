@@ -1,6 +1,6 @@
 {
- "lastUpdated": "Dec 8, 2026, 7:40 PM ET",
- "checkedAt": "2026-12-09T02:20:00Z",
+ "lastUpdated": "Dec 12, 2026, 8:45 AM ET",
+ "checkedAt": "2026-12-12T14:12:30Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -289,6 +289,30 @@
   {
    "title": "53 /version.json build check",
    "status": "done Dec 8 PM (4bb6473): live, shows commit + build time; AUTOMATION.md tells routines to compare after each push"
+  },
+  {
+   "title": "54 Hanoi box stale: in-progress line + champion when two sources agree + Next Jacksonville link",
+   "status": "Dec 12 AM (f600257): (a) in-progress line + Next link done; (b) champion not done, sources could not be opened this run"
+  },
+  {
+   "title": "37(d) Jacksonville lineup from Dec 2 PBS announcement + Dec 15-20 date wording",
+   "status": "Dec 12 AM: not done, probilliardseries.com could not be opened this run (no names from memory)"
+  },
+  {
+   "title": "56 Shot Line + PR #11 live outside list: who asked; /match-finder and /calcutta 301",
+   "status": "Dec 12 AM: who-asked answered in comment (Claude sessions on the owner's account; PR #11 opened and merged by the owner's GitHub account); 301 fix done (f600257)"
+  },
+  {
+   "title": "41 Real numbers in each check comment",
+   "status": "Dec 12 AM: not done, still no read-only admin stats access"
+  },
+  {
+   "title": "57 Gift guide last shipping week (link from holiday post + order-by line)",
+   "status": "skipped: affiliate/money, needs the owner's yes"
+  },
+  {
+   "title": "58 Entry fee / added money on tournament cards",
+   "status": "Dec 12 AM: already live on home cards, city/state rows, Tonight/Weekend, tournament pages; weekly schedule now shows 'entry' and 'added' too (f600257)"
   }
  ]
 }

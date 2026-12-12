@@ -54,7 +54,21 @@ const RELATED = {
 const TOP_NOTE = {
   'pool-under-pressure-5-tricks-to-stay-calm-and-play-better': [B('pool-events-december-2026-sevilla-hanoi-jacksonville-how-to-watch#sevilla-results'), 'Watch the pros handle pressure: Mezz Sevilla Open, Dec 5–7 →'],
 };
-const relatedHtml = slug => { const r = RELATED[slug]; return r ? `<section class="sec" style="margin:16px 0"><h2>Keep reading</h2><ul class="seo-list">${r.map(([h, t]) => `<li><a href="${esc(h)}">${esc(t)}</a></li>`).join('')}</ul></section>` : ''; };
+// "Keep reading" at the end of every post: the hand-picked links when there are some, otherwise the 3 posts
+// sharing the most title words (newest first on ties), plus today's aim challenge to keep people on the site.
+const STOP = new Set('the a an and or of to in on for with how what why your you is are vs from at by it its this that pool billiards guide beginners explained beginner rules 2026 2027 tips'.split(' '));
+const words = t => new Set(String(t).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(w => w.length > 2 && !STOP.has(w)));
+function readNext(slug) {
+  const me = POSTS.find(p => p.slug === slug); if (!me) return [];
+  const mine = words(me.title);
+  return POSTS.filter(p => p.slug !== slug).map(p => { let n = 0; for (const w of words(p.title)) if (mine.has(w)) n++; return [p, n]; })
+    .sort((a, b) => b[1] - a[1] || b[0].date.localeCompare(a[0].date)).slice(0, 3).map(([p]) => [`/blog/${p.slug}`, p.title + ' →']);
+}
+const relatedHtml = slug => {
+  const r = RELATED[slug] || readNext(slug);
+  return `<section class="sec" style="margin:16px 0"><h2>Keep reading</h2>${r.length ? `<ul class="seo-list">${r.map(([h, t]) => `<li><a href="${esc(h)}">${esc(t)}</a></li>`).join('')}</ul>` : ''}
+    <p class="card" style="margin:12px 0 0;padding:10px 14px">🎯 <b>Before you go:</b> try <a href="/play/aim-trainer">today's 5-shot aim challenge</a>. Same shots for everyone; keep your daily streak going.</p></section>`;
+};
 const topNoteHtml = slug => { const t = TOP_NOTE[slug]; return t ? `<p class="card" style="margin:0 0 14px;padding:10px 14px;border:2px solid #c9a227;font-weight:700"><a href="${esc(t[0])}">${esc(t[1])}</a></p>` : ''; };
 
 function load() {
