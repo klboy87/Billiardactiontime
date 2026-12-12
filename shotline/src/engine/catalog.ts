@@ -164,7 +164,7 @@ export function addObjectBall(catalog: BallCatalog, table: Vec2, image: Vec2, ap
     pattern: named.pattern === "cue" ? "solid" : named.pattern,
     swatch: named.swatch,
     sampled: rgbHex(appearance),
-    label: `#${number} ${named.name}`,
+    label: `#${number}`,
     thumb: circleThumb(named.swatch, named.pattern === "stripe"),
   };
   return { cue: catalog.cue, objects: [...catalog.objects, ball] };
@@ -341,7 +341,7 @@ function toBall(
     pattern,
     swatch: BALL_SWATCH[name],
     sampled: rgbHex(source.appearance),
-    label: role === "cue" ? "Cue" : `#${number} ${name}`,
+    label: role === "cue" ? "Cue" : `#${number}`,
     thumb: circleThumb(BALL_SWATCH[name], pattern === "stripe"),
   };
 }
@@ -357,7 +357,7 @@ function relabel(ball: CatalogBall, role: "cue" | "object", number: number): Cat
     role,
     number,
     pattern,
-    label: `#${number} ${ball.name}`,
+    label: `#${number}`,
     thumb: circleThumb(ball.swatch, pattern === "stripe"),
   };
 }

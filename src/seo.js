@@ -314,7 +314,7 @@ function eventRows(db, list, { showCity = true, byDay = false } = {}) {
     if (ml !== month) { if (month) html += '</tbody></table></div>'; month = ml; html += `<h3 class="seo-month">${esc(ml)}</h3><div class="card seo-tbl"><table class="t"><tbody>`; }
     const v = t.venue;
     html += `<tr${F.has(t.id) ? ' class="feat-row"' : ''}${v.lat != null && v.lng != null ? ` data-lat="${v.lat}" data-lng="${v.lng}"` : ''}><td class="seo-date">${esc(shortDate(t.date))}${t.time ? `<br><small class="muted">${esc(fmtTime(t.time))}</small>` : ''}${byDay ? "" : badge(t.date)}</td>
-      <td>${F.has(t.id) ? '<span class="feat-badge">⭐ Featured</span> ' : ''}<a href="${tournamentPath(db, t)}"><b>${esc(t.name)}</b></a><br><small class="muted">${esc(v.name)}${showCity ? ` · ${esc(v.city)}, ${esc(v.state)}` : ''}${gameWord(t.game) ? ' · ' + esc(t.game) : ''}${t.entry != null ? ' · ' + money(t.entry) + ' entry' : ''}${t.added ? ' · ' + money(t.added) + ' added' : ''}${going.get(t.id) ? ` · <b>👍 ${going.get(t.id)} going</b>` : ''}</small></td></tr>`;
+      <td>${F.has(t.id) ? '<span class="feat-badge">⭐ Featured</span> ' : ''}<a href="${tournamentPath(db, t)}"><b>${esc(t.name)}</b></a><br><small class="muted">${esc(v.name)}${showCity ? ` · ${esc(v.city)}, ${esc(v.state)}` : ''}${gameWord(t.game) ? ' · ' + esc(t.game) : ''}${t.entry != null ? ' <span class="price-chip">' + money(t.entry) + ' entry</span>' : ''}${t.added ? ' <span class="added-chip">💰 ' + money(t.added) + ' added</span>' : ''}${going.get(t.id) ? ` · <b>👍 ${going.get(t.id)} going</b>` : ''}</small></td></tr>`;
   }
   return html + (month ? '</tbody></table></div>' : '');
 }

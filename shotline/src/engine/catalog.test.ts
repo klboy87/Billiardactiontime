@@ -94,7 +94,7 @@ describe("photo auto-scan ball list", () => {
 
     for (const ball of catalog.objects) {
       expect(ball.role).toBe("object");
-      expect(ball.label).toBe(`#${ball.number} ${ball.name}`);
+      expect(ball.label).toBe(`#${ball.number}`);
       expect(ball.swatch.startsWith("#")).toBe(true);
       expect(ball.sampled.startsWith("#")).toBe(true);
       expect(ball.thumb.startsWith("data:image/svg+xml")).toBe(true);
@@ -214,7 +214,7 @@ describe("guided ball, pocket, and rails", () => {
     expect(next.cue?.table).toEqual(yellow.table);
     expect(next.objects.some((ball) => ball.name === "White" || ball.sampled.startsWith("#f"))).toBe(true);
     expect(next.objects.map((ball) => ball.number)).toEqual([1, 2, 3]);
-    expect(next.objects.every((ball) => ball.label === `#${ball.number} ${ball.name}`)).toBe(true);
+    expect(next.objects.every((ball) => ball.label === `#${ball.number}`)).toBe(true);
   });
 
   it("names the usual ball colors, including a stripe", () => {

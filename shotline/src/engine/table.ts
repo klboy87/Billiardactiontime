@@ -6,9 +6,9 @@ export const BALL_RADIUS_IN = TABLE_PRESETS["9ft"].ballR;
 export const BALL_DIAMETER_IN = BALL_RADIUS_IN * 2;
 
 /**
- * The four corner handles sit on the centers of the corner pockets.
- * The rubber nose is this far inside that rectangle, on every side.
- * The ball's center meets the cushion one ball radius inside the nose.
+ * Pocket jaws on a real table sit about this far outside the rubber.
+ * The white frame in Shot Line sits on the cushions themselves, so rail
+ * contact uses the frame as the rubber and does not add this inset.
  */
 export const NOSE_FROM_POCKET_IN = 2.5;
 
@@ -25,7 +25,8 @@ export function jawOnBallPath(jaw: Vec2, xIn: number, yIn: number): Vec2 {
 }
 
 export function ballCenterLimits(xIn: number, yIn: number) {
-  const inset = NOSE_FROM_POCKET_IN + BALL_RADIUS_IN;
+  // The calibrated frame is the rubber. The ball's center meets it one radius in.
+  const inset = BALL_RADIUS_IN;
   return {
     inset,
     minX: inset,

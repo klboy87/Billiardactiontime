@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BALL_RADIUS_IN, NOSE_FROM_POCKET_IN, buildPockets, viewSize, type Pocket } from "./table.ts";
-import { dist, normalize, sub } from "./vec.ts";
+import { BALL_RADIUS_IN, buildPockets, viewSize, type Pocket } from "./table.ts";
+import { dist, normalize, pointSegmentDistance, sub } from "./vec.ts";
 import { cutInfo, ghostBall } from "./shot.ts";
 import {
   angleFromRail,
+  bankClear,
   bankLabels,
   bankMakeable,
   bankPaths,
@@ -13,7 +14,9 @@ import {
   evaluateRail,
   leaveDirection,
   reflectAcross,
+  solveBanks,
   type BankInput,
+  type BankPath,
 } from "./bank.ts";
 
 const xIn = 50;
@@ -127,7 +130,7 @@ describe("bank reflection", () => {
   });
 
   it("puts the contact where the object-to-mirror line meets the cushion", () => {
-    const railX = xIn - (NOSE_FROM_POCKET_IN + BALL_RADIUS_IN);
+    const railX = xIn - BALL_RADIUS_IN;
     const object = { x: 20, y: 20 };
     const aim = { x: 20, y: 80 };
     const pocket: Pocket = {
@@ -280,7 +283,7 @@ describe("bank reflection", () => {
     expect(blocked.ok).toBe(true);
     if (!blocked.ok) return;
     expect(blocked.path.ballHit).not.toBeNull();
-    expect(blocked.path.warning).toMatch(/Hits a ball/);
+    expect(blocked.path.warning).toMatch(/Blocked by ball/);
   });
 
   it("drops a rail whose line into the ghost crosses another ball, and still offers the open rails", () => {
@@ -319,7 +322,75 @@ describe("bank reflection", () => {
     );
     const blockedRail = again.find((path) => path.rail === open.rail);
     expect(blockedRail?.aimBlocked).toBe(true);
-    expect(blockedRail?.warning).toMatch(/Hits a ball/);
+    expect(blockedRail?.warning).toMatch(/Blocked by ball/);
+  });
+
+  it("puts every rail bounce on the rubber, one ball radius outside the center", () => {
+    const aim = { x: 20, y: 80 };
+    const pocket: Pocket = {
+      id: "fake",
+      name: "Fake",
+      short: "Fake",
+      kind: "corner",
+      jawA: { x: 18, y: 80 },
+      jawB: { x: 22, y: 80 },
+      aim,
+      hole: { x: 20, y: 83 },
+    };
+    for (const rail of ["near", "right", "far", "left"] as const) {
+      const hit = evaluateRail(input({ object: { x: 24, y: 40 }, pocket, pockets: [pocket] }), rail);
+      if (!hit.ok) continue;
+      for (const bounce of hit.path.bounces) {
+        expect(dist(bounce.center, bounce.cushionContact)).toBeCloseTo(BALL_RADIUS_IN, 5);
+        expect(bounce.center).toEqual(bounce.contact);
+        if (bounce.rail === "left") expect(bounce.cushionContact.x).toBeCloseTo(0, 5);
+        if (bounce.rail === "right") expect(bounce.cushionContact.x).toBeCloseTo(xIn, 5);
+        if (bounce.rail === "near") expect(bounce.cushionContact.y).toBeCloseTo(0, 5);
+        if (bounce.rail === "far") expect(bounce.cushionContact.y).toBeCloseTo(yIn, 5);
+        const along = bounce.rail === "left" || bounce.rail === "right" ? "y" : "x";
+        expect(bounce.cushionContact[along]).toBeCloseTo(bounce.center[along], 5);
+      }
+    }
+  });
+
+  it("bypasses a 1-rail bank blocked by a mid-table ball", () => {
+    const aim = { x: 20, y: 80 };
+    const pocket: Pocket = {
+      id: "fake",
+      name: "Fake",
+      short: "Fake",
+      kind: "corner",
+      jawA: { x: 18, y: 80 },
+      jawB: { x: 22, y: 80 },
+      aim,
+      hole: { x: 20, y: 83 },
+    };
+    const object = { x: 20, y: 20 };
+    const clear = evaluateRail(input({ object, pocket, pockets: [pocket] }), "right");
+    expect(clear.ok).toBe(true);
+    if (!clear.ok) return;
+    const blocker = {
+      x: (object.x + clear.path.contact.x) / 2,
+      y: (object.y + clear.path.contact.y) / 2,
+    };
+    const blocked = evaluateRail(input({ object, pocket, pockets: [pocket], extras: [blocker] }), "right");
+    expect(blocked.ok).toBe(true);
+    if (!blocked.ok) return;
+    expect(blocked.path.ballHit).not.toBeNull();
+    expect(blocked.path.warning).toMatch(/Blocked by ball/);
+    const scene = input({ object, pocket, pockets: [pocket], extras: [blocker] });
+    const chosen = solveBanks(scene, "min");
+    expect(chosen.length).toBeGreaterThan(0);
+    const shot = chosen[0];
+    expect(bankClear(scene, shot)).toBe(true);
+    expect(shot.ballHit).toBeNull();
+    expect(shot.aimBlocked).toBe(false);
+    const lane = [shot.object, ...shot.bounces.map((bounce) => bounce.center), shot.pocket.aim];
+    for (let i = 0; i < lane.length - 1; i++) {
+      expect(pointSegmentDistance(blocker, lane[i], lane[i + 1])).toBeGreaterThanOrEqual(BALL_RADIUS_IN * 2 - 1e-6);
+    }
+    const sameBlockedRail = shot.rail === "right" && shot.railCount === 1;
+    expect(sameBlockedRail).toBe(false);
   });
 
   it("bends only the leave when the short/long correction is on", () => {
@@ -384,7 +455,10 @@ describe("owner-reported banks", () => {
     );
     expect(hit.ok).toBe(true);
     if (!hit.ok) return;
-    expect(hit.path.contact.y).toBeCloseTo(NOSE_FROM_POCKET_IN + BALL_RADIUS_IN, 5);
+    expect(hit.path.contact.y).toBeCloseTo(BALL_RADIUS_IN, 5);
+    expect(hit.path.bounces[0].cushionContact.y).toBeCloseTo(0, 5);
+    expect(hit.path.bounces[0].center.y).toBeCloseTo(BALL_RADIUS_IN, 5);
+    expect(dist(hit.path.bounces[0].center, hit.path.bounces[0].cushionContact)).toBeCloseTo(BALL_RADIUS_IN, 5);
     expect(hit.path.intoRailDeg).toBeGreaterThan(20);
     expect(hit.path.intoRailDeg).toBeLessThan(85);
     expect(hit.path.offRailDeg).toBeCloseTo(hit.path.intoRailDeg, 4);
@@ -438,3 +512,95 @@ describe("owner-reported banks", () => {
     }
   });
 });
+
+describe("minimum rails and the bar-box near-right bank", () => {
+  const bar = viewSize("7", "end");
+  const barPockets = buildPockets(bar.xIn, bar.yIn, "standard");
+  const nearRight = barPockets.find((pocket) => pocket.id === "near-right")!;
+  // Object tucked on the bottom-left cushion, cue near bottom-center.
+  // One-rail search used to return nothing: near and right hold the pocket,
+  // the left rail says the ball is on the cushion, and the far rail is the wrong side.
+  const object = { x: 4.2, y: 8 };
+  const cue = { x: 19.5, y: 10 };
+
+  function barInput(over: Partial<BankInput> = {}): BankInput {
+    return {
+      object,
+      cue,
+      extras: [],
+      pocket: nearRight,
+      pockets: barPockets,
+      xIn: bar.xIn,
+      yIn: bar.yIn,
+      correctionDeg: 0,
+      ...over,
+    };
+  }
+
+  function crossesCue(path: BankPath, ball = cue): boolean {
+    const points = [path.object, ...path.bounces.map((bounce) => bounce.contact), path.pocket.aim];
+    for (let i = 0; i < points.length - 1; i++) {
+      const gap = dist(ball, closest(ball, points[i], points[i + 1]));
+      const along = dist(points[i], closest(ball, points[i], points[i + 1]));
+      if (along > 0.4 && along < dist(points[i], points[i + 1]) - 0.2 && gap < 2.25 - 0.08) return true;
+    }
+    return false;
+  }
+
+  it("never leaves the near-right bar-box bank blank, and the line does not run through the cue ball", () => {
+    const banks = solveBanks(barInput(), "min");
+    expect(banks.length).toBeGreaterThan(0);
+    const shot = banks[0];
+    expect(shot.pocket.id).toBe("near-right");
+    expect(shot.railCount).toBeGreaterThanOrEqual(1);
+    expect(shot.railCount).toBeLessThanOrEqual(3);
+    expect(shot.bounces).toHaveLength(shot.railCount);
+    expect(crossesCue(shot)).toBe(false);
+    expect(bankClear(barInput(), shot)).toBe(true);
+    for (const bounce of shot.bounces) {
+      expect(bounce.intoDeg).toBeGreaterThanOrEqual(5);
+      expect(bounce.offDeg).toBeGreaterThanOrEqual(5);
+      expect(Math.hypot(bounce.nose.x - bounce.contact.x, bounce.nose.y - bounce.contact.y)).toBeCloseTo(BALL_RADIUS_IN, 5);
+      expect(Math.hypot(bounce.cushionContact.x - bounce.center.x, bounce.cushionContact.y - bounce.center.y)).toBeCloseTo(BALL_RADIUS_IN, 5);
+    }
+
+    const through = barInput({ object: { x: 8, y: 9 }, cue: { x: 20, y: 6 } });
+    const blocked = bankPaths(through).find((path) => path.rail === "left");
+    expect(blocked).toBeTruthy();
+    expect(crossesCue(blocked!, through.cue!)).toBe(true);
+    const stepped = solveBanks(through, "min")[0];
+    expect(stepped.railCount).toBeGreaterThan(1);
+    expect(crossesCue(stepped, through.cue!)).toBe(false);
+    expect(bankClear(through, stepped)).toBe(true);
+  });
+
+  it("keeps the minimum rail count until the player adds a rail", () => {
+    const open = {
+      object: { x: 20, y: 30 },
+      cue: { x: 12, y: 18 },
+      pocket: barPockets.find((pocket) => pocket.id === "right-side")!,
+    };
+    const minimum = solveBanks(barInput(open), "min");
+    const added = solveBanks(barInput(open), 2);
+    expect(minimum.length).toBeGreaterThan(0);
+    expect(minimum[0].railCount).toBe(1);
+    expect(added.length).toBeGreaterThan(0);
+    expect(added[0].railCount).toBe(2);
+    expect(added[0].bounces).toHaveLength(2);
+    const sameContact =
+      dist(minimum[0].contact, added[0].contact) < 0.5 && minimum[0].rail === added[0].rail && added[0].bounces.length === 1;
+    expect(sameContact).toBe(false);
+    const back = solveBanks(barInput(open), "min");
+    expect(back[0].railCount).toBe(1);
+    expect(dist(back[0].contact, minimum[0].contact)).toBeLessThan(0.05);
+  });
+});
+
+function closest(p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }) {
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const l2 = abx * abx + aby * aby;
+  if (l2 < 1e-12) return a;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / l2));
+  return { x: a.x + abx * t, y: a.y + aby * t };
+}

@@ -51,6 +51,14 @@ def fix_city(venue, city, state):
         if st == state and re.search(pat, (venue or '').lower()): return c
     return CITY_SPELLING.get(((city or '').strip().lower(), state), city)
 
+def parse_fee(v):
+    """RackRadar entry fee -> whole dollars. It comes as a number or as text like "$20", "$$20" (escaped) or "$20 + $5 greens"; take the first amount."""
+    if isinstance(v, (int, float)): return int(v) if v > 0 else None
+    m = re.search(r'(\d+(?:\.\d+)?)', str(v or ''))
+    if not m: return None
+    n = float(m.group(1))
+    return int(n) if 0 < n < 10000 else None
+
 def entry(prefix, name, date, venue, city, state, address='', zip_='', game=None, fee=None, notes='', venue_in_id=True):
     city = fix_city(venue, city, state)
     e = {'id': f'{prefix}{slug(name)}-{slug(venue) + "-" if venue_in_id else ""}{date}', 'name': name, 'date': date, 'venue': venue}
@@ -110,7 +118,7 @@ if i >= 0:
         addr = v.get('address') or ''
         zm = re.search(r'\b(\d{5})\b(?=[^\d]*$)', addr)
         street = addr.split(',')[0].strip() if addr else ''
-        fee = t.get('entryFee'); fee = int(fee) if isinstance(fee, (int, float)) and fee > 0 else None
+        fee = parse_fee(t.get('entryFee'))
         cands.append(entry('rr-', name, date, v['name'], v.get('city') or '', state_code(v.get('state')), street,
                            zm.group(1) if zm else '', game_of(name, t.get('gameType') or ''), fee, 'Source: rackradar.com'))
 
@@ -184,7 +192,7 @@ for t in rr_recurring:
         continue
     addr = v.get('address') or ''
     zm = re.search(r'\b(\d{5})\b(?=[^\d]*$)', addr)
-    fee = t.get('entryFee'); fee = int(fee) if isinstance(fee, (int, float)) and fee > 0 else None
+    fee = parse_fee(t.get('entryFee'))
     rec = info if isinstance(info, str) else (info.get('description') or info.get('text') or info.get('label') or '') if isinstance(info, dict) else ''
     for date in dates:
         if not weekday_ok(name, date): continue

@@ -1,0 +1,49 @@
+{
+  "image": "blue-bar.jpg",
+  "width": 1080,
+  "height": 1440,
+  "tableSize": "7",
+  "filming": "end",
+  "pocketFit": "standard",
+  "corners": [
+    [
+      90.0,
+      1288.0
+    ],
+    [
+      990.0,
+      1312.0
+    ],
+    [
+      812.0,
+      292.0
+    ],
+    [
+      268.0,
+      262.0
+    ]
+  ],
+  "cue": [
+    24.0,
+    6.0
+  ],
+  "object": [
+    8.0,
+    12.0
+  ],
+  "extras": [
+    [
+      18.0,
+      16.0
+    ],
+    [
+      24.0,
+      48.0
+    ],
+    [
+      16.0,
+      28.0
+    ]
+  ],
+  "note": "Blue-cloth bar box, phone perspective. Ball centers are in table inches."
+}

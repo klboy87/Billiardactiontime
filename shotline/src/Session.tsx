@@ -15,15 +15,13 @@ import {
   type SelfTimer,
 } from "./capture.ts";
 import { drawLoupe, drawOverlay } from "./draw.ts";
-import { bankShotRead, banksForTarget, describeReject, evaluateRail, RAIL_NAME, type BankPath, type RailId } from "./engine/bank.ts";
+import { bankShotRead, banksForTarget, describeReject, evaluateRail, RAIL_NAME, type BankPath, type BankRails, type RailId } from "./engine/bank.ts";
 import { kickFromContact, kickRailLimit, nearestRail, pocketEndPoint, solveKick, type KickPath, type KickRails } from "./engine/kick.ts";
 import { pocketMap } from "./engine/map.ts";
 import { chooseFrame, deltaOf, sharpnessOf, type ScoredFrame } from "./engine/frames.ts";
 import {
   addObjectBall,
   assignCue,
-  bankPathAt,
-  ghostOnPath,
   kickAimPoint,
   minimumBankRails,
   minimumKickRails,
@@ -35,6 +33,8 @@ import {
 import { sampleAppearance, type Raster } from "./engine/detect.ts";
 import { cutHeadline, outcomeCopy } from "./engine/format.ts";
 import { applyH, calibrationHomography, isConvexQuad, type Mat3 } from "./engine/homography.ts";
+import { projectedBallRadius } from "./engine/rings.ts";
+import { nonClothCentroid, snapTablePoint } from "./engine/snap.ts";
 import { tableInches, tableQuadIssue } from "./engine/orient.ts";
 import { decodeShotState } from "shot-engine";
 import { chooseCuePocket, choosePocket, solveCueToPocket, solveShot, type ShotRead, type Speed, type Spin } from "./engine/shot.ts";
@@ -119,7 +119,8 @@ export function Session({
   const [kickPocketId, setKickPocketId] = useState<string | null>(null);
   const [kickContact, setKickContact] = useState<{ rail: RailId; along: number } | null>(null);
   const [kickManual, setKickManual] = useState(false);
-  const [kickRails, setKickRails] = useState<KickRails>("any");
+  const [kickRails, setKickRails] = useState<KickRails>(1);
+  const [bankRails, setBankRails] = useState<BankRails>("min");
   const [kickIndex, setKickIndex] = useState(0);
   const [ignoreBalls, setIgnoreBalls] = useState(false);
   const [kickStep, setKickStep] = useState<KickStep>("start");
@@ -143,7 +144,7 @@ export function Session({
   const autoScan = useRef(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [recording, setRecording] = useState(false);
-  const [stageOnly, setStageOnly] = useState(false);
+  const [stageOnly, setStageOnly] = useState(() => new URLSearchParams(window.location.search).get("full") === "1");
   const [recordSeconds, setRecordSeconds] = useState(0);
   const canRecord =
     typeof MediaRecorder !== "undefined" &&
@@ -196,6 +197,8 @@ export function Session({
   objectRef.current = objectBall;
   const extrasRef = useRef(extras);
   extrasRef.current = extras;
+  const detectedRef = useRef<Vec2[]>([]);
+  const obstacleScan = useRef(false);
   const pointerRef = useRef<PointerDrag | null>(null);
   const recordRef = useRef<{ rec: MediaRecorder; chunks: Blob[]; timer: number } | null>(null);
   const paintRef = useRef<() => void>(() => {});
@@ -292,10 +295,13 @@ export function Session({
       correctionDeg: correction,
       speed,
       spin,
+      rails: bankRails,
     });
-  }, [mode, cueOnly, objectBall, cue, extras, pocketId, pockets, view.xIn, view.yIn, correction, speed, spin, calibrated]);
+  }, [mode, cueOnly, objectBall, cue, extras, pocketId, pockets, view.xIn, view.yIn, correction, speed, spin, calibrated, bankRails]);
   const bank =
-    railId === "auto" ? (bankOptions[0] ?? null) : (bankOptions.find((path) => path.rail === railId) ?? null);
+    railId === "auto"
+      ? (bankOptions[0] ?? null)
+      : (bankOptions.find((path) => path.rail === railId) ?? bankOptions[0] ?? null);
   const shot = mode === "bank" ? (bank ? bankShotRead(bank) : null) : mode === "kick" ? null : straightShot;
   const diagram = useMemo(() => {
     if (!mapping) return null;
@@ -341,6 +347,36 @@ export function Session({
     if (!kickSolutions.length) return null;
     return kickSolutions[Math.min(kickIndex, kickSolutions.length - 1)] ?? null;
   }, [mode, kickTable, kickManual, kickContact, kickSolutions, kickIndex, guidedKickRails]);
+  useEffect(() => {
+    const zoom = Number(new URLSearchParams(window.location.search).get("zoom"));
+    if (!(zoom > 1) || !bank || !mapping) return;
+    let tries = 0;
+    let timer = 0;
+    const aim = () => {
+      const imageEl = imageRef.current;
+      const { cssW, cssH } = sizeRef.current;
+      tries += 1;
+      if (!imageEl?.naturalWidth || cssW < 20 || cssH < 20) {
+        if (tries < 40) timer = window.setTimeout(aim, 50);
+        return;
+      }
+      const cushion = bank.bounces[0]?.cushionContact ?? bank.contact;
+      const image = applyH(mapping.toImage, cushion);
+      if (!Number.isFinite(image.x)) return;
+      const srcW = imageEl.naturalWidth;
+      const srcH = imageEl.naturalHeight;
+      const base = fitContain(srcW, srcH, cssW, cssH);
+      const z = Math.max(1, Math.min(4, zoom));
+      zoomRef.current = z;
+      panRef.current = {
+        x: base.w * z * (0.5 - image.x / srcW),
+        y: base.h * z * (0.42 - image.y / srcH),
+      };
+    };
+    aim();
+    return () => window.clearTimeout(timer);
+  }, [bank, mapping, stageOnly, mediaReady]);
+
   const bankEmpty = useMemo(() => {
     const traveler = cueOnly ? cue : objectBall;
     if (!traveler) return cueOnly ? "Tap the cue ball, then a pocket." : "Tap the object ball, then a pocket.";
@@ -384,23 +420,11 @@ export function Session({
     if (mode === "kick") return minimumKickRails(table);
     return 0;
   }, [objectBall, guidePocket, calibrated, mode, cue, extras, pockets, view.xIn, view.yIn]);
-  const multiBank = useMemo(() => {
-    if (mode !== "bank" || !catalog || !objectBall || !guidePocket || railCount <= 1 || !calibrated) return null;
-    return bankPathAt(
-      { cue, object: objectBall, extras, pocket: guidePocket, pockets, xIn: view.xIn, yIn: view.yIn },
-      railCount,
-    ).multi;
-  }, [mode, catalog, objectBall, guidePocket, railCount, calibrated, cue, extras, pockets, view.xIn, view.yIn]);
-  const railGhost = useMemo(() => {
-    if (!multiBank || !objectBall) return null;
-    const toward = multiBank.hits[0]?.contact ?? multiBank.points[1];
-    if (!toward) return null;
-    return ghostOnPath(objectBall, toward);
-  }, [multiBank, objectBall]);
   const railSyncKey = `${mode}|${selectedBallId ?? ""}|${pocketId}|${guidedMin}|${guidePocket?.id ?? ""}`;
   useEffect(() => {
     if (!catalog || !selectedBallId || !objectBall) return;
     setRailCount(guidedMin);
+    if (mode === "bank") setBankRails("min");
     if (mode !== "kick" || !cue || !guidePocket) return;
     setKickStart(cue);
     setKickEnd(kickAimPoint(objectBall, guidePocket, view.xIn, view.yIn));
@@ -471,7 +495,10 @@ export function Session({
     };
     image.onerror = () => setLoadError("That picture couldn't be opened.");
     if (source.kind === "sample") {
-      fetch(`${import.meta.env.BASE_URL}sample/table.json`)
+      const params = new URLSearchParams(window.location.search);
+      const cloth = params.get("cloth");
+      const samplePath = cloth === "blue" ? "fixtures/blue-bar.json" : "sample/table.json";
+      fetch(`${import.meta.env.BASE_URL}${samplePath}`)
         .then((response) => {
           if (!response.ok) throw new Error("missing sample");
           return response.json() as Promise<SampleFile>;
@@ -533,6 +560,62 @@ export function Session({
             setRailId("near");
             setTool("object");
             setStepLocked(true);
+          } else if (layout === "bank-avoid") {
+            setTableSize("7");
+            setFilming("end");
+            setMode("bank");
+            setPocketId("far-left");
+            setRailId("auto");
+            setBankRails("min");
+            setTool("pocket");
+            setStepLocked(true);
+          } else if (layout === "bank-zoom") {
+            setTableSize("7");
+            setFilming("end");
+            setMode("bank");
+            setPocketId("far-right");
+            setRailId("left");
+            setBankRails(1);
+            setTool("pocket");
+            setStepLocked(true);
+          } else if (layout === "bank-near-right" || layout === "bank-add-rail") {
+            setTableSize("7");
+            setFilming("end");
+            setMode("bank");
+            setCue({ x: 24, y: 6 });
+            setObjectBall({ x: 8, y: 12 });
+            setExtras([]);
+            setPocketId("near-right");
+            setRailId("auto");
+            setBankRails(layout === "bank-add-rail" ? 3 : "min");
+            setTool("pocket");
+            setStepLocked(true);
+          } else if (layout === "straight-rings") {
+            setTableSize("7");
+            setFilming("end");
+            setMode("straight");
+            setCue({ x: 18, y: 16 });
+            setObjectBall({ x: 24, y: 48 });
+            setExtras([]);
+            setPocketId("far-right");
+            setRailId("auto");
+            setTool("pocket");
+            setStepLocked(true);
+          } else if (layout === "kick-min") {
+            setTableSize("7");
+            setFilming("end");
+            setMode("kick");
+            setExtras([]);
+            const start = { x: 16, y: 28 };
+            const end = pair("end") ?? { x: 34, y: 70 };
+            setCue(start);
+            setObjectBall({ x: 28, y: 40 });
+            setKickStart(start);
+            setKickEnd(end);
+            setKickRails(1);
+            setKickManual(false);
+            setKickStep("end");
+            setStepLocked(true);
           } else if (layout === "kick") {
             setMode("kick");
             setExtras([]);
@@ -548,7 +631,8 @@ export function Session({
             if (rails === "any" || rails === "7+") setKickRails(rails);
             else if (rails && Number(rails) >= 1 && Number(rails) <= 10) setKickRails(Number(rails) as KickRails);
           }
-          image.src = `${import.meta.env.BASE_URL}sample/${data.image}`;
+          const folder = cloth === "blue" ? "fixtures" : "sample";
+          image.src = `${import.meta.env.BASE_URL}${folder}/${data.image}`;
         })
         .catch(() => setLoadError("The sample table didn't load."));
     } else {
@@ -680,9 +764,9 @@ export function Session({
       objectBall,
       extras,
       shot: lost ? null : shot,
-      bank: lost || (catalog && railCount > 1) ? null : mode === "bank" ? bank : null,
-      banks: lost || (catalog && railCount > 1) ? [] : mode === "bank" ? bankOptions : [],
-      showAllRails: mode === "bank" && showAllRails && !lost && !(catalog && railCount > 1),
+      bank: lost ? null : mode === "bank" ? bank : null,
+      banks: lost ? [] : mode === "bank" ? bankOptions : [],
+      showAllRails: mode === "bank" && showAllRails && !lost,
       kick: lost ? null : mode === "kick" ? kickPath : null,
       kickStart: mode === "kick" ? kickStart : null,
       kickEnd: mode === "kick" ? kickEnd : null,
@@ -692,8 +776,9 @@ export function Session({
       showDegrees,
       cueOnly,
       cropping: editCorners,
-      badges: catalog?.objects.map((ball) => ({ at: ball.table, text: String(ball.number), color: ball.swatch })),
-      railBank: multiBank && railGhost ? { path: multiBank, ghost: railGhost, cue } : null,
+      badges: catalog?.objects
+        .filter((ball) => ball.id !== selectedBallId)
+        .map((ball) => ({ at: ball.table, text: String(ball.number), color: ball.swatch })),
     });
     if (loupe && editCorners) drawLoupe(ctx, loupe, cssW, cssH);
   }
@@ -784,9 +869,30 @@ export function Session({
 
   function ballHitRadius(at: Vec2): number {
     const center = projectTable(at);
-    const edge = projectTable({ x: at.x + BALL_RADIUS_IN * 2.35, y: at.y });
-    if (!center || !edge || !Number.isFinite(center.x) || !Number.isFinite(edge.x)) return 44;
-    return Math.max(44, Math.hypot(edge.x - center.x, edge.y - center.y));
+    const edge = projectTable({ x: at.x + BALL_RADIUS_IN * 1.8, y: at.y });
+    if (!center || !edge || !Number.isFinite(center.x) || !Number.isFinite(edge.x)) return 28;
+    return Math.max(28, Math.hypot(edge.x - center.x, edge.y - center.y));
+  }
+
+  function snapPlacement(table: Vec2): Vec2 {
+    const { xIn, yIn, toImage, toTable } = frameRef.current;
+    let local: Vec2 | null = null;
+    if (toImage && toTable) {
+      const frame = cleanFrame();
+      const raster = frame ? canvasRaster(frame) : null;
+      if (raster) {
+        const image = applyH(toImage, table);
+        if (Number.isFinite(image.x) && Number.isFinite(image.y)) {
+          const radius = projectedBallRadius(toImage, table);
+          const found = nonClothCentroid(raster, image, Math.max(6, radius * 1.8));
+          if (found) {
+            const back = applyH(toTable, found);
+            if (Number.isFinite(back.x) && Number.isFinite(back.y)) local = back;
+          }
+        }
+      }
+    }
+    return clampToTable(snapTablePoint(table, detectedRef.current, local), xIn, yIn);
   }
 
   function ballAt(drag: BallDrag): Vec2 | null {
@@ -1025,7 +1131,7 @@ export function Session({
     const offset = event.pointerType === "touch" ? 46 : 0;
     const table = cssToTable(point.x, point.y - offset);
     if (!table) return;
-    const next = clampToTable(table, frameRef.current.xIn, frameRef.current.yIn);
+    const next = snapPlacement(clampToTable(table, frameRef.current.xIn, frameRef.current.yIn));
     if (pointer.drag.kind === "cue") setCue(next);
     else if (pointer.drag.kind === "object") setObjectBall(next);
     else if (pointer.drag.kind === "extra") {
@@ -1063,7 +1169,11 @@ export function Session({
     if (pointer?.id === event.pointerId) pointerRef.current = null;
     if (wasPinch || !pointer || pointer.id !== event.pointerId) return;
     const point = localPoint(event);
-    if (pointer.moved && pointer.drag) return;
+    if (pointer.moved && pointer.drag) {
+      if (pointer.drag.kind === "cue" && cueRef.current) setCue(snapPlacement(cueRef.current));
+      else if (pointer.drag.kind === "object" && objectRef.current) setObjectBall(snapPlacement(objectRef.current));
+      return;
+    }
     if (pointer.drag?.kind === "corner") modelRef.current = null;
     if (!calibrated) {
       const markingLive = liveTrackRef.current && captureRef.current.phase === "live";
@@ -1123,7 +1233,7 @@ export function Session({
       const table = cssToTable(point.x, point.y);
       if (!table) return;
       remember();
-      const next = clampToTable(table, frameRef.current.xIn, frameRef.current.yIn);
+      const next = snapPlacement(clampToTable(table, frameRef.current.xIn, frameRef.current.yIn));
       const imagePoint = cssToImage(point.x, point.y) ?? { x: 0, y: 0 };
       const frame = cleanFrame();
       const raster = frame ? canvasRaster(frame) : null;
@@ -1131,6 +1241,7 @@ export function Session({
         ? sampleAppearance(raster, imagePoint.x, imagePoint.y, 12)
         : { r: 180, g: 180, b: 180, luma: 180, sat: 0, whiteFrac: 0 };
       setCatalog((current) => addObjectBall(current ?? { cue: null, objects: [] }, next, imagePoint, appearance));
+      detectedRef.current = [...detectedRef.current, next];
       if (objectRef.current) setExtras((list) => [...list, next].slice(0, 8));
       return;
     }
@@ -1151,7 +1262,7 @@ export function Session({
     }
     const table = cssToTable(point.x, point.y);
     if (!table) return;
-    const next = clampToTable(table, frameRef.current.xIn, frameRef.current.yIn);
+    const next = snapPlacement(clampToTable(table, frameRef.current.xIn, frameRef.current.yIn));
     remember();
     if (target === "cue") setCue(next);
     else setObjectBall(next);
@@ -1399,6 +1510,8 @@ export function Session({
     setMode("straight");
     setCorners([]);
     cornersRef.current = [];
+    obstacleScan.current = false;
+    detectedRef.current = [];
     resetBalls();
     autoScan.current = false;
     setCatalog(null);
@@ -1437,6 +1550,7 @@ export function Session({
       setObjectBall(null);
       setExtras([]);
       setCueArmed(false);
+      detectedRef.current = [next.cue, ...next.objects].flatMap((ball) => (ball ? [ball.table] : []));
       setPocketId("auto");
       setRailId("auto");
       setTool("object");
@@ -1485,13 +1599,26 @@ export function Session({
   function changeRails(action: RailAction) {
     if (action === "up" && modeRef.current === "straight") {
       setMode("bank");
+      setBankRails("min");
       setRailId("auto");
       return;
     }
-    const min = modeRef.current === "straight" ? 0 : guidedMin;
-    const next = stepRails(railCount, min, action);
+    if (modeRef.current === "bank") {
+      const current = bankRails === "min" ? (bank?.railCount ?? 1) : bankRails;
+      if (action === "min" || (action === "down" && current <= 1)) {
+        setBankRails("min");
+        return;
+      }
+      if (action === "down") {
+        setBankRails(current <= 2 ? "min" : ((current - 1) as BankRails));
+        return;
+      }
+      setBankRails(Math.min(3, current + 1) as BankRails);
+      return;
+    }
+    const next = stepRails(railCount, guidedMin, action);
     setRailCount(next);
-    if (modeRef.current === "kick" && next >= 1) {
+    if (next >= 1) {
       setKickRails(next as KickRails);
       setKickManual(false);
       setKickIndex(0);
@@ -1623,7 +1750,7 @@ export function Session({
         : coach;
 
   return (
-    <div className={`session ${stageOnly ? "stage-only" : ""}`} data-ready={mediaReady && (mode === "kick" ? Boolean(kickPath) : multiBank ? true : Boolean(shot)) ? "yes" : "no"} data-testid="session" data-capture={source.kind === "camera" || source.kind === "kept" ? capture.phase : "photo"} data-step={mode === "kick" ? kickStep : tool} data-balls={catalog ? String(catalog.objects.length) : ""}>
+    <div className={`session ${stageOnly ? "stage-only" : ""}`} data-ready={mediaReady && (mode === "kick" ? Boolean(kickPath) : Boolean(shot)) ? "yes" : "no"} data-testid="session" data-capture={source.kind === "camera" || source.kind === "kept" ? capture.phase : "photo"} data-step={mode === "kick" ? kickStep : tool} data-balls={catalog ? String(catalog.objects.length) : ""}>
       <div className="stage" ref={stageRef} data-testid="stage">
         <canvas
           ref={canvasRef}
@@ -1723,6 +1850,8 @@ export function Session({
         kick={kickPath}
         kickRails={kickRails}
         onKickRails={(rails) => { setKickRails(rails); setKickIndex(0); setKickManual(false); }}
+        bankRails={bankRails}
+        onBankRails={setBankRails}
         kickIndex={kickShown}
         kickCount={kickManual ? 0 : kickSolutions.length}
         onNextKick={() => setKickIndex((index) => (kickSolutions.length ? (index + 1) % kickSolutions.length : 0))}
@@ -1834,8 +1963,8 @@ export function Session({
             setStepLocked(true);
           },
           onRescan: () => void onDetect(),
-          rails: mode === "straight" ? 0 : railCount,
-          minRails: mode === "straight" ? 0 : guidedMin,
+          rails: mode === "straight" ? 0 : mode === "bank" ? (bank?.railCount ?? 1) : Math.max(1, railCount || guidedMin),
+          minRails: mode === "straight" ? 0 : mode === "bank" ? (bankRails === "min" ? (bank?.railCount ?? 1) : 0) : guidedMin,
           onRails: changeRails,
           scanning: detecting,
         } : null}
@@ -1987,18 +2116,7 @@ function fitContain(srcW: number, srcH: number, dstW: number, dstH: number) {
 }
 
 function ballRadiusPx(toImage: Mat3, xIn: number, yIn: number) {
-  const center = { x: xIn / 2, y: yIn / 2 };
-  const origin = applyH(toImage, center);
-  let sum = 0;
-  for (const deg of [0, 90, 180, 270]) {
-    const angle = (deg * Math.PI) / 180;
-    const point = applyH(toImage, {
-      x: center.x + Math.cos(angle) * BALL_RADIUS_IN,
-      y: center.y + Math.sin(angle) * BALL_RADIUS_IN,
-    });
-    sum += Math.hypot(point.x - origin.x, point.y - origin.y);
-  }
-  return Math.max(6, sum / 4);
+  return Math.max(6, projectedBallRadius(toImage, { x: xIn / 2, y: yIn / 2 }));
 }
 
 function shareText(shot: ShotRead | null, bank: BankPath | null) {

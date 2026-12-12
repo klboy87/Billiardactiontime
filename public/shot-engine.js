@@ -122,10 +122,21 @@ function centerInSideMouth(p, table) {
   return false;
 }
 
+/** Rubber nose for a ball-center hit. Left/right are x = 0 and x = w. Bottom/top are y = 0 and y = h. */
+export function cushionContact(center, edge, table) {
+  const t = resolveTable(table);
+  if (edge === "left") return { x: 0, y: center.y };
+  if (edge === "right") return { x: t.w, y: center.y };
+  if (edge === "bottom") return { x: center.x, y: 0 };
+  if (edge === "top") return { x: center.x, y: t.h };
+  return { x: center.x, y: center.y };
+}
+
 /**
  * First cushion the ball center hits.
  * Hits at t <= 1e-6 are ignored so a ball sitting on the rubber cannot bounce forever.
  * v may be a velocity or a unit direction; t uses the same units.
+ * `center` is the ball center (one radius inside the rubber). `cushionContact` is on the nose.
  */
 export function firstRailHit(p, v, table) {
   const t = resolveTable(table);
@@ -138,7 +149,16 @@ export function firstRailHit(p, v, table) {
       if (point.x < -1 || point.x > w + 1) return;
     } else if (point.y < -1 || point.y > h + 1) return;
     if (railInMouth(point, t)) return;
-    if (!best || time < best.t) best = { t: time, normal, point, edge };
+    if (!best || time < best.t) {
+      best = {
+        t: time,
+        normal,
+        point,
+        center: { x: point.x, y: point.y },
+        cushionContact: cushionContact(point, edge, t),
+        edge,
+      };
+    }
   };
   if (v.x < -1e-8) consider((ballR - p.x) / v.x, { x: 1, y: 0 }, "left");
   if (v.x > 1e-8) consider((w - ballR - p.x) / v.x, { x: -1, y: 0 }, "right");
@@ -326,12 +346,13 @@ export function rollPath(origin, direction, table, opts = {}) {
   const english = opts.english || 0;
   const obstacles = opts.obstacles || [];
   const points = [{ x: origin.x, y: origin.y }];
+  const bounces = [];
   let p = { x: origin.x, y: origin.y };
   let remaining = maxDist;
   let pocketIndex = null;
   let blockedBy = null;
   if (Math.hypot(dir.x, dir.y) < 0.5 || remaining <= 0.02) {
-    return { points, pocketIndex, blockedBy, distance: 0 };
+    return { points, bounces, pocketIndex, blockedBy, distance: 0 };
   }
   for (let bounce = 0; bounce < 8 && remaining > 0.05; bounce++) {
     const pk = rayPocket(p, dir, t, remaining);
@@ -356,6 +377,11 @@ export function rollPath(origin, direction, table, opts = {}) {
     }
     if (tR <= remaining) {
       points.push({ x: rail.point.x, y: rail.point.y });
+      bounces.push({
+        edge: rail.edge,
+        center: { x: rail.center.x, y: rail.center.y },
+        cushionContact: { x: rail.cushionContact.x, y: rail.cushionContact.y },
+      });
       remaining -= tR;
       const applied = applyRail(p, dir, rail, english);
       dir = unit(applied.v);
@@ -371,7 +397,7 @@ export function rollPath(origin, direction, table, opts = {}) {
   for (let i = 1; i < points.length; i++) {
     distance += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
   }
-  return { points, pocketIndex, blockedBy, distance };
+  return { points, bounces, pocketIndex, blockedBy, distance };
 }
 
 function rollBudget(speed) {
