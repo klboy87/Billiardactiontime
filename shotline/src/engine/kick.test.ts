@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildPockets } from "./table.ts";
-import { add, dist, normalize, scale, sub } from "./vec.ts";
+import { BALL_RADIUS_IN, buildPockets } from "./table.ts";
+import { add, dist, dot, len, normalize, scale, sub } from "./vec.ts";
 import { kickFromContact, pocketEndPoint, solveKick, traceDirection, type KickTable } from "./kick.ts";
 
 const xIn = 50;
@@ -151,3 +151,107 @@ describe("kick reflection", () => {
     expect(pocketHit).toBe(true);
   });
 });
+
+/** Angle from the cushion face, 90° square into the rail. Independent of the solver's stored degrees. */
+function cushionAngle(dir: { x: number; y: number }, normal: { x: number; y: number }): number {
+  const dl = Math.hypot(dir.x, dir.y) || 1;
+  const nl = Math.hypot(normal.x, normal.y) || 1;
+  const into = Math.min(1, Math.abs((dir.x * normal.x + dir.y * normal.y) / (dl * nl)));
+  return (Math.asin(into) * 180) / Math.PI;
+}
+
+function railNormalOf(rail: string): { x: number; y: number } {
+  if (rail === "near") return { x: 0, y: 1 };
+  if (rail === "far") return { x: 0, y: -1 };
+  if (rail === "left") return { x: 1, y: 0 };
+  return { x: -1, y: 0 };
+}
+
+describe("kick angles in physical table inches", () => {
+  const layouts = [
+    { name: "end", xIn: 39, yIn: 78 },
+    { name: "side", xIn: 78, yIn: 39 },
+  ];
+
+  it("keeps into and off within 0.01° at every bounce for 1 through 7 rails", () => {
+    for (const layout of layouts) {
+      const pockets = buildPockets(layout.xIn, layout.yIn, "standard");
+      const start = { x: layout.xIn * 0.42, y: layout.yIn * 0.22 };
+      const dir = normalize({ x: 0.35, y: 0.92 });
+      const traced = traceDirection(table({ start, ...layout, pockets }), dir, 7);
+      expect(traced.hits.length, layout.name).toBeGreaterThanOrEqual(7);
+      const points = [start, ...traced.hits.map((hit) => hit.contact)];
+      for (let i = 0; i < 7; i++) {
+        const hit = traced.hits[i];
+        const normal = railNormalOf(hit.rail);
+        const incoming = sub(hit.contact, points[i]);
+        const outgoing = i + 1 < traced.hits.length ? sub(traced.hits[i + 1].contact, hit.contact) : hit.outDir;
+        const into = cushionAngle(incoming, normal);
+        const off = cushionAngle(outgoing, normal);
+        expect(Math.abs(into - off), `${layout.name} rail ${i + 1} ${hit.rail}`).toBeLessThan(0.01);
+        const r = BALL_RADIUS_IN;
+        if (hit.rail === "near") expect(hit.contact.y).toBeCloseTo(r, 4);
+        if (hit.rail === "far") expect(hit.contact.y).toBeCloseTo(layout.yIn - r, 4);
+        if (hit.rail === "left") expect(hit.contact.x).toBeCloseTo(r, 4);
+        if (hit.rail === "right") expect(hit.contact.x).toBeCloseTo(layout.xIn - r, 4);
+      }
+    }
+  });
+
+  it("aims in table inches, not in a unit square", () => {
+    const wide = { xIn: 39, yIn: 78 };
+    const pockets = buildPockets(wide.xIn, wide.yIn, "standard");
+    const start = { x: 20, y: 24 };
+    const end = { x: 16, y: 58 };
+    const r = BALL_RADIUS_IN;
+    const w = wide.xIn - 2 * r;
+    const h = wide.yIn - 2 * r;
+    const startI = { x: start.x - r, y: start.y - r };
+    const endI = { x: end.x - r, y: end.y - r };
+    const physical = normalize(sub({ x: imageFold(endI.x, 1, w), y: imageFold(endI.y, 0, h) }, startI));
+    const square = normalize(
+      sub(
+        { x: imageFold(endI.x / w, 1, 1), y: imageFold(endI.y / h, 0, 1) },
+        { x: startI.x / w, y: startI.y / h },
+      ),
+    );
+    const traced = traceDirection(table({ start, end, ...wide, pockets }), physical, 1);
+    expect(traced.hits[0]?.rail).toBe("right");
+    const traveled = normalize(sub(traced.hits[0].contact, start));
+    const physicalGap = Math.abs(cushionAngle(traveled, railNormalOf("right")) - cushionAngle(physical, railNormalOf("right")));
+    const squareGap = Math.abs(cushionAngle(square, { x: 1, y: 0 }) - cushionAngle(physical, { x: 1, y: 0 }));
+    expect(physicalGap).toBeLessThan(0.01);
+    expect(squareGap).toBeGreaterThan(1);
+    expect(Math.abs(dot(normalize(physical), normalize(square)))).toBeLessThan(0.999);
+    expect(len(physical)).toBeGreaterThan(0.9);
+  });
+
+  it("solves only the chosen first rail, from each cushion, for 1 through 7 rails", () => {
+    const rails = ["near", "far", "left", "right"] as const;
+    const start = { x: 20, y: 30 };
+    const end = { x: 22, y: 62 };
+    for (const rail of rails) {
+      for (let n = 1; n <= 7; n++) {
+        const solutions = solveKick(table({ start, end, firstRail: rail }), n as 1);
+        for (const path of solutions) {
+          expect(path.hits[0]?.rail, `${rail} N=${n}`).toBe(rail);
+          expect(path.rails, `${rail} N=${n}`).toBe(n);
+          for (let i = 0; i < path.hits.length; i++) {
+            const hit = path.hits[i];
+            const prev = i === 0 ? start : path.hits[i - 1].contact;
+            const next = i + 1 < path.hits.length ? path.hits[i + 1].contact : add(hit.contact, scale(hit.outDir, 4));
+            const into = cushionAngle(sub(hit.contact, prev), railNormalOf(hit.rail));
+            const off = cushionAngle(sub(next, hit.contact), railNormalOf(hit.rail));
+            expect(Math.abs(into - off), `${rail} N=${n} bounce ${i}`).toBeLessThan(0.01);
+          }
+        }
+      }
+    }
+  });
+});
+
+function imageFold(v: number, k: number, size: number): number {
+  if (k >= 0) return k % 2 === 0 ? k * size + v : (k + 1) * size - v;
+  const a = -k;
+  return a % 2 === 0 ? -a * size + v : -(a - 1) * size - v;
+}

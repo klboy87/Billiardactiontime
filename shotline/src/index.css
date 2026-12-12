@@ -258,17 +258,6 @@ a { color: var(--brass); }
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 .shutter:active { transform: scale(0.96); }
-.retake-btn {
-  min-width: 148px;
-  min-height: 48px;
-  padding: 0 18px;
-  border-radius: 999px;
-  border: 0;
-  background: var(--ivory);
-  color: #16130e;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
 .count-overlay, .scan-overlay {
   position: absolute;
   inset: 0;
@@ -470,6 +459,10 @@ a { color: var(--brass); }
   gap: 6px;
   margin: 0 0 10px;
 }
+.mode.with-retake { grid-template-columns: 0.9fr 1fr 1fr 1fr; }
+.mode-shots {
+  display: contents;
+}
 .mode button {
   min-height: 44px;
   border-radius: 12px;
@@ -516,6 +509,8 @@ a { color: var(--brass); }
   padding: 0 6px;
 }
 .rail-picker button[aria-pressed="true"] { background: var(--ivory); color: #16130e; border-color: transparent; }
+.rail-picker.tight { margin-bottom: 4px; }
+.rail-picker.tight button { min-height: 28px; font-size: 11px; }
 .kick-line { font-size: 14.5px; color: var(--muted); }
 .legend .bad { color: var(--scratch); }
 .legend .warn { color: #ffd0a8; }

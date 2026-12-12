@@ -74,7 +74,7 @@ export function followTable(
   return { corners, score, lost: false };
 }
 
-/** Best-effort pocket corners on a blue cloth. Null when the picture isn't a clear table. */
+/** Best-effort pocket corners on blue or green cloth. Null when the picture isn't a clear table. */
 export function detectClothQuad(raster: Raster): Vec2[] | null {
   const maxSide = 280;
   const scale = Math.min(1, maxSide / Math.max(raster.width, raster.height));
@@ -110,8 +110,8 @@ export function detectClothQuad(raster: Raster): Vec2[] | null {
   const quad = simplifyQuad(hull);
   if (!quad) return null;
   const full = orderPocketCorners(quad.map((point) => ({ x: point.x / scale, y: point.y / scale })));
-  const inset = insetTowardCenter(full, 0.08);
-  const chosen = tableQuadIssue(inset) === "" ? inset : full;
+  const extended = extendCornersToPockets(raster, full);
+  const chosen = tableQuadIssue(extended) === "" ? extended : full;
   if (tableQuadIssue(chosen) !== "") return null;
   return chosen;
 }
@@ -327,7 +327,9 @@ function centerIsCloth(raster: Raster, corners: readonly Vec2[], cloth: { r: num
 }
 
 function blueCloth(r: number, g: number, b: number): boolean {
-  return b > 70 && b > r + 12 && g > 35 && r < 190 && g < 230;
+  const blue = b > 70 && b > r + 12 && g > 35 && r < 190 && g < 230;
+  const green = g > 80 && g > r + 25 && g + 15 > b && b < 180 && r < 140;
+  return blue || green;
 }
 
 function pixel(raster: Raster, x: number, y: number): { r: number; g: number; b: number } {
@@ -357,12 +359,35 @@ function quadArea(points: readonly Vec2[]): number {
   return Math.abs(area) / 2;
 }
 
-function insetTowardCenter(points: readonly Vec2[], fraction: number): Vec2[] {
-  const center = centroid(points);
-  return points.map((point) => ({
-    x: point.x + (center.x - point.x) * fraction,
-    y: point.y + (center.y - point.y) * fraction,
-  }));
+/** Walk out from each cloth corner into the dark pocket hole and sit on the darkest pixel. */
+function extendCornersToPockets(raster: Raster, corners: readonly Vec2[]): Vec2[] {
+  const center = centroid(corners);
+  return corners.map((corner) => {
+    const dx = corner.x - center.x;
+    const dy = corner.y - center.y;
+    const span = Math.hypot(dx, dy) || 1;
+    const ux = dx / span;
+    const uy = dy / span;
+    const limit = Math.min(raster.width, raster.height) * 0.16;
+    let best = corner;
+    let darkest = 255;
+    let leftCloth = false;
+    for (let t = 0; t < limit; t += 1.4) {
+      const x = corner.x + ux * t;
+      const y = corner.y + uy * t;
+      if (x < 1 || y < 1 || x >= raster.width - 2 || y >= raster.height - 2) break;
+      const sample = pixel(raster, x, y);
+      const luma = (sample.r + sample.g + sample.b) / 3;
+      if (blueCloth(sample.r, sample.g, sample.b)) continue;
+      leftCloth = true;
+      if (luma < darkest) {
+        darkest = luma;
+        best = { x, y };
+      }
+      if (darkest < 50 && luma > darkest + 40 && t > 8) break;
+    }
+    return leftCloth && darkest < 90 ? best : corner;
+  });
 }
 
 function largestComponent(mask: Uint8Array, w: number): Uint8Array {
