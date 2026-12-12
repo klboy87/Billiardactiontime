@@ -47,6 +47,19 @@ function otherEnd(rail: RailId, from: CornerId): CornerId {
   return a === from ? b : a;
 }
 
+function endClosest(rail: RailId, target: CornerId, xIn: number, yIn: number): CornerId {
+  const [a, b] = RAIL_ENDS[rail];
+  const at = cornerAt(target, xIn, yIn);
+  return dist(cornerAt(a, xIn, yIn), at) <= dist(cornerAt(b, xIn, yIn), at) ? a : b;
+}
+
+/** The side rail that runs from the target toward the bank rail's zero pocket. */
+function nearerFromRail(target: CornerId, bank: RailId): RailId {
+  const zero = RAIL_ENDS[bank];
+  const [a, b] = railsAt(target);
+  return zero.includes(otherEnd(a, target)) ? a : b;
+}
+
 function railsAt(corner: CornerId): [RailId, RailId] {
   if (corner === "near-left") return ["near", "left"];
   if (corner === "near-right") return ["near", "right"];
@@ -90,14 +103,16 @@ export function immonenAim(input: {
   if (input.pocket.kind !== "corner" || !isCorner(input.pocket.id)) return null;
   const target = input.pocket.id;
   const touching = railsAt(target);
-  if (!touching.includes(input.rail)) return null;
-  const fromRail = touching[0] === input.rail ? touching[1] : touching[0];
+  // The bank rail is one that does not hold the target pocket.
+  if (touching.includes(input.rail)) return null;
+  const fromRail = nearerFromRail(target, input.rail);
   const unit = Math.max(input.xIn, input.yIn) / 8;
-  const opposite = otherEnd(input.rail, target);
+  const opposite = endClosest(input.rail, target, input.xIn, input.yIn);
+  const farEnd = otherEnd(input.rail, opposite);
   const origin = cornerAt(opposite, input.xIn, input.yIn);
   const targetAt = cornerAt(target, input.xIn, input.yIn);
-  const toward = normalize(sub(targetAt, origin));
-  const railLength = dist(origin, targetAt) / unit;
+  const toward = normalize(sub(cornerAt(farEnd, input.xIn, input.yIn), origin));
+  const railLength = dist(origin, cornerAt(farEnd, input.xIn, input.yIn)) / unit;
 
   const next = otherEnd(fromRail, target);
   const afterRail = railsAt(next).find((rail) => rail !== fromRail) ?? fromRail;
@@ -126,25 +141,25 @@ export function immonenAim(input: {
     if (value == null || !Number.isFinite(value)) continue;
     samples.push({ k, side: value });
   }
-  let lo = -1;
-  let hi = -1;
-  for (let i = 1; i < samples.length; i++) {
-    if (samples[i - 1].side === 0 || samples[i - 1].side * samples[i].side < 0) {
-      lo = samples[i - 1].k;
-      hi = samples[i].k;
-      break;
-    }
+  if (!samples.length) return null;
+  let best = samples[0];
+  for (const sample of samples) {
+    if (Math.abs(sample.side) < Math.abs(best.side)) best = sample;
   }
-  if (lo < 0) return null;
-  for (let i = 0; i < 24; i++) {
-    const mid = (lo + hi) / 2;
-    const a = side(lo);
-    const b = side(mid);
-    if (a == null || b == null) return null;
-    if (a === 0 || a * b <= 0) hi = mid;
-    else lo = mid;
+  let left = Math.max(0.05, best.k - 0.3);
+  let right = Math.min(11, best.k + 0.3);
+  for (let i = 0; i < 18; i++) {
+    const m1 = left + (right - left) / 3;
+    const m2 = right - (right - left) / 3;
+    const s1 = side(m1);
+    const s2 = side(m2);
+    if (s1 == null || s2 == null) break;
+    if (Math.abs(s1) <= Math.abs(s2)) right = m2;
+    else left = m1;
   }
-  const k = (lo + hi) / 2;
+  const k = (left + right) / 2;
+  const miss = side(k);
+  if (miss == null || Math.abs(miss) > 30) return null;
   const number = immonenNumber(k);
   const from = along(fromPoly, k * unit);
   const bank = bankAt(number / 10);

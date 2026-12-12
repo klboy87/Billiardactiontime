@@ -247,6 +247,10 @@ export function evaluateRail(
 ): { ok: true; path: BankPath } | { ok: false; reason: BankReject } {
   const line = typeof rail === "string" ? rails(input.xIn, input.yIn, input.pockets).find((item) => item.id === rail) : rail;
   if (!line) return { ok: false, reason: "off-segment" };
+  // A bank leaves a cushion and runs to a pocket on a different rail.
+  if (railTouchesPocket(line.id, input.pocket, input.xIn, input.yIn)) {
+    return { ok: false, reason: "off-segment" };
+  }
   const correction = clampCorrection(input.correctionDeg ?? 0);
   const gap = dot(sub(input.object, line.origin), line.normal);
   if (gap < 0.6) return { ok: false, reason: "too-close" };
@@ -341,6 +345,9 @@ export function evaluateRail(
   const intoRailDeg = angleFromRail(inDir, line.normal);
   const naturalOff = angleFromRail(outDir, line.normal);
   const offRailDeg = clampAngle(intoRailDeg - correction);
+  const shownOff = Math.abs(correction) < 0.2 ? naturalOff : offRailDeg;
+  // Rolling along the cushion is not a bank.
+  if (shownOff < 5 || naturalOff < 5) return { ok: false, reason: "misses" };
   const diamonds = diamondCount(line.id, contact, input.xIn, input.yIn);
   const unit = Math.max(input.xIn, input.yIn) / 8;
   const pocketAlong = line.axis === "x" ? entry.y : entry.x;

@@ -102,10 +102,9 @@ export function detectClothQuad(raster: Raster): Vec2[] | null {
   const mask = clothFamily(rgb, w, h, bed);
   if (!mask) return null;
   const noses = trimNoseOutliers(nosePoints(rgb, mask, w, h));
-  if (noses.length < 48) return null;
-  const quad = noseQuad(noses);
+  const quad = clothBoundaryQuad(mask, w, h) ?? (noses.length >= 48 ? noseQuad(noses) : null);
   if (!quad) return null;
-  const snapped = nudgeIntoPockets(rgb, mask, w, h, quad);
+  const snapped = seatInPockets(rgb, w, h, quad);
   const full = orderPocketCorners(snapped.map((point) => ({ x: point.x / scale, y: point.y / scale })));
   if (tableQuadIssue(full) !== "") return null;
   return full;
@@ -398,13 +397,16 @@ function chromaOf(r: number, g: number, b: number): { x: number; y: number; z: n
 function clothFamily(rgb: Uint8Array, w: number, h: number, bed: { r: number; g: number; b: number }): Uint8Array | null {
   const hue = chromaOf(bed.r, bed.g, bed.b);
   if (hue.n < 16) return null;
+  const greenBed = hue.y > hue.z + 4;
+  const floor = greenBed ? Math.max(36, hue.m * 0.28) : Math.max(70, hue.m * 0.5);
   const mask = new Uint8Array(w * h);
   let count = 0;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 3;
       const c = chromaOf(rgb[i], rgb[i + 1], rgb[i + 2]);
-      if (c.n < 12 || c.m < 18 || c.m > 250) continue;
+      // Dark navy (jeans, booths in shadow) is not the bed, even when the hue matches.
+      if (c.n < 12 || c.m < floor || c.m > 250) continue;
       const dot = (c.x * hue.x + c.y * hue.y + c.z * hue.z) / (c.n * hue.n);
       if (dot < 0.86) continue;
       mask[y * w + x] = 1;
@@ -412,7 +414,8 @@ function clothFamily(rgb: Uint8Array, w: number, h: number, bed: { r: number; g:
     }
   }
   if (count < w * h * 0.04 || count > w * h * 0.82) return null;
-  const kept = largestComponent(mask, w);
+  // A thin blue bridge, such as jeans beside the rail, must not join the bed.
+  const kept = largestComponent(openMask(mask, w, h, 2), w);
   let keptCount = 0;
   for (const value of kept) keptCount += value;
   if (keptCount < w * h * 0.03) return null;
@@ -618,81 +621,83 @@ function isPocketDark(rgb: Uint8Array, w: number, h: number, x: number, y: numbe
   return luma < 42 && Math.max(r, g, b) - Math.min(r, g, b) < 28;
 }
 
-function onCloth(mask: Uint8Array, rgb: Uint8Array, w: number, h: number, x: number, y: number): boolean {
-  const xx = Math.round(x);
-  const yy = Math.round(y);
-  if (xx < 0 || yy < 0 || xx >= w || yy >= h) return false;
-  if (mask[yy * w + xx] === 1) return true;
-  const i = (yy * w + xx) * 3;
-  const r = rgb[i];
-  const g = rgb[i + 1];
-  const b = rgb[i + 2];
-  const blue = b > 70 && b > r + 18 && b > g - 10;
-  const green = g > 60 && g > r + 12 && g > b;
-  return blue || green;
+/** Four corners of the one cloth component. The hull stops at the wood, so it cannot include the booths. */
+function clothBoundaryQuad(mask: Uint8Array, w: number, h: number): Vec2[] | null {
+  const boundary: Vec2[] = [];
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (!mask[i]) continue;
+      if (mask[i - 1] && mask[i + 1] && mask[i - w] && mask[i + w]) continue;
+      if (((x + y) & 1) !== 0) continue;
+      boundary.push({ x, y });
+    }
+  }
+  if (boundary.length < 40) return null;
+  const hull = convexHull(boundary);
+  return simplifyQuad(hull);
 }
 
-/**
- * Each corner of the rail quad can land on the jaw or past it on the wood.
- * Walk back to the cloth edge, then sit in the middle of the dark opening
- * just outside that edge.
- */
-function nudgeIntoPockets(rgb: Uint8Array, mask: Uint8Array, w: number, h: number, corners: readonly Vec2[]): Vec2[] {
+/** A few pixels into a dark pocket, and no further. The rail line stays on the cloth edge. */
+function seatInPockets(rgb: Uint8Array, w: number, h: number, corners: readonly Vec2[]): Vec2[] {
   const center = centroid(corners);
-  const reach = Math.min(w, h) * 0.16;
-  const band = Math.max(10, Math.round(Math.min(w, h) * 0.045));
   return corners.map((corner) => {
     const dx = corner.x - center.x;
     const dy = corner.y - center.y;
     const span = Math.hypot(dx, dy) || 1;
     const ux = dx / span;
     const uy = dy / span;
-    let edge = 0;
-    if (onCloth(mask, rgb, w, h, corner.x, corner.y)) {
-      for (let t = 0; t <= reach; t++) {
-        if (!onCloth(mask, rgb, w, h, corner.x + ux * t, corner.y + uy * t)) {
-          edge = t;
-          break;
-        }
-      }
-    } else {
-      for (let t = 0; t <= reach; t++) {
-        if (onCloth(mask, rgb, w, h, corner.x - ux * t, corner.y - uy * t)) {
-          edge = -t;
-          break;
-        }
-      }
+    let dark = 0;
+    for (let t = 1; t <= 8; t++) {
+      const x = Math.round(corner.x + ux * t);
+      const y = Math.round(corner.y + uy * t);
+      if (!isPocketDark(rgb, w, h, x, y)) break;
+      dark = t;
     }
-    const probe = edge + 2;
-    let width = 0;
-    let seen = false;
-    for (let s = -band * 2; s <= band * 2; s++) {
-      const xx = Math.round(corner.x + ux * probe - uy * s);
-      const yy = Math.round(corner.y + uy * probe + ux * s);
-      if (isPocketDark(rgb, w, h, xx, yy)) {
-        width++;
-        seen = true;
-      } else if (seen && Math.abs(s) > 2) {
-        break;
-      }
-    }
-    const radius = Math.max(band * 0.85, Math.min(band * 1.6, width * 0.55));
-    let placed = { x: corner.x + ux * (edge + radius), y: corner.y + uy * (edge + radius) };
-    if (placed.x < 2 || placed.y < 2 || placed.x > w - 3 || placed.y > h - 3) {
-      for (let back = 0; back <= radius + band; back++) {
-        const x = placed.x - ux * back;
-        const y = placed.y - uy * back;
-        if (x >= 2 && y >= 2 && x <= w - 3 && y <= h - 3 && isPocketDark(rgb, w, h, Math.round(x), Math.round(y))) {
-          placed = { x, y };
-          break;
-        }
-      }
-    }
-    return {
-      x: Math.max(1, Math.min(w - 2, placed.x)),
-      y: Math.max(1, Math.min(h - 2, placed.y)),
-    };
+    const step = dark >= 3 ? Math.min(6, dark * 0.5) : 0;
+    return { x: corner.x + ux * step, y: corner.y + uy * step };
   });
+}
+
+function openMask(mask: Uint8Array, w: number, h: number, radius: number): Uint8Array {
+  const eroded = new Uint8Array(mask.length);
+  const r2 = radius * radius;
+  for (let y = radius; y < h - radius; y++) {
+    for (let x = radius; x < w - radius; x++) {
+      let solid = true;
+      for (let oy = -radius; oy <= radius && solid; oy++) {
+        for (let ox = -radius; ox <= radius; ox++) {
+          if (ox * ox + oy * oy > r2) continue;
+          if (!mask[(y + oy) * w + (x + ox)]) {
+            solid = false;
+            break;
+          }
+        }
+      }
+      if (solid) eroded[y * w + x] = 1;
+    }
+  }
+  const opened = new Uint8Array(mask.length);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!mask[y * w + x]) continue;
+      let hit = false;
+      for (let oy = -radius; oy <= radius && !hit; oy++) {
+        for (let ox = -radius; ox <= radius; ox++) {
+          if (ox * ox + oy * oy > r2) continue;
+          const xx = x + ox;
+          const yy = y + oy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          if (eroded[yy * w + xx]) {
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (hit) opened[y * w + x] = 1;
+    }
+  }
+  return opened;
 }
 
 function largestComponent(mask: Uint8Array, w: number): Uint8Array {

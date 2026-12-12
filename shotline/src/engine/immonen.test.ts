@@ -13,21 +13,22 @@ describe("Immonen matching numbers", () => {
     expect(immonenNumber(11)).toBe(60);
   });
 
-  it("aims a ball that sits on the 16-16 line through the near rail", () => {
+  it("aims a cross-table 16-16 line off a rail that does not hold the pocket", () => {
     const { xIn, yIn } = viewSize("9", "end");
     const unit = Math.max(xIn, yIn) / 8;
-    const pocket = buildPockets(xIn, yIn, "standard").find((item) => item.id === "near-left")!;
-    // k = 4, number 16, so the bank diamond is 1.6 from the opposite pocket.
-    const from = { x: 0, y: 4 * unit };
-    const bank = { x: xIn - 1.6 * unit, y: 0 };
+    const pocket = buildPockets(xIn, yIn, "standard").find((item) => item.id === "far-left")!;
+    // k = 4 down the left rail from the far-left pocket. Number 16 is 1.6 diamonds along the near rail.
+    const from = { x: 0, y: yIn - 4 * unit };
+    const bank = { x: 1.6 * unit, y: 0 };
     const object = { x: (from.x + bank.x) / 2, y: (from.y + bank.y) / 2 };
     const aim = immonenAim({ object, pocket, rail: "near", xIn, yIn });
     expect(aim).not.toBeNull();
     expect(aim!.number).toBeGreaterThan(14);
     expect(aim!.number).toBeLessThan(18);
     expect(aim!.point.y).toBeGreaterThan(2);
-    expect(aim!.point.x).toBeGreaterThan(10);
-    expect(aim!.point.x).toBeLessThan(xIn - 10);
+    expect(aim!.point.y).toBeLessThan(8);
+    const sameRail = buildPockets(xIn, yIn, "standard").find((item) => item.id === "near-left")!;
+    expect(immonenAim({ object, pocket: sameRail, rail: "near", xIn, yIn })).toBeNull();
   });
 
   it("falls back when the pocket is a side pocket", () => {

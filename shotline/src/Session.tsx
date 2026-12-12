@@ -439,10 +439,10 @@ export function Session({
           };
           if (layout === "bank-corner") {
             setMode("bank");
-            setCue({ x: 8, y: 32 });
-            setObjectBall({ x: 15, y: 25 });
+            setCue({ x: 8, y: 28 });
+            setObjectBall({ x: 12, y: 18 });
             setExtras([]);
-            setPocketId("near-left");
+            setPocketId("far-left");
             setRailId("auto");
             setTool("object");
             setStepLocked(true);

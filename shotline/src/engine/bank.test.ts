@@ -411,4 +411,30 @@ describe("owner-reported banks", () => {
     expect(hit.path.diamondsFromPocket).toBeLessThan(1.05);
     expect(hit.path.shallow).toBe(true);
   });
+
+  it("never banks off a rail that holds the pocket, and never leaves flatter than 5°", () => {
+    const holds: Record<string, string[]> = {
+      "near-left": ["near", "left"],
+      "near-right": ["near", "right"],
+      "far-right": ["far", "right"],
+      "far-left": ["far", "left"],
+      "left-side": ["left"],
+      "right-side": ["right"],
+      "near-side": ["near"],
+      "far-side": ["far"],
+    };
+    for (const pocket of pockets) {
+      const forbidden = holds[pocket.id] ?? [];
+      const direct = evaluateRail(
+        input({ object: { x: 24, y: 40 }, cue: { x: 24, y: 55 }, pocket }),
+        forbidden[0] as "near",
+      );
+      expect(direct.ok, pocket.id).toBe(false);
+      const paths = bankPaths(input({ object: { x: 18, y: 36 }, cue: { x: 28, y: 52 }, pocket }));
+      for (const path of paths) {
+        expect(forbidden, `${pocket.id} ${path.rail}`).not.toContain(path.rail);
+        expect(path.offRailDeg, `${pocket.id} ${path.rail}`).toBeGreaterThanOrEqual(5);
+      }
+    }
+  });
 });

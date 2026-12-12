@@ -295,13 +295,23 @@ function drawBank(
   if (!finite(at)) return;
   contactDot(ctx, at.x, at.y, BANK);
   const labels = bankLabels(bank);
-  const lines = [...(showDegrees ? [labels.into, labels.off] : []), ...(showNumbers ? [labels.diamonds] : [])];
+  const lines = [
+    ...(bank.aimSystem === "immonen" ? [bank.aimLabel] : []),
+    ...(showDegrees ? [labels.into, labels.off] : []),
+    ...(showNumbers ? [labels.diamonds] : []),
+  ];
   const blockers = [...avoid, at];
   const pocketAt = project(bank.pocket.aim);
   if (finite(pocketAt)) blockers.push(pocketAt);
   if (lines.length > 0) {
-    const spot = chooseLabelSpot(at, blockers, viewW, viewH);
-    leader(ctx, at, spot, 168, 54, BANK);
+    ctx.save();
+    ctx.font = "700 14px Outfit, sans-serif";
+    const textW = Math.max(...lines.map((line) => ctx.measureText(line).width));
+    ctx.restore();
+    const boxW = Math.min(viewW - 20, Math.max(96, Math.ceil(textW) + 8));
+    const boxH = lines.length * 18 + 4;
+    const spot = chooseLabelSpot(at, blockers, viewW, viewH, boxW, boxH);
+    leader(ctx, at, spot, boxW, boxH, BANK);
     labelStack(ctx, spot.x, spot.y, lines, BANK);
   }
   // A short tick along the cushion normal, so the angle has a visible square.
