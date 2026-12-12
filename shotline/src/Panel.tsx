@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { bankLabels, type BankPath } from "./engine/bank.ts";
+import { bankLabels, type BankPath, type RailId } from "./engine/bank.ts";
 import { cutHeadline, difficultyLine, objectLegend, outcomeCopy } from "./engine/format.ts";
 import type { KickPath, KickRails } from "./engine/kick.ts";
 import type { MapDot } from "./engine/map.ts";
@@ -94,6 +94,14 @@ export function Panel({
   liveTrack = false,
   onLiveTrack,
   onRetake,
+  cueOnly = false,
+  onCueOnly,
+  showNumbers = true,
+  showDegrees = true,
+  onToggleNumbers,
+  onToggleDegrees,
+  firstRail = "auto",
+  onFirstRail,
 }: {
   calibrated: boolean;
   corners: number;
@@ -159,6 +167,14 @@ export function Panel({
   liveTrack?: boolean;
   onLiveTrack?: () => void;
   onRetake?: () => void;
+  cueOnly?: boolean;
+  onCueOnly?: () => void;
+  showNumbers?: boolean;
+  showDegrees?: boolean;
+  onToggleNumbers?: () => void;
+  onToggleDegrees?: () => void;
+  firstRail?: RailId | "auto";
+  onFirstRail?: (rail: RailId | "auto") => void;
 }) {
   const [controlsOpen, setControlsOpen] = useState(false);
   if (holdingLive) {
@@ -292,7 +308,7 @@ export function Panel({
                 {step === "start" ? "Start" : step === "rail" ? "Rail" : "End"}
               </button>
             ))
-          : (["cue", "object", "pocket"] as const).map((step) => (
+          : (cueOnly ? (["cue", "pocket"] as const) : (["cue", "object", "pocket"] as const)).map((step) => (
               <button
                 key={step}
                 type="button"
@@ -304,6 +320,28 @@ export function Panel({
               </button>
             ))}
       </div>
+      <div className="rail-picker tight" data-testid="view-toggles">
+        {mode !== "kick" ? (
+          <button type="button" data-testid="cue-only" aria-pressed={cueOnly} onClick={onCueOnly}>
+            Cue only
+          </button>
+        ) : null}
+        <button type="button" data-testid="toggle-numbers" aria-pressed={showNumbers} onClick={onToggleNumbers}>
+          Numbers
+        </button>
+        <button type="button" data-testid="toggle-degrees" aria-pressed={showDegrees} onClick={onToggleDegrees}>
+          Degrees
+        </button>
+      </div>
+      {mode === "kick" || mode === "bank" ? (
+        <div className="rail-picker tight" role="radiogroup" aria-label="First rail" data-testid="first-rail">
+          {(["auto", "near", "far", "left", "right"] as const).map((id) => (
+            <button key={id} type="button" aria-pressed={firstRail === id} onClick={() => onFirstRail?.(id)}>
+              {id === "auto" ? "Auto" : id[0].toUpperCase() + id.slice(1)}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div className="panel-actions">
         <button className="text-btn" type="button" data-testid="undo-balls" onClick={onUndoBalls}>Undo</button>
         <button className="text-btn" type="button" data-testid="reset-balls" onClick={onResetBalls}>Reset</button>
@@ -326,7 +364,7 @@ export function Panel({
         auto={autoPocket}
         autoLabel={mode === "kick" ? (kick && Number.isFinite(kick.missIn) ? "Clear end" : "End spot") : autoPocket ? "Auto pocket" : "Use auto"}
       />
-      <AnglePin mode={mode} shot={shot} bank={bank} kick={kick} hasCue={hasCue} hasObject={hasObject} />
+      <AnglePin mode={mode} shot={shot} bank={bank} kick={kick} hasCue={hasCue} hasObject={hasObject} cueOnly={cueOnly} />
       {mode === "kick" ? (
         <KickPicker
           kickRails={kickRails}
@@ -353,8 +391,9 @@ export function Panel({
           ) : mode === "bank" ? (
             <BankReadout
               bank={bank}
-              hasObject={hasObject}
+              hasObject={cueOnly ? hasCue : hasObject}
               hasCue={hasCue}
+              cueOnly={cueOnly}
               shot={shot}
               autoPocket={autoPocket}
               onAuto={onAuto}
@@ -377,15 +416,21 @@ export function Panel({
                   </button>
                 )}
               </p>
-              <p className="frac">{shot.wrongSide || shot.cutDeg > 80 ? "Move the cue ball behind the object ball." : headline.frac}</p>
-              <p className="diff" data-tone={tone}>
-                {difficultyLine(shot)}
-              </p>
+              {shot.cueOnly ? (
+                <p className="frac">Cue ball to the pocket. No object ball.</p>
+              ) : (
+                <>
+                  <p className="frac">{shot.wrongSide || shot.cutDeg > 80 ? "Move the cue ball behind the object ball." : headline.frac}</p>
+                  <p className="diff" data-tone={tone}>
+                    {difficultyLine(shot)}
+                  </p>
+                </>
+              )}
             </>
           ) : (
             <>
               <p className="pocket-name">No shot yet</p>
-              <p className="frac">{!hasCue ? "Tap the cue ball." : "Tap the object ball."}</p>
+              <p className="frac">{!hasCue ? "Tap the cue ball." : cueOnly ? "Tap a pocket." : "Tap the object ball."}</p>
             </>
           )}
         </div>
@@ -494,6 +539,7 @@ function AnglePin({
   kick,
   hasCue,
   hasObject,
+  cueOnly = false,
 }: {
   mode: ShotMode;
   shot: ShotRead | null;
@@ -501,6 +547,7 @@ function AnglePin({
   kick: KickPath | null;
   hasCue: boolean;
   hasObject: boolean;
+  cueOnly?: boolean;
 }) {
   if (mode === "kick") {
     const n = kick?.rails;
@@ -519,6 +566,14 @@ function AnglePin({
       </p>
     );
   }
+  if (shot?.cueOnly) {
+    return (
+      <p className="cut angle-pin">
+        <span className="cut-num" data-testid="cut-angle">Cue</span>
+        <span className="cut-rest">to the pocket</span>
+      </p>
+    );
+  }
   if (shot) {
     const headline = cutHeadline(shot);
     const hidden = shot.wrongSide || shot.cutDeg > 80;
@@ -532,7 +587,7 @@ function AnglePin({
   return (
     <p className="cut angle-pin">
       <span className="cut-num" data-testid="cut-angle">{!hasCue ? "Cue" : !hasObject ? "Ball" : "—"}</span>
-      <span className="cut-rest">{!hasCue ? "tap the cue" : "tap the object"}</span>
+      <span className="cut-rest">{!hasCue ? "tap the cue" : cueOnly ? "tap a pocket" : "tap the object"}</span>
     </p>
   );
 }
@@ -541,6 +596,7 @@ function BankReadout({
   bank,
   hasObject,
   hasCue,
+  cueOnly = false,
   shot,
   autoPocket,
   onAuto,
@@ -554,6 +610,7 @@ function BankReadout({
   bank: BankPath | null;
   hasObject: boolean;
   hasCue: boolean;
+  cueOnly?: boolean;
   shot: ShotRead | null;
   autoPocket: boolean;
   onAuto: () => void;
@@ -569,14 +626,16 @@ function BankReadout({
       <>
         <p className="pocket-name">Bank</p>
         <p className="frac bank-status" data-testid="bank-empty">
-          {!hasObject ? "Tap the object ball, then a pocket." : empty}
+          {!hasObject ? (cueOnly ? "Tap the cue ball, then a pocket." : "Tap the object ball, then a pocket.") : empty}
         </p>
       </>
     );
   }
   const labels = bankLabels(bank);
   const cue =
-    bank.cutDeg == null || !shot
+    cueOnly
+      ? "Cue ball only. It banks off the rail into the pocket."
+      : bank.cutDeg == null || !shot
       ? hasCue
         ? "Cue ball can't aim this bank."
         : "Tap the cue ball for the ghost."

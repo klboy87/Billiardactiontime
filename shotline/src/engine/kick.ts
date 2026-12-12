@@ -66,6 +66,8 @@ export type KickTable = {
   balls: readonly Vec2[];
   ignoreBalls: boolean;
   correctionDeg: number;
+  /** When set, only paths whose first cushion is this rail. */
+  firstRail?: RailId | "auto" | null;
 };
 
 type RailHit = { rail: RailId; t: number; contact: Vec2; normal: Vec2 };
@@ -335,6 +337,7 @@ export function solveKick(table: KickTable, rails: KickRails): KickPath[] {
         if (len(dir) < 0.5) continue;
         const traced = traceFrom(table, table.start, dir, null, n);
         if (traced.hits.length !== n) continue;
+        if (table.firstRail && table.firstRail !== "auto" && traced.hits[0]?.rail !== table.firstRail) continue;
         const path = assemble(table, traced.hits, traced.marks, false);
         if (path.rails !== n) continue;
         if (path.missIn > 8) continue;

@@ -50,6 +50,20 @@ export type Pocket = {
  * sees it. y runs away from the camera. "From the end" means the near rail
  * is a short rail; "from the side" means it is a long rail.
  */
+/** Centers of the two side pockets: midpoints of the long rails, in table inches. */
+export function longRailMidpoints(xIn: number, yIn: number): [Vec2, Vec2] {
+  if (yIn >= xIn) {
+    return [
+      { x: 0, y: yIn / 2 },
+      { x: xIn, y: yIn / 2 },
+    ];
+  }
+  return [
+    { x: xIn / 2, y: 0 },
+    { x: xIn / 2, y: yIn },
+  ];
+}
+
 export function viewSize(size: TableSizeId, filming: Filming): { xIn: number; yIn: number } {
   const spec = TABLE_SPECS[size];
   if (filming === "end") return { xIn: spec.widthIn, yIn: spec.lengthIn };

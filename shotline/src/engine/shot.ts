@@ -316,6 +316,8 @@ export type ShotRead = {
   objectDir: Vec2;
   missIn: number;
   coaching: string;
+  /** Cue ball goes to the pocket itself. No object ball and no ghost. */
+  cueOnly?: boolean;
 };
 
 export type ShotInput = {
@@ -426,6 +428,61 @@ export function solveShot(input: ShotInput): ShotRead {
   };
   read.coaching = coachingFor(read, spin);
   return read;
+}
+
+/** Cue ball's own line into a pocket. No object ball and no ghost. */
+export function solveCueToPocket(input: Omit<ShotInput, "object" | "throwOn">): ShotRead {
+  const { cue, pocket, extras, xIn, yIn } = input;
+  const dir = normalize(sub(pocket.aim, cue));
+  const travel = len(dir) > 0.5 ? dir : { x: 0, y: 1 };
+  const enters = directionEntersPocket(cue, travel, pocket);
+  const blocker = firstBlocker(cue, pocket.aim, extras);
+  const blocked = blocker ? { at: blocker, phase: "object" as const } : null;
+  const objectEnd = blocker
+    ? closestPointOnSegment(blocker, cue, pocket.aim)
+    : enters
+      ? pocket.hole
+      : rayBoxExit(cue, travel, xIn, yIn) ?? add(cue, scale(travel, 36));
+  const read: ShotRead = {
+    pocket,
+    ghost: cue,
+    cutDeg: 0,
+    direction: "straight",
+    fraction: 1,
+    fractionLabel: "cue ball",
+    toleranceDeg: 0,
+    difficulty: enters && !blocked ? "Easy" : "Hard",
+    enters,
+    makeable: enters && !blocked,
+    wrongSide: false,
+    overlapping: false,
+    ghostOffTable: false,
+    blocked,
+    cuePath: [],
+    cueDistanceIn: 0,
+    scratches: false,
+    stopsAtContact: true,
+    objectEnd,
+    objectDir: travel,
+    missIn: enters ? 0 : missDistance(cue, travel, pocket.aim),
+    coaching: blocked ? "A ball is in the way." : enters ? "Cue ball to the pocket." : "The cue ball misses that pocket.",
+    cueOnly: true,
+  };
+  return read;
+}
+
+export function chooseCuePocket(input: Omit<ShotInput, "object" | "throwOn" | "pocket">): ShotRead {
+  let best: ShotRead | null = null;
+  let bestScore = -Infinity;
+  for (const pocket of input.pockets) {
+    const shot = solveCueToPocket({ ...input, pocket });
+    const score = (shot.enters ? 80 : 0) - (shot.blocked ? 30 : 0) - shot.missIn;
+    if (score > bestScore) {
+      bestScore = score;
+      best = shot;
+    }
+  }
+  return best ?? solveCueToPocket({ ...input, pocket: input.pockets[0] });
 }
 
 export function choosePocket(input: Omit<ShotInput, "pocket">): ShotRead {

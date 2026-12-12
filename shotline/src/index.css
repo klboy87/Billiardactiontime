@@ -509,6 +509,8 @@ a { color: var(--brass); }
   padding: 0 6px;
 }
 .rail-picker button[aria-pressed="true"] { background: var(--ivory); color: #16130e; border-color: transparent; }
+.rail-picker.tight { margin-bottom: 4px; }
+.rail-picker.tight button { min-height: 28px; font-size: 11px; }
 .kick-line { font-size: 14.5px; color: var(--muted); }
 .legend .bad { color: var(--scratch); }
 .legend .warn { color: #ffd0a8; }

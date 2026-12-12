@@ -38,6 +38,12 @@ export type OverlayScene = {
   kickEnd: Vec2 | null;
   viewW: number;
   viewH: number;
+  /** Diamond numbers and contact indexes. Defaults on. */
+  showNumbers?: boolean;
+  /** Angle readouts drawn on the table. Defaults on. */
+  showDegrees?: boolean;
+  /** Cue ball's own path. No object ball and no ghost. */
+  cueOnly?: boolean;
 };
 
 const easeMemo = new Map<string, Vec2[]>();
@@ -94,12 +100,15 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
   if (scene.objectBall) ring(ctx, project, scene.objectBall, BALL_RADIUS_IN * PICK_RING, GOLD, 6.5);
   if (scene.cue) ring(ctx, project, scene.cue, BALL_RADIUS_IN * PICK_RING, IVORY, 6.5);
 
+  const showNumbers = scene.showNumbers !== false;
+  const showDegrees = scene.showDegrees !== false;
+
   if (scene.kick && scene.kickStart) {
-    drawKick(ctx, project, scene.kick, scene.kickStart, scene.kickEnd);
+    drawKick(ctx, project, scene.kick, scene.kickStart, scene.kickEnd, showNumbers, showDegrees);
     return;
   }
 
-  if (scene.showAllRails && scene.objectBall) {
+  if (scene.showAllRails && (scene.objectBall || scene.cueOnly)) {
     for (const other of scene.banks) {
       if (scene.bank && other.rail === scene.bank.rail && other.pocket.id === scene.bank.pocket.id) continue;
       ctx.save();
@@ -119,9 +128,31 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
     ...scene.extras,
     ...scene.pockets.map((pocket) => pocket.aim),
   ]);
-  if (scene.bank && scene.objectBall) drawBank(ctx, project, scene.bank, scene.viewW, scene.viewH, avoid);
+  if (scene.bank && (scene.objectBall || (scene.cueOnly && scene.cue))) {
+    drawBank(ctx, project, scene.bank, scene.viewW, scene.viewH, avoid, showNumbers, showDegrees);
+    if (scene.cueOnly) {
+      if (scene.cue) {
+        const at = project(scene.cue);
+        if (finite(at)) tag(ctx, at.x, at.y - 24, "CUE", IVORY);
+      }
+      return;
+    }
+  }
 
   const shot = scene.shot;
+  if (scene.cueOnly && scene.cue && shot) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+    ctx.shadowBlur = 4;
+    const stop = shot.blocked ? closestPointOnSegment(shot.blocked.at, scene.cue, shot.pocket.aim) : shot.objectEnd;
+    strokeWorld(ctx, project, smoothWorld("cue-only", [scene.cue, stop]), IVORY, LINE_WIDTH, []);
+    ctx.restore();
+    const at = project(scene.cue);
+    if (finite(at)) tag(ctx, at.x, at.y - 24, "CUE", IVORY);
+    return;
+  }
   if (!shot || !scene.cue || !scene.objectBall) {
     if (scene.cue) {
       const at = project(scene.cue);
@@ -147,16 +178,14 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
       shot.blocked?.phase === "aim"
         ? closestPointOnSegment(shot.blocked.at, scene.cue, shot.ghost)
         : shot.ghost;
-    const aimLine = strokeWorld(ctx, project, smoothWorld("aim", [scene.cue, aimEnd]), IVORY, LINE_WIDTH, []);
-    arrowHead(ctx, aimLine, IVORY);
+    strokeWorld(ctx, project, smoothWorld("aim", [scene.cue, aimEnd]), IVORY, LINE_WIDTH, []);
     if (!scene.bank) {
       const objectColor = shot.enters && shot.blocked?.phase !== "object" ? GOLD : "rgba(244, 239, 228, 0.45)";
       const objectStop =
         shot.blocked?.phase === "object"
           ? closestPointOnSegment(shot.blocked.at, scene.objectBall, shot.pocket.aim)
           : shot.objectEnd;
-      const objectLine = strokeWorld(ctx, project, smoothWorld("object", [scene.objectBall, objectStop]), objectColor, LINE_WIDTH, []);
-      arrowHead(ctx, objectLine, objectColor);
+      strokeWorld(ctx, project, smoothWorld("object", [scene.objectBall, objectStop]), objectColor, LINE_WIDTH, []);
     }
     if (shot.cuePath.length > 1 && !shot.stopsAtContact) {
       const cueColor = shot.scratches ? SCRATCH : SKY;
@@ -185,12 +214,13 @@ function drawKick(
   kick: KickPath,
   start: Vec2,
   end: Vec2 | null,
+  showNumbers: boolean,
+  showDegrees: boolean,
 ) {
   const pts = smoothWorld("kick", kick.points);
   for (let i = 1; i < pts.length; i++) {
     const color = KICK_COLORS[(i - 1) % KICK_COLORS.length];
-    const line = strokeWorld(ctx, project, [pts[i - 1], pts[i]], color, LINE_WIDTH, []);
-    arrowHead(ctx, line, color);
+    strokeWorld(ctx, project, [pts[i - 1], pts[i]], color, LINE_WIDTH, []);
   }
   ring(ctx, project, start, BALL_RADIUS_IN * PICK_RING, IVORY, 6.5);
   const startAt = project(start);
@@ -204,8 +234,9 @@ function drawKick(
     const at = project(hit.contact);
     if (!finite(at)) continue;
     const color = KICK_COLORS[(hit.index - 1) % KICK_COLORS.length];
-    numberMark(ctx, at.x, at.y, String(hit.index), color);
-    tag(ctx, at.x + 18, at.y - 16, `${Math.round(hit.intoDeg)}°`, color);
+    if (showNumbers) numberMark(ctx, at.x, at.y, String(hit.index), color);
+    else diamondMarker(ctx, at.x, at.y, 6);
+    if (showDegrees) tag(ctx, at.x + 18, at.y - 16, `${Math.round(hit.intoDeg)}°`, color);
   }
   for (const mark of kick.marks) {
     const at = project(mark.at);
@@ -248,10 +279,11 @@ function drawBank(
   viewW: number,
   viewH: number,
   avoid: Vec2[],
+  showNumbers: boolean,
+  showDegrees: boolean,
 ) {
   const laneEnd = bank.ballHit ?? bank.pocket.aim;
   const bankLine = strokeWorld(ctx, project, smoothWorld("bank", [bank.object, bank.contact, laneEnd]), BANK, LINE_WIDTH, []);
-  arrowHead(ctx, bankLine, BANK);
   if (bank.ballHit) strokeWorld(ctx, project, smoothWorld("bank-rest", [bank.ballHit, bank.pocket.aim]), "rgba(255,139,210,0.7)", 2.25, [8, 8]);
   if (bank.correctedEnd) strokeWorld(ctx, project, smoothWorld("bank-correct", [bank.contact, bank.correctedEnd]), "#ffd2ee", 2.25, [9, 8]);
   if (bank.ballHit) {
@@ -261,18 +293,20 @@ function drawBank(
 
   const at = bankLine.length >= 3 ? bankLine[1] : project(bank.contact);
   if (!finite(at)) return;
-  diamondMarker(ctx, at.x, at.y, bank.shallow ? 12 : 7);
+  if (showNumbers) diamondMarker(ctx, at.x, at.y, bank.shallow ? 12 : 7);
   const labels = bankLabels(bank);
-  const lines = [labels.into, labels.off, labels.diamonds];
+  const lines = [...(showDegrees ? [labels.into, labels.off] : []), ...(showNumbers ? [labels.diamonds] : [])];
   const blockers = [...avoid, at];
   const pocketAt = project(bank.pocket.aim);
   if (finite(pocketAt)) blockers.push(pocketAt);
-  const spot = chooseLabelSpot(at, blockers, viewW, viewH);
-  leader(ctx, at, spot, 168, 54, BANK);
-  labelStack(ctx, spot.x, spot.y, lines, BANK);
+  if (lines.length > 0) {
+    const spot = chooseLabelSpot(at, blockers, viewW, viewH);
+    leader(ctx, at, spot, 168, 54, BANK);
+    labelStack(ctx, spot.x, spot.y, lines, BANK);
+  }
   // A short tick along the cushion normal, so the angle has a visible square.
   const tick = project(add(bank.contact, scale(bank.normal, 3.2)));
-  if (finite(tick)) {
+  if (showDegrees && finite(tick)) {
     ctx.beginPath();
     ctx.moveTo(at.x, at.y);
     ctx.lineTo(tick.x, tick.y);
@@ -367,46 +401,6 @@ function paintStroke(ctx: CanvasRenderingContext2D, color: string, width: number
   ctx.stroke();
   ctx.globalAlpha = 1;
   ctx.lineWidth = width;
-  ctx.strokeStyle = color;
-  ctx.stroke();
-  ctx.restore();
-}
-
-function arrowHead(ctx: CanvasRenderingContext2D, line: Vec2[], color: string) {
-  if (line.length < 2) return;
-  let from = line[0];
-  let to = line[1];
-  let best = 0;
-  for (let i = 1; i < line.length; i++) {
-    const span = Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y);
-    if (span > best) {
-      best = span;
-      from = line[i - 1];
-      to = line[i];
-    }
-  }
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const len = best;
-  if (len < 36) return;
-  const ux = dx / len;
-  const uy = dy / len;
-  const size = 10;
-  const tip = { x: from.x + dx * 0.62, y: from.y + dy * 0.62 };
-  const base = { x: tip.x - ux * size, y: tip.y - uy * size };
-  const px = -uy * size * 0.46;
-  const py = ux * size * 0.46;
-  ctx.save();
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(tip.x, tip.y);
-  ctx.lineTo(base.x + px, base.y + py);
-  ctx.lineTo(base.x - px, base.y - py);
-  ctx.closePath();
-  ctx.fillStyle = "rgba(6, 8, 10, 0.9)";
-  ctx.fill();
-  ctx.lineWidth = 1.4;
   ctx.strokeStyle = color;
   ctx.stroke();
   ctx.restore();

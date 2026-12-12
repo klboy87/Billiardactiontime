@@ -23,7 +23,7 @@ import { detectBalls, detectColorBalls, type Raster } from "./engine/detect.ts";
 import { cutHeadline, outcomeCopy } from "./engine/format.ts";
 import { applyH, calibrationHomography, isConvexQuad, type Mat3 } from "./engine/homography.ts";
 import { tableInches, tableQuadIssue } from "./engine/orient.ts";
-import { choosePocket, solveShot, type ShotRead, type Speed, type Spin } from "./engine/shot.ts";
+import { chooseCuePocket, choosePocket, solveCueToPocket, solveShot, type ShotRead, type Speed, type Spin } from "./engine/shot.ts";
 import {
   BALL_RADIUS_IN,
   buildPockets,
@@ -89,6 +89,10 @@ export function Session({
   const [pocketId, setPocketId] = useState<string | "auto">("auto");
   const [mode, setMode] = useState<ShotMode>("straight");
   const [railId, setRailId] = useState<RailId | "auto">("auto");
+  const [kickFirst, setKickFirst] = useState<RailId | "auto">("auto");
+  const [cueOnly, setCueOnly] = useState(false);
+  const [showNumbers, setShowNumbers] = useState(() => readFlag("shotline-numbers", true));
+  const [showDegrees, setShowDegrees] = useState(() => readFlag("shotline-degrees", true));
   const [showAllRails, setShowAllRails] = useState(false);
   const [kickStart, setKickStart] = useState<Vec2 | null>(null);
   const [kickEnd, setKickEnd] = useState<Vec2 | null>(null);
@@ -162,6 +166,10 @@ export function Session({
   pocketIdRef.current = pocketId;
   const railIdRef = useRef(railId);
   railIdRef.current = railId;
+  const kickFirstRef = useRef(kickFirst);
+  kickFirstRef.current = kickFirst;
+  const cueOnlyRef = useRef(cueOnly);
+  cueOnlyRef.current = cueOnly;
   const objectRef = useRef(objectBall);
   objectRef.current = objectBall;
   const extrasRef = useRef(extras);
@@ -223,7 +231,14 @@ export function Session({
   const calibrated = mapping !== null && quadIssue === "";
 
   const straightShot = useMemo<ShotRead | null>(() => {
-    if (!cue || !objectBall || !calibrated) return null;
+    if (!cue || !calibrated) return null;
+    if (cueOnly) {
+      const shared = { cue, extras, xIn: view.xIn, yIn: view.yIn, pockets, speed, spin };
+      if (pocketId === "auto") return chooseCuePocket(shared);
+      const pocket = pockets.find((item) => item.id === pocketId) ?? pockets[0];
+      return solveCueToPocket({ ...shared, pocket });
+    }
+    if (!objectBall) return null;
     const shared = {
       cue,
       object: objectBall,
@@ -238,14 +253,15 @@ export function Session({
     if (pocketId === "auto") return choosePocket(shared);
     const pocket = pockets.find((item) => item.id === pocketId) ?? pockets[0];
     return solveShot({ ...shared, pocket });
-  }, [cue, objectBall, extras, view.xIn, view.yIn, pockets, speed, spin, throwOn, pocketId, calibrated]);
+  }, [cue, cueOnly, objectBall, extras, view.xIn, view.yIn, pockets, speed, spin, throwOn, pocketId, calibrated]);
 
   const bankOptions = useMemo<BankPath[]>(() => {
-    if (mode !== "bank" || !objectBall || !calibrated) return [];
+    const traveler = cueOnly ? cue : objectBall;
+    if (mode !== "bank" || !traveler || !calibrated) return [];
     const pocket = pocketId === "auto" ? "auto" : (pockets.find((item) => item.id === pocketId) ?? pockets[0]);
     return banksForTarget({
-      object: objectBall,
-      cue,
+      object: traveler,
+      cue: cueOnly ? null : cue,
       extras,
       pocket,
       pockets,
@@ -255,8 +271,9 @@ export function Session({
       speed,
       spin,
     });
-  }, [mode, objectBall, cue, extras, pocketId, pockets, view.xIn, view.yIn, correction, speed, spin, calibrated]);
-  const bank = bankOptions.find((path) => path.rail === railId) ?? bankOptions[0] ?? null;
+  }, [mode, cueOnly, objectBall, cue, extras, pocketId, pockets, view.xIn, view.yIn, correction, speed, spin, calibrated]);
+  const bank =
+    railId === "auto" ? (bankOptions[0] ?? null) : (bankOptions.find((path) => path.rail === railId) ?? null);
   const shot = mode === "bank" ? (bank ? bankShotRead(bank) : null) : mode === "kick" ? null : straightShot;
   const diagram = useMemo(() => {
     if (!mapping) return null;
@@ -285,8 +302,9 @@ export function Session({
       balls: kickBalls,
       ignoreBalls,
       correctionDeg: correction,
+      firstRail: kickFirst,
     };
-  }, [kickStart, kickEnd, calibrated, view.xIn, view.yIn, pockets, kickBalls, ignoreBalls, correction]);
+  }, [kickStart, kickEnd, calibrated, view.xIn, view.yIn, pockets, kickBalls, ignoreBalls, correction, kickFirst]);
   const kickSolutions = useMemo<KickPath[]>(() => {
     if (mode !== "kick" || !kickTable || !kickTable.end || kickManual) return [];
     return solveKick(kickTable, kickRails);
@@ -298,14 +316,20 @@ export function Session({
     return kickSolutions[Math.min(kickIndex, kickSolutions.length - 1)] ?? null;
   }, [mode, kickTable, kickManual, kickContact, kickSolutions, kickIndex]);
   const bankEmpty = useMemo(() => {
-    if (!objectBall) return "Tap the object ball, then a pocket.";
+    const traveler = cueOnly ? cue : objectBall;
+    if (!traveler) return cueOnly ? "Tap the cue ball, then a pocket." : "Tap the object ball, then a pocket.";
     const pocket = pocketId === "auto" ? null : pockets.find((item) => item.id === pocketId) ?? null;
-    if (!pocket) return "No bank from this ball. Pick a pocket on the map, or move the cue ball behind the object.";
+    if (railId !== "auto" && !bankOptions.some((path) => path.rail === railId)) {
+      return `No bank off the ${RAIL_NAME[railId].toLowerCase()} from here.`;
+    }
+    if (!pocket) return cueOnly
+      ? "No bank from the cue ball. Pick a pocket on the map."
+      : "No bank from this ball. Pick a pocket on the map, or move the cue ball behind the object.";
     const reasons = (["near", "right", "far", "left"] as const).map((rail) => {
       const hit = evaluateRail(
         {
-          object: objectBall,
-          cue,
+          object: traveler,
+          cue: cueOnly ? null : cue,
           extras,
           pocket,
           pockets,
@@ -321,7 +345,7 @@ export function Session({
       return `${RAIL_NAME[rail]}: ${describeReject(hit.reason)}.`;
     });
     return `No bank into the ${pocket.name}. ${reasons.filter(Boolean).join(" ")}`;
-  }, [objectBall, pocketId, pockets, cue, extras, view.xIn, view.yIn, correction, speed, spin]);
+  }, [cueOnly, objectBall, cue, pocketId, railId, bankOptions, pockets, extras, view.xIn, view.yIn, correction, speed, spin]);
 
   frameRef.current.toImage = mapping?.toImage ?? null;
   frameRef.current.toTable = mapping?.toTable ?? null;
@@ -370,6 +394,18 @@ export function Session({
       if (cancelled) return;
       imageRef.current = image;
       setMediaReady(true);
+      if (source.kind === "image") {
+        const found = cornersFromImage(image);
+        if (found) {
+          setCorners(found);
+          setCornerNote("");
+          setTool("cue");
+          setEditCorners(false);
+        } else {
+          setCorners([]);
+          setCornerNote("Couldn't read the pockets. Tap the four corners.");
+        }
+      }
     };
     image.onerror = () => setLoadError("That picture couldn't be opened.");
     if (source.kind === "sample") {
@@ -564,6 +600,9 @@ export function Session({
       kickEnd: mode === "kick" ? kickEnd : null,
       viewW: cssW,
       viewH: cssH,
+      showNumbers,
+      showDegrees,
+      cueOnly,
     });
   }
   paintRef.current = paint;
@@ -753,9 +792,14 @@ export function Session({
 
   function placeKickRail(table: Vec2, force = false) {
     const near = nearestRail(table, frameRef.current.xIn, frameRef.current.yIn);
-    if (force || near.distance < 12 || kickStep === "rail") {
-      setKickContact({ rail: near.rail, along: near.along });
+    const wanted = kickFirstRef.current;
+    const rail = wanted !== "auto" && near.rail !== wanted && near.distance > 8 && !force ? wanted : near.rail;
+    const along =
+      rail === near.rail ? near.along : rail === "left" || rail === "right" ? table.y : table.x;
+    if (force || near.distance < 12 || kickStep === "rail" || wanted !== "auto") {
+      setKickContact({ rail, along });
       setKickManual(true);
+      setKickFirst(rail);
     }
   }
 
@@ -995,7 +1039,6 @@ export function Session({
       if (!pocket) return;
       remember();
       setPocketId(pocket);
-      setRailId("auto");
       return;
     }
     if (target === "object" && cueRef.current) {
@@ -1215,6 +1258,8 @@ export function Session({
       nextCorners = found;
       cornersRef.current = found;
       setCorners(found);
+      setCornerNote("");
+      setEditCorners(false);
       const view = tableInches(tableSizeRef.current, found);
       try {
         const mapped = calibrationHomography(found, view.xIn, view.yIn);
@@ -1245,6 +1290,8 @@ export function Session({
       } catch {
         /* The still is kept even if the balls aren't found. */
       }
+    } else {
+      setCornerNote("Couldn't read the pockets. Tap the four corners.");
     }
     applyCapture(reduceCapture(captureRef.current, { type: "scan-done" }));
     freezeCue();
@@ -1587,7 +1634,6 @@ export function Session({
             return;
           }
           setPocketId(id);
-          setRailId("auto");
         }}
         correction={correction}
         onCorrection={setCorrection}
@@ -1619,6 +1665,40 @@ export function Session({
         liveTrack={liveTrack}
         onLiveTrack={toggleTrack}
         onRetake={showRetake ? () => void retake() : undefined}
+        cueOnly={cueOnly}
+        onCueOnly={() => {
+          setCueOnly((on) => {
+            if (!on) {
+              setObjectBall(null);
+              setTool((step) => (step === "object" ? "pocket" : step));
+            }
+            return !on;
+          });
+        }}
+        showNumbers={showNumbers}
+        showDegrees={showDegrees}
+        onToggleNumbers={() => {
+          setShowNumbers((on) => {
+            writeFlag("shotline-numbers", !on);
+            return !on;
+          });
+        }}
+        onToggleDegrees={() => {
+          setShowDegrees((on) => {
+            writeFlag("shotline-degrees", !on);
+            return !on;
+          });
+        }}
+        firstRail={mode === "kick" ? kickFirst : railId}
+        onFirstRail={(rail) => {
+          if (mode === "kick") {
+            setKickFirst(rail);
+            setKickManual(false);
+            setKickIndex(0);
+            return;
+          }
+          setRailId(rail);
+        }}
         recording={recording}
         recordSeconds={recordSeconds}
         onRecord={toggleRecord}
@@ -1714,6 +1794,41 @@ export function Session({
       ) : null}
     </div>
   );
+}
+
+function readFlag(key: string, fallback: boolean): boolean {
+  try {
+    const value = localStorage.getItem(key);
+    if (value === "on") return true;
+    if (value === "off") return false;
+  } catch {
+    /* Private mode keeps the default. */
+  }
+  return fallback;
+}
+
+function writeFlag(key: string, value: boolean) {
+  try {
+    localStorage.setItem(key, value ? "on" : "off");
+  } catch {
+    /* The toggle still works for this visit. */
+  }
+}
+
+function cornersFromImage(image: HTMLImageElement): Vec2[] | null {
+  const max = 900;
+  const scale = Math.min(1, max / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(2, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(2, Math.round(image.naturalHeight * scale));
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const found = detectClothQuad({ width: canvas.width, height: canvas.height, data: pixels.data });
+  if (!found) return null;
+  const back = 1 / scale;
+  return found.map((point) => ({ x: point.x * back, y: point.y * back }));
 }
 
 function fitContain(srcW: number, srcH: number, dstW: number, dstH: number) {
