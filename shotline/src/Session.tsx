@@ -2093,7 +2093,7 @@ function writeFlag(key: string, value: boolean) {
 }
 
 function cornersFromImage(image: HTMLImageElement): Vec2[] | null {
-  const max = 900;
+  const max = 2200;
   const scale = Math.min(1, max / Math.max(image.naturalWidth, image.naturalHeight));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(2, Math.round(image.naturalWidth * scale));

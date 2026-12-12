@@ -83,6 +83,33 @@ const corners: Vec2[] = [
   { x: 70, y: 74 },
 ];
 
+function clothPicture(cloth: [number, number, number]): { image: Raster; edge: Vec2[] } {
+  const edge: Vec2[] = [
+    { x: 64, y: 330 },
+    { x: 246, y: 322 },
+    { x: 210, y: 72 },
+    { x: 100, y: 80 },
+  ];
+  const image = raster(340, 430, [98, 64, 38]);
+  fillQuad(image, edge, cloth);
+  return { image, edge };
+}
+
+function cushionPicture(): { image: Raster; inner: Vec2[]; outer: Vec2[] } {
+  const { image, edge: inner } = clothPicture([38, 154, 218]);
+  const center = inner.reduce((sum, point) => ({ x: sum.x + point.x, y: sum.y + point.y }), { x: 0, y: 0 });
+  center.x /= 4;
+  center.y /= 4;
+  const outer = inner.map((point) => ({
+    x: center.x + (point.x - center.x) * 1.13,
+    y: center.y + (point.y - center.y) * 1.13,
+  }));
+  fillQuad(image, outer, [14, 92, 152]);
+  fillQuad(image, inner, [38, 154, 218]);
+  for (const corner of inner) dot(image, corner, 7, [8, 8, 10]);
+  return { image, inner, outer };
+}
+
 function tablePicture(): Raster {
   const image = raster(240, 360, [92, 60, 34]);
   fillQuad(image, corners, [36, 148, 214]);
@@ -106,6 +133,30 @@ describe("table tracking", () => {
     if (!found) return;
     const error = quadError(found, corners);
     expect(error.px).toBeLessThan(18);
+  });
+
+  it("locks onto the inner cushion nose instead of the outer cloth edge", () => {
+    const { image, inner, outer } = cushionPicture();
+    const found = detectClothQuad(image);
+    expect(found).not.toBeNull();
+    if (!found) return;
+    const onNose = quadError(found, inner).px;
+    const onOuter = quadError(found, outer).px;
+    expect(onNose).toBeLessThan(8);
+    expect(onOuter).toBeGreaterThan(onNose + 6);
+  });
+
+  it("finds red cloth and grey cloth bounded by the wood", () => {
+    for (const cloth of [
+      [168, 44, 52],
+      [128, 130, 126],
+    ] as [number, number, number][]) {
+      const { image, edge } = clothPicture(cloth);
+      const found = detectClothQuad(image);
+      expect(found).not.toBeNull();
+      if (!found) return;
+      expect(quadError(found, edge).px).toBeLessThan(10);
+    }
   });
 
   it("keeps the overlay on the cloth while the phone jitters, and pauses on a hard shake", () => {
