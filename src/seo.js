@@ -619,7 +619,7 @@ function weeklyScheduleHtml(db, list, { showCity = true, title = 'Weekly schedul
   const byDay = weeklyByDay(db, list);
   if (!byDay) return '';
   const rows = byDay.map((evs, d) => evs.length ? `<tr><th class="seo-date">${WEEKDAYS[d]}s</th><td>${evs.map(t =>
-    `<div><a href="${tournamentPath(db, t)}">${esc(t.name)}</a> <span class="muted">· ${esc(t.venue.name)}${showCity ? ', ' + esc(t.venue.city) : ''}${t.time ? ' · ' + esc(fmtTime(t.time)) : ''}${t.entry != null ? ' · ' + esc(money(t.entry)) : ''}</span></div>`).join('')}</td></tr>` : '').join('');
+    `<div><a href="${tournamentPath(db, t)}">${esc(t.name)}</a> <span class="muted">· ${esc(t.venue.name)}${showCity ? ', ' + esc(t.venue.city) : ''}${t.time ? ' · ' + esc(fmtTime(t.time)) : ''}${t.entry != null ? ' · ' + esc(money(t.entry)) + ' entry' : ''}${t.added ? ' · ' + esc(money(t.added)) + ' added' : ''}</span></div>`).join('')}</td></tr>` : '').join('');
   return `<section class="sec seo-sec"><h2>${esc(title)}</h2><p class="muted" style="margin:0 0 8px">Tournaments that run every week. Each links to the next date.</p><div class="card seo-tbl"><table class="t"><tbody>${rows}</tbody></table></div></section>`;
 }
 

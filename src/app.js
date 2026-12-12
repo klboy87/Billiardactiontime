@@ -922,7 +922,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     if ((m === 'GET' || m === 'HEAD') && (p === '/scan' || p === '/scan/')) return moved('/post');   // flyer scanner page retired (Dec 2026)
     // Match Finder, Calcutta auctions and Money Matches were retired (Dec 2026): send old links and search results home.
     if ((m === 'GET' || m === 'HEAD') && /^\/money-match(?:es)?(?:\/.*)?$/.test(p) && !/^\/money-match-flyer\//.test(p)) return moved('/');
-    if ((m === 'GET' || m === 'HEAD') && /^\/(?:matches|auctions|match\/\d+|a\/[A-Za-z0-9]{4,10})\/?$/.test(p)) return moved('/');
+    if ((m === 'GET' || m === 'HEAD') && /^\/(?:matches|auctions|match-finder|calcutta|calcuttas|calcutta-auctions?|match\/\d+|a\/[A-Za-z0-9]{4,10})\/?$/.test(p)) return moved('/');
     if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/gear\/([a-z0-9-]{3,60})\/?$/))) { SEO.ensureFooter(db); const out = GR.buyingPage(cfg, x[1]); if (!out) return notFoundPage(); trackVisit(req, 'gear'); return html(200, out); }
     if ((m === 'GET' || m === 'HEAD') && (p === GIFT_GUIDE_PATH || p === GIFT_GUIDE_PATH + '/')) { if (p !== GIFT_GUIDE_PATH) return moved(GIFT_GUIDE_PATH); SEO.ensureFooter(db); trackVisit(req, 'gear'); return html(200, giftGuidePage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (p === '/gear' || p === '/gear/')) { if (p === '/gear') return moved('/gear/'); SEO.ensureFooter(db); trackVisit(req, 'gear'); return html(200, GR.gearPage(cfg)); }
