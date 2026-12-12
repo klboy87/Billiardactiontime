@@ -23,9 +23,11 @@ import { detectBalls, detectColorBalls, type Raster } from "./engine/detect.ts";
 import { cutHeadline, outcomeCopy } from "./engine/format.ts";
 import { applyH, calibrationHomography, isConvexQuad, type Mat3 } from "./engine/homography.ts";
 import { tableInches, tableQuadIssue } from "./engine/orient.ts";
+import { decodeShotState } from "shot-engine";
 import { chooseCuePocket, choosePocket, solveCueToPocket, solveShot, type ShotRead, type Speed, type Spin } from "./engine/shot.ts";
 import {
   BALL_RADIUS_IN,
+  TABLE_SPECS,
   buildPockets,
   clampToTable,
   viewSize,
@@ -429,6 +431,7 @@ export function Session({
           setStepLocked(false);
           const params = new URLSearchParams(window.location.search);
           const layout = params.get("layout");
+          const shared = decodeShotState(params.get("s") ?? "");
           const pair = (key: string): Vec2 | null => {
             const raw = params.get(key);
             if (!raw) return null;
@@ -436,7 +439,23 @@ export function Session({
             if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
             return { x, y };
           };
-          if (layout === "bank-corner") {
+          if (shared) {
+            const size: TableSizeId = shared.table === "7ft" ? "7" : shared.table === "8ft" ? "8" : "9";
+            setTableSize(size);
+            const spec = TABLE_SPECS[size];
+            const toView = (p: { x: number; y: number }) => clampToTable({ x: p.y, y: p.x }, spec.widthIn, spec.lengthIn);
+            setCue(toView(shared.cue));
+            const balls = shared.balls.map(toView);
+            setObjectBall(balls[0] ?? null);
+            setExtras(balls.slice(1));
+            setSpin({ x: 0, y: Math.max(-1, Math.min(1, shared.spin)) });
+            setSpeed(speedFromInches(shared.speed));
+            const pocketIds = ["near-left", "far-left", "near-right", "far-right", "left-side", "right-side"];
+            if (shared.pocket != null && pocketIds[shared.pocket]) setPocketId(pocketIds[shared.pocket]);
+            setMode("straight");
+            setTool("pocket");
+            setStepLocked(true);
+          } else if (layout === "bank-corner") {
             setMode("bank");
             setCue({ x: 25, y: 48 });
             setObjectBall({ x: 10, y: 16 });
@@ -1731,7 +1750,11 @@ export function Session({
             <div className="choice-row">
               {(["7", "8", "9"] as TableSizeId[]).map((size) => (
                 <button key={size} type="button" aria-pressed={tableSize === size} onClick={() => setTableSize(size)}>
-                  {size} ft
+                  {TABLE_SPECS[size].label}
+                  <small>
+                    {" "}
+                    {TABLE_SPECS[size].widthIn}×{TABLE_SPECS[size].lengthIn}
+                  </small>
                 </button>
               ))}
             </div>
@@ -1763,8 +1786,8 @@ export function Session({
             </div>
             <p>
               Off, the ghost ball is pure geometry: one ball diameter back from the object ball. On, it
-              shifts a few degrees thinner to allow for cut-induced throw. The stun line is still the 90°
-              tangent. Pocket widths, spin, and distance are coaching estimates.
+              shifts a few degrees thinner to allow for cut-induced throw. Stun, follow, and draw on the
+              cue ball come from the shared shot engine.
             </p>
             <button className="wide" type="button" onClick={() => { setCorners([]); resetBalls(); }}>
               Redo the four corners
@@ -1794,6 +1817,16 @@ export function Session({
       ) : null}
     </div>
   );
+}
+
+function speedFromInches(speed: number): Speed {
+  const choices: { id: Speed; v: number }[] = [
+    { id: "soft", v: 1.2 / 0.0254 },
+    { id: "medium", v: 1.8 / 0.0254 },
+    { id: "firm", v: 2.35 / 0.0254 },
+    { id: "hard", v: 2.9 / 0.0254 },
+  ];
+  return choices.reduce((best, item) => (Math.abs(item.v - speed) < Math.abs(best.v - speed) ? item : best)).id;
 }
 
 function readFlag(key: string, fallback: boolean): boolean {

@@ -7,6 +7,7 @@ import { todayIso } from './db.js';
 const btn = (extra = '') => `style="padding:10px 14px;font-size:16px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;${extra}"`;
 const GAMES = [
   { href: '/play/aim-trainer', icon: '🎯', title: 'Aim Trainer', desc: 'Pocket the ball in the highlighted pocket. Ten shots a round, three levels, and it tells you if you were thick or thin.' },
+  { href: '/shot-lab', icon: '🎱', title: 'Shot Lab', desc: 'Ghost ball, cut angle, and the cue ball’s draw, stun, or follow on a 7-, 8-, or 9-foot table. A new daily puzzle every day.' },
   { href: '/play/bank-trainer', icon: '↗️', title: 'Bank Shot Trainer', desc: 'Pick the spot on the rail and bank the ball into the highlighted pocket. Learn the mirror method by feel.' },
   { href: '/play/kick-trainer', icon: '🦵', title: 'Kick Shot Trainer', desc: 'A blocker is in the way. Kick the cue ball off a rail into the target ball, the way you escape a safety in a real match.' },
   { href: '/play/lag-challenge', icon: '📏', title: 'Lag Challenge', desc: 'Stop the power meter and lag the ball to the head rail. Five lags, scored in inches. Pure speed control.' },

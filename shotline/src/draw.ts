@@ -187,7 +187,9 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) 
           : shot.objectEnd;
       strokeWorld(ctx, project, smoothWorld("object", [scene.objectBall, objectStop]), objectColor, LINE_WIDTH, []);
     }
-    if (shot.cuePath.length > 1 && !shot.stopsAtContact) {
+    if (shot.stopsAtContact) {
+      ring(ctx, project, shot.ghost, BALL_RADIUS_IN * 1.15, SKY, 2.25);
+    } else if (shot.cuePath.length > 1) {
       const cueColor = shot.scratches ? SCRATCH : SKY;
       strokeWorld(ctx, project, smoothWorld("cue-path", shot.cuePath), cueColor, 2.75, [9, 8]);
     }

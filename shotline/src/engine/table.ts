@@ -1,8 +1,9 @@
+import { TABLE_PRESETS } from "shot-engine";
 import type { Vec2 } from "./vec.ts";
 
-/** World Pool-Billiard Association ball diameter. */
-export const BALL_DIAMETER_IN = 2.25;
-export const BALL_RADIUS_IN = BALL_DIAMETER_IN / 2;
+/** World Pool-Billiard Association ball, from the shared shot engine. */
+export const BALL_RADIUS_IN = TABLE_PRESETS["9ft"].ballR;
+export const BALL_DIAMETER_IN = BALL_RADIUS_IN * 2;
 
 export type TableSizeId = "7" | "8" | "9";
 export type Filming = "end" | "side";
@@ -17,9 +18,9 @@ export type TableSpec = {
 };
 
 export const TABLE_SPECS: Record<TableSizeId, TableSpec> = {
-  "7": { id: "7", label: "7 ft", lengthIn: 78, widthIn: 39 },
-  "8": { id: "8", label: "8 ft", lengthIn: 88, widthIn: 44 },
-  "9": { id: "9", label: "9 ft", lengthIn: 100, widthIn: 50 },
+  "7": { id: "7", label: "7 ft", lengthIn: TABLE_PRESETS["7ft"].w, widthIn: TABLE_PRESETS["7ft"].h },
+  "8": { id: "8", label: "8 ft", lengthIn: TABLE_PRESETS["8ft"].w, widthIn: TABLE_PRESETS["8ft"].h },
+  "9": { id: "9", label: "9 ft", lengthIn: TABLE_PRESETS["9ft"].w, widthIn: TABLE_PRESETS["9ft"].h },
 };
 
 /**

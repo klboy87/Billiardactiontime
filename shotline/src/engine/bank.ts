@@ -6,10 +6,9 @@ import {
 import {
   cueRollIn,
   cutInfo,
-  departureDirection,
+  engineCueTrace,
   ghostBall,
   rayWindowT,
-  traceCuePath,
   type CutDirection,
   type ShotRead,
   type Speed,
@@ -409,27 +408,29 @@ function readCue(input: BankInput, contact: Vec2): Pick<
   const toContact = normalize(sub(contact, input.object));
   const wrongSide = dot(sub(input.cue, input.object), toContact) > -BALL_DIAMETER_IN * 0.3;
   const aimBlocked = pathBlocked(input.cue, ghost, input.extras);
-  const depart = departureDirection(info.v, info.u, spin.y, spin.x, speed);
-  const stopsAtContact = !depart;
   let cuePath: Vec2[] = [ghost];
   let cueDistanceIn = 0;
   let scratches = false;
   let scratchPocketId: string | undefined;
-  if (depart && !ghostOffTable && !overlapping) {
-    const traced = traceCuePath(
-      ghost,
-      depart,
-      cueRollIn(info.v, info.u, spin.y, speed),
-      input.xIn,
-      input.yIn,
-      input.pockets,
-      input.extras,
-      spin.x,
-    );
+  let stopsAtContact = true;
+  if (!ghostOffTable && !overlapping) {
+    const traced = engineCueTrace({
+      cue: input.cue,
+      object: input.object,
+      aimAt: contact,
+      extras: input.extras,
+      xIn: input.xIn,
+      yIn: input.yIn,
+      pockets: input.pockets,
+      speed,
+      spin,
+      maxDist: cueRollIn(info.v, info.u, spin.y, speed),
+    });
     cuePath = traced.points;
     cueDistanceIn = traced.distanceIn;
     scratches = traced.scratches;
     scratchPocketId = traced.scratchPocketId;
+    stopsAtContact = traced.cueStops;
   }
   return {
     ghost,
