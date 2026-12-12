@@ -149,7 +149,9 @@
     "how-to-practice-pool-alone",
     "pool-table-sizes",
     "pool-pre-shot-routine",
-    "find-pool-tournaments-near-you"
+    "find-pool-tournaments-near-you",
+    "common-pool-mistakes",
+    "how-to-read-a-tournament-flyer"
   ],
   "log": [
     {
@@ -311,6 +313,13 @@
       "picks": [
         "pool-pre-shot-routine",
         "find-pool-tournaments-near-you"
+      ]
+    },
+    {
+      "date": "2026-12-12",
+      "picks": [
+        "common-pool-mistakes",
+        "how-to-read-a-tournament-flyer"
       ]
     }
   ]
