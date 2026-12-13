@@ -1,6 +1,6 @@
 {
  "lastUpdated": "Dec 12, 2026, 8:45 AM ET",
- "checkedAt": "2026-12-13T02:11:09Z",
+ "checkedAt": "2026-12-13T14:25:00Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -313,6 +313,14 @@
   {
    "title": "58 Entry fee / added money on tournament cards",
    "status": "Dec 12 AM: already live on home cards, city/state rows, Tonight/Weekend, tournament pages; weekly schedule now shows 'entry' and 'added' too (f600257)"
+  },
+  {
+   "title": "54(b) Hanoi champion (two sources)",
+   "status": "Dec 13 AM: not done; only one source (Arena Billiard standings, no score) names a winner, WNT pages show no result yet"
+  },
+  {
+   "title": "37(d) Jacksonville lineup",
+   "status": "already live (c36219b, Dec 12): lineup, Dec 15-20 dates, sources"
   }
  ]
 }
