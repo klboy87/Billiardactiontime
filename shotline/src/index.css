@@ -519,6 +519,20 @@ a { color: var(--brass); }
   font-weight: 700;
 }
 .steps button[aria-pressed="true"] { background: var(--ivory); color: #16130e; border-color: transparent; }
+.manual-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.manual-row button {
+  min-height: 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 239, 228, 0.16);
+  background: #171a1f;
+  font-weight: 700;
+}
+.manual-row button[aria-pressed="true"] { background: var(--ivory); color: #16130e; border-color: transparent; }
 .panel-actions { display: flex; gap: 8px; margin: 0 0 8px; }
 .pocket-picker {
   display: flex;

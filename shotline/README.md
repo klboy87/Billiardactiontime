@@ -33,7 +33,7 @@ npm run preview   # serve dist/ on port 8734
 2. **Tap the four corner pockets** in order: near-left, near-right, far-right, far-left. That builds a homography from the picture onto the playing surface, and the lines are drawn in that perspective.
 3. If the white frame misses the cushions, open setup and switch **From the end** / **From the side**. "From the end" means the near rail is the short rail.
 4. Choose **7 ft, 8 ft, or 9 ft**. Playing surfaces are 39×78, 44×88, and 50×100 inches. Balls are 2.25 inches.
-5. Tap the **cue ball**, then the **object ball**. **Ball** drops extra balls that can block a shot. Drag any ball to move it. **Find** runs a best-effort circle detector inside the calibrated table and lets you correct it.
+5. Tap the **cue ball**, then the **object ball**. The next tap moves on by itself. Drag a ball to move it. **Ball**, under More, drops extra balls that can block a shot. **Frame** lets you drag a corner if the cushion frame needs a nudge. **Degrees** stays off until you turn it on; the angle numbers then sit on the cloth.
 6. Tap a **pocket**, or leave **Auto** on and Shot Line picks the easiest makeable one.
 7. Read the panel: pocket, cut and direction, ball fraction, difficulty, aim window, and whether the object ball goes in.
 8. **Bank** switches to a one-rail bank. The pink line runs from the object ball to the cushion to the pocket. Into-rail and off-rail angles match on the mirror line, and the contact is numbered in diamonds from the near end of a side rail or the left end of an end rail. The short/long slider is only a guess for speed, spin, and cloth. The mirror line is the starting aim.
@@ -62,7 +62,7 @@ Approximate, on purpose:
 - Follow bends the departure forward of the tangent and draw bends it back. Slower speeds bend more. Side english adds a small extra twist and kicks the rebound off a rail. Travel distance uses a single cloth deceleration. None of this is a full collision model: there is no squirt, swerve, curve while the ball is sliding, or throw unless you turn throw compensation on in setup.
 - Throw compensation, off by default, shifts the ghost a few degrees thinner (peaking near 4°) so cut-induced throw can bring the object ball back to the pocket.
 - A scratch is the cue path falling into a gap in the cushions. "Cue ball ends 47 cm from contact" is the rolling distance of that model, not a measured speed.
-- **Find** is a gradient Hough circle detector (the same family as OpenCV's HoughCircles) limited to the table and to the radius the homography predicts. Glare, pockets, and prints fool it. Drag the rings.
+- Ball positions are the ones you tap. A tap near a ball snaps to its center. The white frame is the inner rubber, and **Frame** is there when a corner needs a nudge.
 
 ## Tests
 
