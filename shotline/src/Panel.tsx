@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { bankLabels, type BankPath, type BankRails, type RailId } from "./engine/bank.ts";
-import type { BallCatalog, RailAction } from "./engine/catalog.ts";
+import type { RailAction } from "./engine/catalog.ts";
 import { cutHeadline, difficultyLine, objectLegend, outcomeCopy } from "./engine/format.ts";
 import type { KickPath, KickRails } from "./engine/kick.ts";
 import type { MapDot } from "./engine/map.ts";
@@ -12,20 +12,6 @@ import type { SelfTimer } from "./capture.ts";
 
 export type ShotMode = "straight" | "bank" | "kick";
 export type KickStep = "start" | "rail" | "end";
-
-export type ScanGuide = {
-  catalog: BallCatalog;
-  selectedId: string | null;
-  onPickBall: (id: string) => void;
-  cueArmed: boolean;
-  onCue: () => void;
-  onAdd: () => void;
-  onRescan: () => void;
-  rails: number;
-  minRails: number;
-  onRails: (action: RailAction) => void;
-  scanning: boolean;
-};
 
 export type Tool = "cue" | "object" | "extra" | "pocket";
 
@@ -71,7 +57,6 @@ export function Panel({
   kickRails,
   onKickRails,
   bankRails = "min",
-  onBankRails,
   kickIndex,
   kickCount,
   onNextKick,
@@ -96,9 +81,7 @@ export function Panel({
   onSpeed,
   spin,
   onSpin,
-  onDetect,
-  detecting,
-  detectNote,
+  onRails,
   recording,
   recordSeconds,
   onRecord,
@@ -114,12 +97,11 @@ export function Panel({
   cueOnly = false,
   onCueOnly,
   showNumbers = true,
-  showDegrees = true,
+  showDegrees = false,
   onToggleNumbers,
   onToggleDegrees,
   firstRail = "auto",
   onFirstRail,
-  guide = null,
 }: {
   calibrated: boolean;
   corners: number;
@@ -147,7 +129,6 @@ export function Panel({
   kickRails: KickRails;
   onKickRails: (rails: KickRails) => void;
   bankRails?: BankRails;
-  onBankRails?: (rails: BankRails) => void;
   kickIndex: number;
   kickCount: number;
   onNextKick: () => void;
@@ -172,9 +153,7 @@ export function Panel({
   onSpeed: (speed: Speed) => void;
   spin: Spin;
   onSpin: (spin: Spin) => void;
-  onDetect: () => void;
-  detecting: boolean;
-  detectNote: string;
+  onRails: (action: RailAction) => void;
   recording: boolean;
   recordSeconds: number;
   onRecord: () => void;
@@ -195,7 +174,6 @@ export function Panel({
   onToggleDegrees?: () => void;
   firstRail?: RailId | "auto";
   onFirstRail?: (rail: RailId | "auto") => void;
-  guide?: ScanGuide | null;
 }) {
   const [controlsOpen, setControlsOpen] = useState(false);
   if (holdingLive) {
@@ -289,29 +267,17 @@ export function Panel({
 
   const correctionLabel =
     Math.abs(correction) < 0.2 ? "Even with the mirror" : correction > 0 ? `${trimDeg(correction)}° long` : `${trimDeg(Math.abs(correction))}° short`;
+  const railShown = mode === "kick"
+    ? kickCountOf(kickRails)
+    : mode === "bank"
+      ? (bankRails === "min" ? (bank?.railCount ?? 1) : bankRails)
+      : 0;
+  const railLabel = `${railShown} ${railShown === 1 ? "rail" : "rails"}`;
+  const railsAtMin = mode === "kick" ? kickRails === 1 : mode === "bank" ? bankRails === "min" : true;
 
   return (
-    <section className={`panel ${guide ? "guided" : ""} ${controlsOpen ? "open" : "compact"}`} aria-label="Shot">
+    <section className={`panel ${controlsOpen ? "open" : "compact"}`} aria-label="Shot">
       <div className="panel-fixed">
-      {guide ? (
-        <GuideBlock
-          guide={guide}
-          hasObject={hasObject}
-          mode={mode}
-          onMode={onMode}
-          pockets={pockets}
-          activePocketId={activePocketId}
-          diagram={diagram}
-          onPocket={onPocket}
-          onAuto={onAuto}
-          autoPocket={autoPocket}
-          editingCorners={editingCorners}
-          onEditCorners={onEditCorners}
-          controlsOpen={controlsOpen}
-          onToggleControls={() => setControlsOpen((open) => !open)}
-        />
-      ) : null}
-      <div className={guide ? "legacy-controls" : undefined}>
       <button
         className="sheet-handle"
         type="button"
@@ -319,12 +285,12 @@ export function Panel({
         data-testid="controls-toggle"
         onClick={() => setControlsOpen((open) => !open)}
       >
-        {controlsOpen ? "Hide controls" : "Controls"}
+        {controlsOpen ? "Hide details" : "More"}
       </button>
       <div className={`mode${onRetake ? " with-retake" : ""}`}>
         {onRetake ? <RetakeButton onRetake={onRetake} /> : null}
         <div className="mode-shots" role="radiogroup" aria-label="Straight shot, bank, or kick">
-          <button type="button" aria-pressed={mode === "straight"} onClick={() => onMode("straight")}>
+          <button type="button" data-testid="mode-straight" aria-pressed={mode === "straight"} onClick={() => onMode("straight")}>
             Straight
           </button>
           <button type="button" data-testid="mode-bank" aria-pressed={mode === "bank"} onClick={() => onMode("bank")}>
@@ -360,16 +326,35 @@ export function Panel({
               </button>
             ))}
       </div>
-      {mode === "bank" || mode === "kick" ? (
-        <RailStepper
-          mode={mode}
-          bank={bank}
-          bankRails={bankRails}
-          onBankRails={onBankRails}
-          kickRails={kickRails}
-          onKickRails={onKickRails}
-        />
-      ) : null}
+      <div className="manual-row">
+        <button type="button" data-testid="frame" aria-pressed={editingCorners} onClick={onEditCorners}>
+          {editingCorners ? "Done" : "Frame"}
+        </button>
+        <button type="button" data-testid="toggle-degrees" aria-pressed={showDegrees} onClick={onToggleDegrees}>
+          Degrees
+        </button>
+      </div>
+      <PocketPicker
+        pockets={pockets}
+        activeId={activePocketId}
+        diagram={diagram}
+        onPick={onPocket}
+        onAuto={onAuto}
+        auto={autoPocket}
+        autoLabel={mode === "kick" ? (kick && Number.isFinite(kick.missIn) ? "Clear end" : "End spot") : "AUTO"}
+      />
+      <div className="rail-step" data-testid="rail-stepper" role="group" aria-label="How many rails">
+        <button type="button" data-testid="rails-down" aria-label="Fewer rails" onClick={() => onRails("down")}>
+          −
+        </button>
+        <button type="button" data-testid="rails-min" aria-pressed={railsAtMin} onClick={() => onRails("min")}>
+          Min
+        </button>
+        <span className="rail-count" data-testid="rails-count">{railLabel}</span>
+        <button type="button" data-testid="rails-up" aria-label="More rails" onClick={() => onRails("up")}>
+          +
+        </button>
+      </div>
       <div className="rail-picker tight compact-extra" data-testid="view-toggles">
         {mode !== "kick" ? (
           <button type="button" data-testid="cue-only" aria-pressed={cueOnly} onClick={onCueOnly}>
@@ -378,9 +363,6 @@ export function Panel({
         ) : null}
         <button type="button" data-testid="toggle-numbers" aria-pressed={showNumbers} onClick={onToggleNumbers}>
           Numbers
-        </button>
-        <button type="button" data-testid="toggle-degrees" aria-pressed={showDegrees} onClick={onToggleDegrees}>
-          Degrees
         </button>
       </div>
       {mode === "kick" || mode === "bank" ? (
@@ -395,25 +377,10 @@ export function Panel({
       <div className="panel-actions compact-extra">
         <button className="text-btn" type="button" data-testid="undo-balls" onClick={onUndoBalls}>Undo</button>
         <button className="text-btn" type="button" data-testid="reset-balls" onClick={onResetBalls}>Reset</button>
-        <button className="text-btn" type="button" data-testid="find-balls" onClick={onDetect} disabled={detecting}>
-          {detecting ? "Looking" : "Find balls"}
-        </button>
         <button className="text-btn" type="button" data-testid="add-ball" aria-pressed={tool === "extra"} onClick={() => onTool("extra")}>
           Add ball
         </button>
-        <button className="text-btn" type="button" data-testid="edit-corners" aria-pressed={editingCorners} onClick={onEditCorners}>
-          {editingCorners ? "Done" : "Edit corners"}
-        </button>
       </div>
-      <PocketPicker
-        pockets={pockets}
-        activeId={activePocketId}
-        diagram={diagram}
-        onPick={onPocket}
-        onAuto={onAuto}
-        auto={autoPocket}
-        autoLabel={mode === "kick" ? (kick && Number.isFinite(kick.missIn) ? "Clear end" : "End spot") : autoPocket ? "Auto pocket" : "Use auto"}
-      />
       <AnglePin mode={mode} shot={shot} bank={bank} kick={kick} hasCue={hasCue} hasObject={hasObject} cueOnly={cueOnly} />
       {mode === "kick" ? (
         <div className="compact-extra">
@@ -430,7 +397,6 @@ export function Panel({
         />
         </div>
       ) : null}
-      </div>
       </div>
       <div className="panel-notes">
       <div className="readout" data-testid="shot-read">
@@ -580,16 +546,12 @@ export function Panel({
         <ToolButton tool="object" current={tool} onTool={onTool} label="Object" />
         <ToolButton tool="extra" current={tool} onTool={onTool} label="Ball" />
         <ToolButton tool="pocket" current={tool} onTool={onTool} label="Pocket" />
-        <button type="button" onClick={onDetect} disabled={detecting}>
-          {detecting ? "Looking" : "Find"}
-        </button>
         {canRecord ? (
           <button type="button" onClick={onRecord} aria-pressed={recording}>
             {recording ? `${recordSeconds}s` : "Rec"}
           </button>
         ) : null}
       </div>
-      <p className="note">{detectNote}</p>
       </> : null}
       </div>
     </section>
@@ -752,76 +714,10 @@ function BankReadout({
   );
 }
 
-function railWord(count: number): string {
-  return count === 1 ? "rail" : "rails";
-}
-
 function kickCountOf(rails: KickRails): number {
   if (rails === "any") return 1;
   if (rails === "7+") return 7;
   return rails;
-}
-
-function RailStepper({
-  mode,
-  bank,
-  bankRails,
-  onBankRails,
-  kickRails,
-  onKickRails,
-}: {
-  mode: ShotMode;
-  bank: BankPath | null;
-  bankRails: BankRails;
-  onBankRails?: (rails: BankRails) => void;
-  kickRails: KickRails;
-  onKickRails: (rails: KickRails) => void;
-}) {
-  const shown = mode === "kick" ? kickCountOf(kickRails) : bankRails === "min" ? (bank?.railCount ?? 1) : bankRails;
-  const label = mode === "kick"
-    ? `${shown} ${railWord(shown)}`
-    : bankRails === "min"
-      ? `Min · ${shown} ${railWord(shown)}`
-      : `${shown} ${railWord(shown)}`;
-  function removeRail() {
-    if (mode === "kick") {
-      onKickRails(Math.max(1, kickCountOf(kickRails) - 1) as KickRails);
-      return;
-    }
-    if (!onBankRails || bankRails === "min") return;
-    if (bankRails <= 2) onBankRails("min");
-    else onBankRails((bankRails - 1) as BankRails);
-  }
-  function addRail() {
-    if (mode === "kick") {
-      const next = Math.min(10, kickCountOf(kickRails) + 1);
-      onKickRails(next >= 7 ? "7+" : (next as KickRails));
-      return;
-    }
-    if (!onBankRails) return;
-    const base = bankRails === "min" ? (bank?.railCount ?? 1) : bankRails;
-    onBankRails(Math.min(3, base + 1) as BankRails);
-  }
-  return (
-    <div className="rail-stepper" role="group" aria-label={mode === "kick" ? "Kick rails" : "Bank rails"} data-testid={mode === "kick" ? "kick-rail-stepper" : "bank-rails"}>
-      <button type="button" data-testid={mode === "kick" ? "kick-rails-minus" : "bank-rails-minus"} aria-label="Remove a rail" onClick={removeRail}>
-        −
-      </button>
-      {mode === "bank" ? (
-        <button type="button" data-testid="bank-rails-min" aria-pressed={bankRails === "min"} onClick={() => onBankRails?.("min")}>
-          Min
-        </button>
-      ) : (
-        <button type="button" data-testid="kick-rails-min" aria-pressed={kickRails === 1} onClick={() => onKickRails(1)}>
-          Min
-        </button>
-      )}
-      <span className="rail-count" data-testid={mode === "kick" ? "kick-rails-label" : "bank-rails-label"}>{label}</span>
-      <button type="button" data-testid={mode === "kick" ? "kick-rails-plus" : "bank-rails-plus"} aria-label="Add a rail" onClick={addRail}>
-        +
-      </button>
-    </div>
-  );
 }
 
 const KICK_CHOICES: { id: KickRails; label: string }[] = [
@@ -932,125 +828,6 @@ function KickReadout({
         </>
       )}
     </>
-  );
-}
-
-function GuideBlock({
-  guide,
-  hasObject,
-  mode,
-  onMode,
-  pockets,
-  activePocketId,
-  diagram,
-  onPocket,
-  onAuto,
-  autoPocket,
-  editingCorners,
-  onEditCorners,
-  controlsOpen,
-  onToggleControls,
-}: {
-  guide: ScanGuide;
-  hasObject: boolean;
-  mode: ShotMode;
-  onMode: (mode: ShotMode) => void;
-  pockets: Pocket[];
-  activePocketId: string | null;
-  diagram: { quad: Vec2[]; dots: MapDot[]; aspect: number } | null;
-  onPocket: (id: string) => void;
-  onAuto: () => void;
-  autoPocket: boolean;
-  editingCorners: boolean;
-  onEditCorners: () => void;
-  controlsOpen: boolean;
-  onToggleControls: () => void;
-}) {
-  const railLabel = guide.rails === 1 ? "1 rail" : `${guide.rails} rails`;
-  return (
-    <div className="guide" data-testid="scan-guide">
-      <p className="guide-step">Step 1 · Pick a ball</p>
-      <div className="ball-scroller" data-testid="ball-list" role="listbox" aria-label="Balls on the table">
-        {guide.catalog.objects.length === 0 ? (
-          <p className="guide-empty">{guide.scanning ? "Scanning the cloth…" : "No object balls yet. Tap + Add, then the photo."}</p>
-        ) : (
-          guide.catalog.objects.map((ball) => (
-            <button
-              key={ball.id}
-              type="button"
-              role="option"
-              className="ball-chip"
-              data-testid={`ball-${ball.number}`}
-              data-ball-name={ball.name}
-              data-ball-pattern={ball.pattern}
-              aria-pressed={guide.selectedId === ball.id}
-              aria-label={ball.label}
-              onClick={() => guide.onPickBall(ball.id)}
-            >
-              <span
-                className={`ball-thumb${ball.pattern === "stripe" ? " stripe" : ""}`}
-                style={{ backgroundColor: ball.swatch, backgroundImage: `url("${ball.thumb}")` }}
-              />
-              <span className="ball-chip-name">{ball.label}</span>
-            </button>
-          ))
-        )}
-      </div>
-      <div className="guide-actions">
-        <button type="button" data-testid="guide-cue" aria-pressed={guide.cueArmed} onClick={guide.onCue}>
-          Cue
-        </button>
-        <button type="button" data-testid="guide-add" onClick={guide.onAdd}>
-          + Add
-        </button>
-        <button type="button" data-testid="guide-rescan" onClick={guide.onRescan} disabled={guide.scanning}>
-          {guide.scanning ? "Looking" : "Rescan"}
-        </button>
-        <button type="button" data-testid="guide-frame" aria-pressed={editingCorners} onClick={onEditCorners}>
-          {editingCorners ? "Done" : "Frame"}
-        </button>
-      </div>
-      {hasObject ? (
-        <div className="guide-step-two" data-testid="shot-step">
-          <p className="guide-step">Step 2 · Pocket, shot, rails</p>
-          <PocketPicker
-            pockets={pockets}
-            activeId={activePocketId}
-            diagram={diagram}
-            onPick={onPocket}
-            onAuto={onAuto}
-            auto={autoPocket}
-            autoLabel="Auto"
-          />
-          <div className="mode-shots guide-modes" role="radiogroup" aria-label="Straight shot, bank, or kick">
-            <button type="button" data-testid="mode-straight" aria-pressed={mode === "straight"} onClick={() => onMode("straight")}>
-              Straight
-            </button>
-            <button type="button" data-testid="mode-bank" aria-pressed={mode === "bank"} onClick={() => onMode("bank")}>
-              Bank
-            </button>
-            <button type="button" data-testid="mode-kick" aria-pressed={mode === "kick"} onClick={() => onMode("kick")}>
-              Kick
-            </button>
-          </div>
-          <div className="rail-step" data-testid="rail-stepper" role="group" aria-label="How many rails">
-            <button type="button" data-testid="rails-down" aria-label="Fewer rails" onClick={() => guide.onRails("down")}>
-              −
-            </button>
-            <button type="button" data-testid="rails-min" aria-pressed={guide.rails === guide.minRails} onClick={() => guide.onRails("min")}>
-              Min
-            </button>
-            <span className="rail-count" data-testid="rails-count">{railLabel}</span>
-            <button type="button" data-testid="rails-up" aria-label="More rails" onClick={() => guide.onRails("up")}>
-              +
-            </button>
-          </div>
-        </div>
-      ) : null}
-      <button className="sheet-handle" type="button" aria-expanded={controlsOpen} data-testid="controls-toggle" onClick={onToggleControls}>
-        {controlsOpen ? "Hide details" : "More"}
-      </button>
-    </div>
   );
 }
 
