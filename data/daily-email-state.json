@@ -151,7 +151,9 @@
     "pool-pre-shot-routine",
     "find-pool-tournaments-near-you",
     "common-pool-mistakes",
-    "how-to-read-a-tournament-flyer"
+    "how-to-read-a-tournament-flyer",
+    "pool-training-aids",
+    "pool-leagues-explained"
   ],
   "log": [
     {
@@ -320,6 +322,13 @@
       "picks": [
         "common-pool-mistakes",
         "how-to-read-a-tournament-flyer"
+      ]
+    },
+    {
+      "date": "2026-12-13",
+      "picks": [
+        "pool-training-aids",
+        "pool-leagues-explained"
       ]
     }
   ]
