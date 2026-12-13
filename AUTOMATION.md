@@ -62,6 +62,7 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 - Quick check: `node --check src/blog.js src/activity.js src/app.js`.
 
 ## Learnings
+- Dec 13 review: Windsor.ai paused all data reads (Free plan = 1 account, 4 connected: 2 Facebook Pages, Instagram, YouTube), so no Facebook numbers could be pulled and only 2 social posts were logged Dec 11-13. If get_data returns "reads are paused", do not retry; note it in the log and keep the Dec 11 learnings below. The owner was told to upgrade or disconnect accounts. Blog pace was fine (4 articles Dec 11-13, all 200, sitemap 2,056 URLs, deploys all SUCCESS).
 (Review 2026-12-11, adds to Dec 9 review. Dec 4-10 Facebook via Windsor: 31 posts on Billiard Action Time 101659817843047, 0 link clicks again; Billiardaction 849318714932168 has no posts. Best post of the week 920 reach; most posts under 300. Windsor lags ~1 day.)
 - BREAKOUTS were all Dec 1-3: long Efren/Strickland/Bustamante comeback or money "story" posts (Dec 1 Strickland 240K reach, 1,446 reactions, 109 comments; Dec 2 Bustamante Cardiff 85K / 319; Dec 3 IPT Reno $500K 49K / 371; Dec 2 World 8-Ball 13K / 116).
 - Since Dec 3 the same format has NOT repeated it: Dec 3 IPT King of the Hill 1.5K, Dec 4 Tokyo 909, Derby City 211-238, Hohmann $350K 354. Treat Dec 1-3 as a one-off viral spike. Do not assume every Efren story will travel; stop re-posting the same Efren comeback template daily.
