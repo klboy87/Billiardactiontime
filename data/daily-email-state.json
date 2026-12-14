@@ -153,7 +153,9 @@
     "common-pool-mistakes",
     "how-to-read-a-tournament-flyer",
     "pool-training-aids",
-    "pool-leagues-explained"
+    "pool-leagues-explained",
+    "dominant-eye-in-pool",
+    "pool-tips"
   ],
   "log": [
     {
@@ -329,6 +331,13 @@
       "picks": [
         "pool-training-aids",
         "pool-leagues-explained"
+      ]
+    },
+    {
+      "date": "2026-12-14",
+      "picks": [
+        "dominant-eye-in-pool",
+        "pool-tips"
       ]
     }
   ]
