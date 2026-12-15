@@ -155,7 +155,9 @@
     "pool-training-aids",
     "pool-leagues-explained",
     "dominant-eye-in-pool",
-    "pool-tips"
+    "pool-tips",
+    "pool-stance-posture-stretches",
+    "bar-pool-etiquette"
   ],
   "log": [
     {
@@ -338,6 +340,13 @@
       "picks": [
         "dominant-eye-in-pool",
         "pool-tips"
+      ]
+    },
+    {
+      "date": "2026-12-15",
+      "picks": [
+        "pool-stance-posture-stretches",
+        "bar-pool-etiquette"
       ]
     }
   ]
