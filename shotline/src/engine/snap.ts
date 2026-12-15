@@ -55,6 +55,32 @@ export function nonClothCentroid(raster: Raster, tap: Vec2, radiusPx: number): V
   return { x: sx / count, y: sy / count };
 }
 
+export type PixelWindow = { x: number; y: number; w: number; h: number };
+
+/**
+ * The rectangle `nonClothCentroid` actually reads.
+ * Copying this window is the same search as cloning the whole photo.
+ */
+export function centroidSearchWindow(width: number, height: number, tap: Vec2, radiusPx: number): PixelWindow | null {
+  const radius = Math.max(4, radiusPx);
+  if (width < 2 || height < 2) return null;
+  const x0 = Math.max(0, Math.floor(tap.x - radius));
+  const y0 = Math.max(0, Math.floor(tap.y - radius));
+  const x1 = Math.min(width - 1, Math.ceil(tap.x + radius));
+  const y1 = Math.min(height - 1, Math.ceil(tap.y + radius));
+  const w = x1 - x0 + 1;
+  const h = y1 - y0 + 1;
+  if (w < 2 || h < 2) return null;
+  return { x: x0, y: y0, w, h };
+}
+
+/** Centroid in full-image pixels. `raster` is the search window and `origin` is its top-left. */
+export function centroidInWindow(raster: Raster, tap: Vec2, radiusPx: number, origin: Vec2): Vec2 | null {
+  const found = nonClothCentroid(raster, { x: tap.x - origin.x, y: tap.y - origin.y }, radiusPx);
+  if (!found) return null;
+  return { x: found.x + origin.x, y: found.y + origin.y };
+}
+
 /** Detected centers win. A local cloth centroid is the fallback. Otherwise the tap stands. */
 export function snapTablePoint(tap: Vec2, centers: readonly Vec2[], local: Vec2 | null, limit = SNAP_LIMIT_IN): Vec2 {
   const detected = nearestBallCenter(tap, centers, limit);

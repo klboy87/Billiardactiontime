@@ -49,6 +49,8 @@ export type OverlayScene = {
   cropping?: boolean;
   /** Finger position while a corner is dragged. The loupe sits above it. */
   loupe?: Vec2 | null;
+  /** A ball or kick handle is under the finger. Draw the line on the current geometry. */
+  followFinger?: boolean;
   /** Object-ball path of two or more rails. The one-rail bank stays on `bank`. */
   railBank?: { path: KickPath; ghost: Vec2; cue: Vec2 | null } | null;
 };
@@ -66,7 +68,7 @@ let easeFrameAmount = 1;
 
 export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene) {
   const now = performance.now();
-  easeFrameAmount = easeAmount(easeClock ? now - easeClock : 16);
+  easeFrameAmount = scene.followFinger ? 1 : easeAmount(easeClock ? now - easeClock : 16);
   easeClock = now;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
