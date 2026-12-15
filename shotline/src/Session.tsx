@@ -28,7 +28,7 @@ import type { Raster } from "./engine/detect.ts";
 import { cutHeadline, outcomeCopy } from "./engine/format.ts";
 import { applyH, calibrationHomography, isConvexQuad, type Mat3 } from "./engine/homography.ts";
 import { projectedBallRadius } from "./engine/rings.ts";
-import { nonClothCentroid, snapTablePoint } from "./engine/snap.ts";
+import { centroidInWindow, centroidSearchWindow, snapTablePoint } from "./engine/snap.ts";
 import { tableInches, tableQuadIssue } from "./engine/orient.ts";
 import { decodeShotState } from "shot-engine";
 import { chooseCuePocket, choosePocket, solveCueToPocket, solveShot, type ShotRead, type Speed, type Spin } from "./engine/shot.ts";
@@ -188,6 +188,9 @@ export function Session({
   const detectedRef = useRef<Vec2[]>([]);
   const obstacleScan = useRef(false);
   const pointerRef = useRef<PointerDrag | null>(null);
+  const liveDragRef = useRef<{ drag: Drag; point: Vec2 } | null>(null);
+  const dragFlushRef = useRef(0);
+  const sampleRef = useRef<HTMLCanvasElement | null>(null);
   const recordRef = useRef<{ rec: MediaRecorder; chunks: Blob[]; timer: number } | null>(null);
   const paintRef = useRef<() => void>(() => {});
   const sizeRef = useRef({ cssW: 0, cssH: 0, dpr: 1 });
@@ -664,6 +667,7 @@ export function Session({
     frame = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(frame);
+      if (dragFlushRef.current) cancelAnimationFrame(dragFlushRef.current);
       const active = recordRef.current;
       if (active && active.rec.state !== "inactive") active.rec.stop();
       window.clearInterval(active?.timer);
@@ -743,6 +747,7 @@ export function Session({
       showDegrees,
       cueOnly,
       cropping: editCorners,
+      followFinger: liveDragRef.current != null,
     });
     if (loupe && editCorners) drawLoupe(ctx, loupe, cssW, cssH);
   }
@@ -838,25 +843,103 @@ export function Session({
     return Math.max(28, Math.hypot(edge.x - center.x, edge.y - center.y));
   }
 
+  function frameSource(): CanvasImageSource | null {
+    if (frozenRef.current && snapRef.current) return snapRef.current;
+    const video = videoRef.current;
+    if (source.kind === "camera" && video && video.videoWidth > 0) return video;
+    const image = imageRef.current;
+    if (image && image.naturalWidth > 0) return image;
+    return null;
+  }
+
+  function centroidAt(image: Vec2, radiusPx: number): Vec2 | null {
+    const { srcW, srcH } = mediaSize();
+    const source = frameSource();
+    const box = source && srcW && srcH ? centroidSearchWindow(srcW, srcH, image, radiusPx) : null;
+    if (!source || !box) return null;
+    let canvas = sampleRef.current;
+    if (!canvas) {
+      canvas = document.createElement("canvas");
+      sampleRef.current = canvas;
+    }
+    canvas.width = box.w;
+    canvas.height = box.h;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(source, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+    const pixels = ctx.getImageData(0, 0, box.w, box.h);
+    return centroidInWindow({ width: box.w, height: box.h, data: pixels.data }, image, radiusPx, { x: box.x, y: box.y });
+  }
+
   function snapPlacement(table: Vec2): Vec2 {
     const { xIn, yIn, toImage, toTable } = frameRef.current;
     let local: Vec2 | null = null;
     if (toImage && toTable) {
-      const frame = cleanFrame();
-      const raster = frame ? canvasRaster(frame) : null;
-      if (raster) {
-        const image = applyH(toImage, table);
-        if (Number.isFinite(image.x) && Number.isFinite(image.y)) {
-          const radius = projectedBallRadius(toImage, table);
-          const found = nonClothCentroid(raster, image, Math.max(6, radius * 1.8));
-          if (found) {
-            const back = applyH(toTable, found);
-            if (Number.isFinite(back.x) && Number.isFinite(back.y)) local = back;
-          }
+      const image = applyH(toImage, table);
+      if (Number.isFinite(image.x) && Number.isFinite(image.y)) {
+        const radius = Math.max(6, projectedBallRadius(toImage, table) * 1.8);
+        const found = centroidAt(image, radius);
+        if (found) {
+          const back = applyH(toTable, found);
+          if (Number.isFinite(back.x) && Number.isFinite(back.y)) local = back;
         }
       }
     }
     return clampToTable(snapTablePoint(table, detectedRef.current, local), xIn, yIn);
+  }
+
+  function writeDrag(drag: Drag, point: Vec2) {
+    if (drag.kind === "cue") setCue(point);
+    else if (drag.kind === "object") setObjectBall(point);
+    else if (drag.kind === "extra") {
+      const index = drag.index;
+      setExtras((list) => list.map((ball, i) => (i === index ? point : ball)));
+    } else if (drag.kind === "kick-start") {
+      setKickStart(point);
+      setKickManual(false);
+      setKickIndex(0);
+      const ball = drag.ball;
+      if (ball?.kind === "cue") setCue(point);
+      else if (ball?.kind === "object") setObjectBall(point);
+      else if (ball?.kind === "extra") {
+        const index = ball.index;
+        setExtras((list) => list.map((item, i) => (i === index ? point : item)));
+      }
+    } else if (drag.kind === "kick-end") {
+      setKickEnd(point);
+      setKickPocketId(null);
+      setKickManual(false);
+      setKickIndex(0);
+    } else if (drag.kind === "kick-rail") {
+      placeKickRail(point, true);
+    }
+  }
+
+  function queueDrag(drag: Drag, point: Vec2) {
+    liveDragRef.current = { drag, point };
+    if (dragFlushRef.current) return;
+    dragFlushRef.current = requestAnimationFrame(() => {
+      dragFlushRef.current = 0;
+      const live = liveDragRef.current;
+      if (!live) return;
+      writeDrag(live.drag, live.point);
+    });
+  }
+
+  function endLiveDrag(snap: boolean) {
+    if (dragFlushRef.current) {
+      cancelAnimationFrame(dragFlushRef.current);
+      dragFlushRef.current = 0;
+    }
+    const live = liveDragRef.current;
+    liveDragRef.current = null;
+    if (!live || live.drag.kind === "corner") return;
+    if (!snap || live.drag.kind === "kick-rail") {
+      writeDrag(live.drag, live.point);
+      return;
+    }
+    writeDrag(live.drag, snapPlacement(live.point));
   }
 
   function ballAt(drag: BallDrag): Vec2 | null {
@@ -1095,31 +1178,12 @@ export function Session({
     const offset = event.pointerType === "touch" ? 46 : 0;
     const table = cssToTable(point.x, point.y - offset);
     if (!table) return;
-    const next = snapPlacement(clampToTable(table, frameRef.current.xIn, frameRef.current.yIn));
-    if (pointer.drag.kind === "cue") setCue(next);
-    else if (pointer.drag.kind === "object") setObjectBall(next);
-    else if (pointer.drag.kind === "extra") {
-      const index = pointer.drag.index;
-      setExtras((list) => list.map((ball, i) => (i === index ? next : ball)));
-    } else if (pointer.drag.kind === "kick-start") {
-      setKickStart(next);
-      setKickManual(false);
-      setKickIndex(0);
-      const ball = pointer.drag.ball;
-      if (ball?.kind === "cue") setCue(next);
-      else if (ball?.kind === "object") setObjectBall(next);
-      else if (ball?.kind === "extra") {
-        const index = ball.index;
-        setExtras((list) => list.map((item, i) => (i === index ? next : item)));
-      }
-    } else if (pointer.drag.kind === "kick-end") {
-      setKickEnd(next);
-      setKickPocketId(null);
-      setKickManual(false);
-      setKickIndex(0);
-    } else if (pointer.drag.kind === "kick-rail") {
-      placeKickRail(table, true);
+    // The finger leads. The ball center is resolved once, when the finger lifts.
+    if (pointer.drag.kind === "kick-rail") {
+      queueDrag(pointer.drag, table);
+      return;
     }
+    queueDrag(pointer.drag, clampToTable(table, frameRef.current.xIn, frameRef.current.yIn));
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLCanvasElement>) {
@@ -1131,11 +1195,17 @@ export function Session({
     setLoupe(null);
     const pointer = pointerRef.current;
     if (pointer?.id === event.pointerId) pointerRef.current = null;
-    if (wasPinch || !pointer || pointer.id !== event.pointerId) return;
+    if (wasPinch || !pointer || pointer.id !== event.pointerId) {
+      if (liveDragRef.current) endLiveDrag(true);
+      return;
+    }
     const point = localPoint(event);
     if (pointer.moved && pointer.drag) {
-      if (pointer.drag.kind === "cue" && cueRef.current) setCue(snapPlacement(cueRef.current));
-      else if (pointer.drag.kind === "object" && objectRef.current) setObjectBall(snapPlacement(objectRef.current));
+      if (pointer.drag.kind === "corner") {
+        liveDragRef.current = null;
+        return;
+      }
+      endLiveDrag(true);
       return;
     }
     if (pointer.drag?.kind === "corner") modelRef.current = null;
