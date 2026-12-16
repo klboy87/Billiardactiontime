@@ -157,7 +157,9 @@
     "dominant-eye-in-pool",
     "pool-tips",
     "pool-stance-posture-stretches",
-    "bar-pool-etiquette"
+    "bar-pool-etiquette",
+    "how-to-film-your-pool-stroke",
+    "tournament-formats"
   ],
   "log": [
     {
@@ -347,6 +349,13 @@
       "picks": [
         "pool-stance-posture-stretches",
         "bar-pool-etiquette"
+      ]
+    },
+    {
+      "date": "2026-12-16",
+      "picks": [
+        "how-to-film-your-pool-stroke",
+        "tournament-formats"
       ]
     }
   ]
