@@ -210,6 +210,15 @@
           <p class="sub-msg" data-sl-share-msg aria-live="polite"></p>
         </div>
       </section>
+      <section class="wr-home" aria-labelledby="wrHomeTitle">
+        <div class="wr-paper" aria-hidden="true"><b>THE WEEKLY <span>RACK</span></b><i>5×7 · printed · mailed weekly</i></div>
+        <div class="wr-txt">
+          <p class="sl-kicker">📬 Coming soon · Printed weekly newsletter</p>
+          <h2 id="wrHomeTitle">Pool rooms &amp; tournament directors: get in The Weekly Rack</h2>
+          <p>We're starting <b>The Weekly Rack</b>, a printed 5×7 newsletter mailed every week with the biggest local tournaments, pro events and a tip of the week. We're looking for <b>pool rooms, bars, leagues and businesses</b> to be part of it. Have a big tournament coming up? We want to announce it.</p>
+          <p><a class="btn btn-gold" data-wr-email href="mailto:Billiardactiontime@gmail.com?subject=The%20Weekly%20Rack%3A%20I'd%20like%20to%20join&amp;body=Business%20or%20room%20name%3A%0ACity%20and%20state%3A%0ATournament(s)%20to%20announce%20(name%2C%20date%2C%20entry%2C%20added%20money)%3A%0ABest%20way%20to%20reach%20you%3A%0A">✉️ Email us to join</a> <span class="wr-addr">Billiardactiontime@gmail.com</span></p>
+        </div>
+      </section>
       <section class="hero">
         <div class="hero-in">
           <h1>Find your next pool tournament</h1>
@@ -1037,6 +1046,15 @@
     // Shot Line app: banner clicks and invite sign-ups, kept apart from sponsors and from the daily email list.
     const sl = pv.shotLine || null;
     const spotNames = { home: 'Home page box', 'invite-page': 'Invite page (/shot-line)', other: 'Other' };
+    const wr = sl && sl.newsletterBiz;
+    const weeklyRackHtml = wr ? `
+      <section class="card" id="wrAdmin" style="border:2px solid var(--navy3);padding:14px 16px;margin:16px 0">
+        <h2 style="margin-top:0">📬 The Weekly Rack <span class="muted" style="font-size:.7em;font-weight:400">businesses who clicked "Email us to join" on the home page</span></h2>
+        <table class="t"><thead><tr><th></th><th style="text-align:right">People</th><th style="text-align:right">Clicks</th></tr></thead><tbody>
+          ${[['Today', wr.today], ['Last 7 days', wr.week], ['Last 30 days', wr.month], ['All time', wr.allTime]].map(([l, v]) => `<tr><td><b>${l}</b></td><td style="text-align:right">${v.people}</td><td style="text-align:right">${v.clicks}</td></tr>`).join('')}
+        </tbody></table>
+        <p class="muted" style="font-size:.85em;margin:6px 0 0">A click opens their email app; the actual requests arrive at Billiardactiontime@gmail.com. Bots are ignored.</p>
+      </section>` : '';
     const shotLineHtml = sl ? `
       <section class="card" id="slAdmin" style="border:2px solid var(--gold);padding:14px 16px;margin:16px 0">
         <h2 style="margin-top:0">🎯 Shot Line Invites <span class="muted" style="font-size:.7em;font-weight:400">its own list, not on the daily email list</span></h2>
@@ -1107,6 +1125,7 @@
       </div>
       ${engageHtml}
       ${shotLineHtml}
+      ${weeklyRackHtml}
       ${trafficHtml}
       <h2>Listings</h2>
       <div class="stats">

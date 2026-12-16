@@ -759,3 +759,13 @@ table.t tr.noline td{border-bottom:0}
 .price-chip{display:inline-block;background:#e8f5ec;color:#0f6f2d;border:1px solid #bfe3cb;border-radius:999px;padding:2px 9px;font:700 12.5px/1.5 var(--body);white-space:nowrap}
 .added-chip{display:inline-block;background:#fff3d1;color:#7a5200;border:1px solid #f3c34a;border-radius:999px;padding:2px 9px;font:700 12.5px/1.5 var(--body);white-space:nowrap}
 .badges .price-chip,.badges .added-chip{margin-left:6px}
+
+/* The Weekly Rack: printed newsletter call for businesses (home page) */
+.wr-home{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:center;margin:12px 0 4px;padding:16px;border-radius:16px;background:#fff;border:2px solid var(--navy3);box-shadow:var(--shadow)}
+.wr-paper{aspect-ratio:5/7;background:var(--navy2);color:#fff;border-radius:6px;border-top:10px solid var(--gold);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:10px;box-shadow:4px 6px 0 #d8e0ec;transform:rotate(-3deg)}
+.wr-paper b{font-family:var(--display);font-size:26px;line-height:.95;letter-spacing:.02em}.wr-paper b span{color:var(--gold)}
+.wr-paper i{font-style:normal;font-size:11px;color:#c9d8ec;margin-top:8px}
+.wr-home h2{margin:0 0 8px;font-size:clamp(20px,3vw,28px);line-height:1.15}
+.wr-home p{margin:0 0 10px}.wr-home .sl-kicker{color:var(--green);font-weight:800}
+.wr-addr{font-weight:700;margin-left:6px;word-break:break-all}
+@media (max-width:720px){.wr-home{grid-template-columns:1fr;padding:12px}.wr-paper{max-width:130px;margin:0 auto}.wr-addr{display:block;margin:8px 0 0}}
