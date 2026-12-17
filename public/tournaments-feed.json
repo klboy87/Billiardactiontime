@@ -3540,13 +3540,18 @@
     },
     {
       "id": "azforum-habit-season-11-stop-5-the-resolution-breaker-2027-01-02",
-      "name": "HaBiT Season 11 Stop 5: The Resolution Breaker",
       "date": "2027-01-02",
-      "venue": "North Vernon (venue TBA)",
+      "name": "HaBiT Season 11 Stop 6: The Resolution Breaker",
+      "venue": "PhatGuy Billiards & Restaurant",
+      "address": "312 Hoosier Street",
       "city": "North Vernon",
       "state": "IN",
+      "zip": "47265",
+      "game": "9-Ball",
       "entry": 80,
-      "notes": "Jan 2-3, 96 player cap. Source: forums.azbilliards.com"
+      "time": "12:30 PM",
+      "source_url": "https://www.heartlandareabilliardstour.com",
+      "notes": "Heartland Area Billiards Tour (HaBiT), Season 11 Stop 6, Jan 2-3, 2027. 9-ball split bracket, double elimination, winner breaks, HaBiT handicap chart. 96-player cap (64 low / 32 high). Entry $80 paid in advance, $100 day of event (includes $10 registration and $10 green fees). Doors 11:00 AM, sign-ups 11:30 AM, players meeting 12:30 PM, play starts right after. TDs: Joe Watson & Brian Gregg (TD has final say). Title sponsor: Cue Armour. Info: heartlandareabilliardstour.com and the tour's Facebook page. Source: tour flyer."
     },
     {
       "id": "mrcues2-com-open-9-ball-tournament-2026-10-12",
@@ -49159,6 +49164,20 @@
       "zip": "76137",
       "entry": 20,
       "notes": "Source: rackradar.com. Recurring Every Monday & Wednesday"
+    },
+    {
+      "id": "habit-season-11-stop-6-the-resolution-breaker-phatguy-billiards-2027-01-03",
+      "date": "2027-01-03",
+      "name": "HaBiT Season 11 Stop 6: The Resolution Breaker (Day 2)",
+      "venue": "PhatGuy Billiards & Restaurant",
+      "address": "312 Hoosier Street",
+      "city": "North Vernon",
+      "state": "IN",
+      "zip": "47265",
+      "game": "9-Ball",
+      "entry": 80,
+      "source_url": "https://www.heartlandareabilliardstour.com",
+      "notes": "Day 2 of the 2-day event that starts Jan 2. Heartland Area Billiards Tour (HaBiT), Season 11 Stop 6, Jan 2-3, 2027. 9-ball split bracket, double elimination, winner breaks, HaBiT handicap chart. 96-player cap (64 low / 32 high). Entry $80 paid in advance, $100 day of event (includes $10 registration and $10 green fees). Doors 11:00 AM, sign-ups 11:30 AM, players meeting 12:30 PM, play starts right after. TDs: Joe Watson & Brian Gregg (TD has final say). Title sponsor: Cue Armour. Info: heartlandareabilliardstour.com and the tour's Facebook page. Source: tour flyer."
     }
   ]
 }
