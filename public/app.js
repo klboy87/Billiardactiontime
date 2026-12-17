@@ -1688,8 +1688,10 @@
       <div class="pagehead"><h1>Tournament Results</h1>
         <p>Winners and payouts from pool tournaments around the country, by month. Pick a month and a state.</p>
         <div class="actbar" style="margin-top:14px"><a class="btn btn-green" href="/tournament-results/new">Post Tournament Results</a></div></div>
-      <div class="tr-months" id="trMonths" role="tablist" aria-label="Month"></div>
-      <div class="fg" style="max-width:320px"><label class="f" for="trState">State</label><select id="trState"><option value="">All states</option></select></div>
+      <div class="tr-pick">
+        <div class="fg"><label class="f" for="trMonth">Month</label><select id="trMonth"></select></div>
+        <div class="fg"><label class="f" for="trState">State</label><select id="trState"><option value="">All states</option></select></div>
+      </div>
       <p class="muted" id="trCount" style="margin:4px 0 10px"></p>
       <div id="trList">${loading()}</div>`;
     const go = (m, st) => { const q = new URLSearchParams(); if (m) q.set('month', m); if (st) q.set('state', st); history.pushState(null, '', '/tournament-results' + (q.toString() ? '?' + q : '')); resultsBoard(q); };
@@ -1699,10 +1701,10 @@
     catch (e) { document.getElementById('trList').innerHTML = errorBox(e.message); return; }
     const names = {};
     try { (await loadPlaces()).states.forEach(s => { names[s.code] = s.name; }); } catch {}
-    const tabs = document.getElementById('trMonths');
-    tabs.innerHTML = (data.months.length ? data.months : [{ month: data.month, count: 0 }]).map(m => `<button type="button" role="tab" class="tr-month${m.month === data.month ? ' on' : ''}" aria-selected="${m.month === data.month}" data-m="${esc(m.month)}">${esc(monthName(m.month))} <span>${m.count.toLocaleString()}</span></button>`).join('');
-    tabs.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => go(b.dataset.m, state)));
-    tabs.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const msel = document.getElementById('trMonth');
+    msel.innerHTML = (data.months.length ? data.months : [{ month: data.month, count: 0 }]).map(m => `<option value="${esc(m.month)}">${esc(monthName(m.month))} (${m.count.toLocaleString()})</option>`).join('');
+    msel.value = data.month;
+    msel.addEventListener('change', () => go(msel.value, state));
     const sel = document.getElementById('trState');
     for (const s of data.states) sel.insertAdjacentHTML('beforeend', `<option value="${esc(s.state)}">${esc(names[s.state] || s.state)} (${s.count.toLocaleString()})</option>`);
     if (state && !data.states.some(s => s.state === state)) sel.insertAdjacentHTML('beforeend', `<option value="${esc(state)}">${esc(names[state] || state)}</option>`);
