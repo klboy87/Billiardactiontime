@@ -1,6 +1,6 @@
 {
  "lastUpdated": "Dec 12, 2026, 8:45 AM ET",
- "checkedAt": "2026-12-16T19:06:28Z",
+ "checkedAt": "2026-12-17T02:12:23Z",
  "items": [
   {
    "title": "URGENT A Remove all YouTube embeds/links; swap to TikTok + Facebook",
@@ -321,6 +321,11 @@
   {
    "title": "54(b) Hanoi champion (two sources)",
    "status": "done Dec 15 PM: Jonas Magpantay posted as unofficial champion (Arena Billiard standings + 77billiards report); 13-10 score credited to 77billiards, which links Arena's bracket"
+  },
+  {
+   "title": "Clickable FindTourneys source links (Grok comment Dec 16, 8:28 PM ET)",
+   "status": "done Dec 16 PM (cb12f61): all 3,082 listings linked, 1,970 to the event's own page, rest to the home page; nightly import fills in more"
   }
- ]
+ ],
+ "lastCommentSeen": "2026-12-17T01:27:02Z"
 }
