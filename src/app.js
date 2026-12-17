@@ -345,7 +345,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       const all = SEO.listedTournaments(db).filter(t => t.venue.state === st && t.date >= today && t.date <= end)
         .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || '')));
       let results = [];
-      try { results = TR.listPublic(db, { state: st, limit: 3 }).results.map(r => ({ name: r.name, venue: r.venue, city: r.city, date: r.date, winner: r.places[0]?.name || '' })); } catch {}
+      try { results = TR.listRecent(db, { state: st, limit: 3 }).map(r => ({ name: r.name, venue: r.venue, city: r.city, date: r.date, winner: r.places[0]?.name || '' })); } catch {}
       return json(req, res, 200, {
         state: st, stateName: STATE_NAMES[st], count: all.length, tonight: all.filter(t => t.date === today).length,
         tournaments: all.slice(0, 6).map(t => ({ name: t.name, date: t.date, time: t.time || null, game: t.game || null, venue: t.venue.name, city: t.venue.city, path: SEO.tournamentPath(db, t) })),
@@ -667,7 +667,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
 
     // ---- Staking Board ----
     // ---- Tournament Results: public list + submission form (results show after admin approval) ----
-    if (m === 'GET' && p === '/api/tournament-results') return json(req, res, 200, TR.listPublic(db, { state: url.searchParams.get('state') }), { 'Cache-Control': 'no-cache' });
+    if (m === 'GET' && p === '/api/tournament-results') return json(req, res, 200, TR.listMonth(db, { month: url.searchParams.get('month'), state: url.searchParams.get('state'), offset: url.searchParams.get('offset'), limit: url.searchParams.get('limit') }), { 'Cache-Control': 'no-cache' });
     if (m === 'POST' && p === '/api/tournament-results') {
       if (limitedBy(fastHits, clientIp(req) + ':tres', 10, 3_600_000)) return json(req, res, 429, { error: 'Too many submissions. Try again in an hour.' });
       const body = await readJson(req, 3_000_000);

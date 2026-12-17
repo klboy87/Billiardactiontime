@@ -2,6 +2,7 @@
 // optional photo). Nothing is public until the admin approves it on the dashboard. The submitter's
 // name and email are kept private (only for questions about the result).
 import { GAMES, normalizeState, parseDate, clean } from './normalize.js';
+import { listImported } from './dpresults.js';
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS tournament_results (
@@ -108,3 +109,33 @@ export function adminAction(db, id, action) {
 }
 
 export const pendingCount = db => Number(db.prepare(`SELECT COUNT(*) n FROM tournament_results WHERE status='pending'`).get().n);
+
+// The Results tab: one month at a time (newest first), every approved result people sent in plus the results
+// imported from tournament software (src/dpresults.js), optionally one state. Also the months and states to pick from.
+export function listMonth(db, { month, state, offset = 0, limit = 60 } = {}) {
+  const st = normalizeState(state) || '';
+  const months = new Map();
+  const addMonths = rows => { for (const r of rows) months.set(r.m, (months.get(r.m) || 0) + Number(r.n)); };
+  addMonths(db.prepare(`SELECT substr(date,1,7) m, COUNT(*) n FROM tournament_results WHERE status='approved'${st ? ' AND state=?' : ''} GROUP BY m`).all(...(st ? [st] : [])));
+  addMonths(db.prepare(`SELECT substr(date,1,7) m, COUNT(*) n FROM imported_results WHERE hidden=0${st ? ' AND state=?' : ''} GROUP BY m`).all(...(st ? [st] : [])));
+  const monthList = [...months].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 36).map(([m, n]) => ({ month: m, count: n }));
+  const mon = /^\d{4}-\d{2}$/.test(month || '') ? month : (monthList[0]?.month || new Date().toISOString().slice(0, 7));
+  const states = new Map();
+  for (const r of db.prepare(`SELECT state, COUNT(*) n FROM tournament_results WHERE status='approved' AND substr(date,1,7)=? GROUP BY state`).all(mon)) states.set(r.state, Number(r.n));
+  for (const r of db.prepare(`SELECT state, COUNT(*) n FROM imported_results WHERE hidden=0 AND substr(date,1,7)=? GROUP BY state`).all(mon)) states.set(r.state, (states.get(r.state) || 0) + Number(r.n));
+  const own = (st
+    ? db.prepare(`SELECT ${COLS} FROM tournament_results WHERE status='approved' AND substr(date,1,7)=? AND state=?`).all(mon, st)
+    : db.prepare(`SELECT ${COLS} FROM tournament_results WHERE status='approved' AND substr(date,1,7)=?`).all(mon)).map(r => ({ ...publicRow(r), source: 'site' }));
+  const all = own.concat(listImported(db, { month: mon, state: st }))
+    .sort((a, b) => b.date.localeCompare(a.date) || (a.source === 'site' ? -1 : 0) - (b.source === 'site' ? -1 : 0) || a.state.localeCompare(b.state) || a.name.localeCompare(b.name));
+  const off = Math.max(0, Number(offset) || 0), lim = Math.min(200, Math.max(1, Number(limit) || 60));
+  return { month: mon, state: st, months: monthList, states: [...states].sort((a, b) => a[0].localeCompare(b[0])).map(([state, count]) => ({ state, count })),
+    total: all.length, offset: off, results: all.slice(off, off + lim) };
+}
+
+// The few newest results for a state (state pages and tournament pages).
+export function listRecent(db, { state, limit = 3 } = {}) {
+  const own = listPublic(db, { state, limit }).results;
+  const st = normalizeState(state);
+  return own.concat(listImported(db, { state: st || undefined, limit })).sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit);
+}

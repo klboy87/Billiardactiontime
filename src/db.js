@@ -6,6 +6,7 @@ import { slugify, zip5 } from './normalize.js';
 import { SCHEMA as MATCH_SCHEMA } from './matches.js';
 import { SCHEMA as MONEY_SCHEMA } from './moneymatches.js';
 import { SCHEMA as RESULTS_SCHEMA } from './tresults.js';
+import { SCHEMA as IMPORTED_RESULTS_SCHEMA } from './dpresults.js';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS venues (
@@ -220,6 +221,7 @@ export function openDb(file) {
   db.exec(MATCH_SCHEMA);
   db.exec(MONEY_SCHEMA);
   db.exec(RESULTS_SCHEMA);
+  db.exec(IMPORTED_RESULTS_SCHEMA);
   // Columns added after launch: add them to databases created before they existed.
   for (const sql of ['ALTER TABLE visit_geo ADD COLUMN org TEXT', 'ALTER TABLE visit_geo ADD COLUMN hosting INTEGER',   // network owner; 1 = cloud/hosting (bots), 0 = home/phone
     'ALTER TABLE auctions ADD COLUMN ends_ms INTEGER', 'ALTER TABLE auctions ADD COLUMN starts_ms INTEGER',

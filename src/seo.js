@@ -418,7 +418,7 @@ export function tournamentPage(db, cfg, t) {
   ${sameGameState.length ? `<section class="sec seo-sec"><h2>${esc(g)} tournaments elsewhere in ${esc(STATE_NAMES[v.state] || v.state)}</h2><ul class="seo-list">${mini(sameGameState)}</ul><a href="${facetPath({ state: v.state, game: t.game })}">All ${esc(g)} tournaments in ${esc(STATE_NAMES[v.state] || v.state)} →</a></section>` : ''}
   ${(() => {   // recent results from this state, so players see who's been winning nearby
     let res = [];
-    try { res = TR.listPublic(db, { state: v.state, limit: 4 }).results; } catch {}
+    try { res = TR.listRecent(db, { state: v.state, limit: 4 }); } catch {}
     return res.length ? `<section class="sec seo-sec"><h2>🏆 Recent results in ${esc(STATE_NAMES[v.state] || v.state)}</h2><ul class="seo-list">${res.map(r => `<li><a href="/tournament-results?state=${esc(v.state)}">${esc(r.name)}</a> <span class="muted">· ${esc(shortDate(r.date))} · ${esc(r.venue)}, ${esc(r.city)}${r.places[0] ? ' · won by ' + esc(r.places[0].name) : ''}</span></li>`).join('')}</ul><a href="/tournament-results?state=${esc(v.state)}">All ${esc(STATE_NAMES[v.state] || v.state)} results →</a> · <a href="${esc(postResultsHref(v))}">Post a result</a></section>` : '';
   })()}
   <section class="sec seo-sec"><div class="chips">

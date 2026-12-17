@@ -1646,32 +1646,68 @@
           : `<a href="/tournament-results/photo/${r.id}.img" target="_blank" rel="noopener"><img src="/tournament-results/photo/${r.id}.img" alt="Photo from ${esc(r.name)}" loading="lazy" style="width:92px;height:92px;object-fit:cover;border-radius:10px;flex:none"></a>`) : ''}
         <div style="min-width:0">
           <h3 style="margin:0 0 2px">${esc(r.name)}</h3>
-          <p class="muted" style="margin:0 0 6px;font-size:14px">${esc(fmtDate(r.date))} · ${esc(r.game)}${r.players ? ` · ${r.players} players` : ''}<br>${esc(where)}</p>
+          <p style="margin:0 0 2px;font-size:14px;font-weight:600">📍 ${esc(where)}</p>
+          <p class="muted" style="margin:0 0 6px;font-size:14px">${esc(fmtDate(r.date))}${r.game ? ' · ' + esc(r.game) : ''}${r.players ? ` · ${r.players} ${/&| and |\//.test((r.places[0] || {}).name || '') ? 'teams' : 'players'}` : ''}${r.entry ? ` · ${esc(r.entry)} entry` : ''}${r.added ? ` · ${esc(r.added)} added` : ''}</p>
           <ul style="list-style:none;padding:0;margin:0">${r.places.map(p => `<li style="margin:2px 0">${medal(p.place)} <b>${placeLabel(p.place)}:</b> ${esc(p.name)}${p.payout ? ` <span class="muted">(${esc(p.payout)})</span>` : ''}</li>`).join('')}</ul>
+          ${r.url ? `<p style="margin:6px 0 0;font-size:13px"><a href="${esc(r.url)}" target="_blank" rel="noopener nofollow">Full bracket on DigitalPool ↗</a></p>` : ''}
         </div>
       </div>
     </div>`;
   }
+  // Results tab: a tab for each month (newest first), a state picker, results grouped by day (newest first).
+  const monthName = m => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo - 1, 15)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }); };
+  const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
   async function resultsBoard(params) {
     const state = (params.get('state') || '').toUpperCase();
+    const month = /^\d{4}-\d{2}$/.test(params.get('month') || '') ? params.get('month') : '';
     app.innerHTML = `
       <div class="pagehead"><h1>Tournament Results</h1>
-        <p>Winners and payouts from pool tournaments around the country, sent in by players and directors.</p>
+        <p>Winners and payouts from pool tournaments around the country, by month. Pick a month and a state.</p>
         <div class="actbar" style="margin-top:14px"><a class="btn btn-green" href="/tournament-results/new">Post Tournament Results</a></div></div>
+      <div class="tr-months" id="trMonths" role="tablist" aria-label="Month"></div>
       <div class="fg" style="max-width:320px"><label class="f" for="trState">State</label><select id="trState"><option value="">All states</option></select></div>
+      <p class="muted" id="trCount" style="margin:4px 0 10px"></p>
       <div id="trList">${loading()}</div>`;
-    const sel = document.getElementById('trState');
+    const go = (m, st) => { const q = new URLSearchParams(); if (m) q.set('month', m); if (st) q.set('state', st); history.pushState(null, '', '/tournament-results' + (q.toString() ? '?' + q : '')); resultsBoard(q); };
+    const q = new URLSearchParams({ limit: '60' }); if (month) q.set('month', month); if (state) q.set('state', state);
     let data;
-    try { data = await api('/api/tournament-results' + (state ? '?state=' + encodeURIComponent(state) : '')); }
+    try { data = await api('/api/tournament-results?' + q); }
     catch (e) { document.getElementById('trList').innerHTML = errorBox(e.message); return; }
     const names = {};
     try { (await loadPlaces()).states.forEach(s => { names[s.code] = s.name; }); } catch {}
-    for (const s of data.states) sel.insertAdjacentHTML('beforeend', `<option value="${esc(s.state)}">${esc(names[s.state] || s.state)} (${s.count})</option>`);
+    const tabs = document.getElementById('trMonths');
+    tabs.innerHTML = (data.months.length ? data.months : [{ month: data.month, count: 0 }]).map(m => `<button type="button" role="tab" class="tr-month${m.month === data.month ? ' on' : ''}" aria-selected="${m.month === data.month}" data-m="${esc(m.month)}">${esc(monthName(m.month))} <span>${m.count.toLocaleString()}</span></button>`).join('');
+    tabs.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => go(b.dataset.m, state)));
+    tabs.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const sel = document.getElementById('trState');
+    for (const s of data.states) sel.insertAdjacentHTML('beforeend', `<option value="${esc(s.state)}">${esc(names[s.state] || s.state)} (${s.count.toLocaleString()})</option>`);
     if (state && !data.states.some(s => s.state === state)) sel.insertAdjacentHTML('beforeend', `<option value="${esc(state)}">${esc(names[state] || state)}</option>`);
     sel.value = state;
-    sel.addEventListener('change', () => { const v = sel.value; history.pushState(null, '', '/tournament-results' + (v ? '?state=' + v : '')); resultsBoard(new URLSearchParams(v ? { state: v } : {})); });
-    document.getElementById('trList').innerHTML = data.results.length ? data.results.map(resultCard).join('')
-      : `<div class="card"><p style="margin:0 0 10px">No results${state ? ' for ' + esc(names[state] || state) : ''} yet. Ran or played in a tournament this week?</p><a class="btn btn-green" href="/tournament-results/new${state ? '?state=' + encodeURIComponent(state) : ''}">Post the winners free →</a></div>`;
+    sel.addEventListener('change', () => go(data.month, sel.value));
+    document.getElementById('trCount').textContent = `${data.total.toLocaleString()} result${data.total === 1 ? '' : 's'} in ${monthName(data.month)}${state ? ' · ' + (names[state] || state) : ''}`;
+    const list = document.getElementById('trList');
+    if (!data.results.length) {
+      list.innerHTML = `<div class="card"><p style="margin:0 0 10px">No results${state ? ' for ' + esc(names[state] || state) : ''} in ${esc(monthName(data.month))} yet. Ran or played in a tournament?</p><a class="btn btn-green" href="/tournament-results/new${state ? '?state=' + encodeURIComponent(state) : ''}">Post the winners free →</a></div>`;
+      return;
+    }
+    let lastDay = '', shown = 0;
+    const add = rows => {
+      let h = '';
+      for (const r of rows) { if (r.date !== lastDay) { lastDay = r.date; h += `<h2 class="tr-day">${esc(dayName(r.date))}</h2>`; } h += resultCard(r); }
+      list.querySelector('.tr-more')?.remove();
+      list.insertAdjacentHTML('beforeend', h);
+      shown += rows.length;
+      if (shown < data.total) {
+        list.insertAdjacentHTML('beforeend', `<div class="tr-more" style="text-align:center;margin:14px 0"><button type="button" class="btn btn-out">Show more (${(data.total - shown).toLocaleString()} left)</button></div>`);
+        list.querySelector('.tr-more button').addEventListener('click', async e => {
+          e.target.disabled = true; e.target.textContent = 'Loading…';
+          const q2 = new URLSearchParams({ month: data.month, offset: String(shown), limit: '60' }); if (state) q2.set('state', state);
+          try { add((await api('/api/tournament-results?' + q2)).results); } catch (err) { e.target.textContent = err.message; }
+        });
+      }
+    };
+    list.innerHTML = '';
+    add(data.results);
   }
   function resultsForm(params = new URLSearchParams()) {
     const today = new Date().toISOString().slice(0, 10);

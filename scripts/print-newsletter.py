@@ -172,23 +172,32 @@ def when(e):
     return f"{s:%b} {s.day}" + ('' if s == f else (f"–{f.day}" if s.month == f.month else f"–{f:%b} {f.day}"))
 
 
-def fetch_local(issue_day):
-    """Approved results sent in through the site's form, played in the 14 days before the issue."""
-    try:
-        with urllib.request.urlopen(f'https://{SITE}/api/tournament-results', timeout=20) as r:
-            d = json.load(r)
-    except Exception as e:
-        print('local results not fetched:', e); return []
-    rows = d if isinstance(d, list) else d.get('results', [])
-    lo = (issue_day - dt.timedelta(days=14)).isoformat()
+def fetch_local(issue_day, state=None):
+    """Results from the site's Results tab (sent in by rooms and players, or imported from DigitalPool) for the
+    7 days before the issue, biggest fields first. Optional state (e.g. "OH") keeps one state."""
+    lo, hi = (issue_day - dt.timedelta(days=7)).isoformat(), issue_day.isoformat()
+    rows = []
+    for mon in sorted({lo[:7], (issue_day - dt.timedelta(days=1)).isoformat()[:7]}):
+        offset = 0
+        while True:
+            q = f'month={mon}&limit=200&offset={offset}' + (f'&state={state}' if state else '')
+            try:
+                with urllib.request.urlopen(f'https://{SITE}/api/tournament-results?{q}', timeout=30) as r:
+                    d = json.load(r)
+            except Exception as e:
+                print('local results not fetched:', e); return []
+            rows += d.get('results', [])
+            offset += 200
+            if offset >= d.get('total', 0): break
     out = []
     for x in rows:
-        if not (lo <= str(x.get('date', '')) < issue_day.isoformat()): continue
-        pay = f" ({x['firstPay']})" if x.get('firstPay') else ''
-        rest = '; '.join(f"{k} {x[n]}" for k, n in (('2nd', 'secondName'), ('3rd', 'thirdName')) if x.get(n))
-        out.append({'event': x.get('name'), 'where': f"{x.get('venue')}, {x.get('city')}, {x.get('state')}",
-                    'winner': x.get('firstName') + pay, 'more': rest, 'players': x.get('players'), 'game': x.get('game')})
-    return out
+        if not (lo <= str(x.get('date', '')) < hi) or not x.get('places'): continue
+        p = x['places']
+        win = ' & '.join(f"{w['name']}" for w in p if w['place'] == 1) + (f" ({p[0]['payout']})" if p[0].get('payout') else '')
+        rest = '; '.join(f"{['', '1st', '2nd', '3rd'][w['place']]} {w['name']}" for w in p if w['place'] > 1)
+        out.append({'event': x.get('name'), 'where': f"{x.get('venue')}, {x.get('city')}, {x.get('state')}", 'winner': win,
+                    'more': rest, 'players': x.get('players'), 'game': x.get('game')})
+    return sorted(out, key=lambda r: -(r['players'] or 0))
 
 
 def main():
@@ -200,7 +209,7 @@ def main():
 
     iss = json.load(open(a.issue))
     day = dt.date.fromisoformat(os.path.basename(a.issue)[:10])
-    local = list(iss.get('local') or []) + ([] if a.no_fetch else fetch_local(day))
+    local = list(iss.get('local') or []) + ([] if a.no_fetch else fetch_local(day, iss.get('localState')))
     pro_all = json.load(open(os.path.join(ROOT, 'content/pro-events.json')))['events']
     tip = TIPS[day.isocalendar()[1] % len(TIPS)]
     utm = f"utm_source=mailer&utm_medium=print&utm_campaign=weekly-rack-{day.isoformat()}"
