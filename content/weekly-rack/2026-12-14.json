@@ -1,0 +1,52 @@
+{
+  "note": "The Weekly Rack (printed 5x7 newsletter). One file per issue, named for the Monday it goes out. Results only from sources listed; 'source' is printed small. Render: python3 scripts/print-newsletter.py content/weekly-rack/<file>.json --out DIR && node scripts/render-print.cjs DIR/newsletter.html DIR",
+  "issue": 1,
+  "covers": "Results from Dec 5-13, 2026",
+  "lead": {
+    "kicker": "WPBA Tour Championship · Rothschild, WI · Dec 10-13",
+    "headline": "Pia Filler goes undefeated to win the WPBA season finale",
+    "winner": "Pia Filler",
+    "runnerUp": "Chieh-Yu Chou",
+    "story": "The WPBA's last event of 2026 drew a 64-player, double-elimination field, and the top eight in the rankings all made the final eight. Filler never lost. She beat 18-year-old Sofia Mast 8-3 in the winners' side semifinal, then beat No. 1 Krystal Tkach for the hot seat. Chou came through the loss side, beating Tkach 8-5 to set up the final, but Filler closed it out by winning the last two racks. Defending champion Kelly Fisher went out early, beaten 8-4 by Mast.",
+    "source": "AZBilliards, Dec 14",
+    "stats": [
+      [
+        "64",
+        "players"
+      ],
+      [
+        "0",
+        "losses for Filler"
+      ],
+      [
+        "8-3",
+        "win over Mast in the winners' semi"
+      ]
+    ]
+  },
+  "results": [
+    {
+      "kicker": "Titan Championship · Hanoi, Vietnam · Dec 10-13",
+      "winner": "Jonas Magpantay",
+      "line": "beat Jerson Cumayas 13-10 in an all-Filipino final",
+      "note": "The last World Nineball Tour event of 2026. $40,400 prize fund.",
+      "source": "77billiards, WNT"
+    },
+    {
+      "kicker": "Mezz Sevilla Open · Seville, Spain · Dec 5-7",
+      "winner": "Kledio Kaci",
+      "line": "beat Eklent Kaci 13-10 in the final",
+      "note": "128 players, 9-ball. Winner's share reported at $10,000. Joao Grilo and Jan Van Lierop lost in the semifinals.",
+      "source": "Ncue Media"
+    },
+    {
+      "kicker": "Ultimate Pool Pro Series Grand Final · Wigan, England · Dec 11-13",
+      "winner": "Phil Harrison",
+      "line": "won the Grand Final and the £25,000 top prize",
+      "note": "8-ball / blackball. Runner-up and final score not yet published.",
+      "source": "Ultimate Pool"
+    }
+  ],
+  "nextIssue": "Next week: full results from the Pro Billiard Series All Stars in Jacksonville (Dec 15-20).",
+  "local": []
+}

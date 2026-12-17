@@ -215,7 +215,7 @@
         <div class="wr-txt">
           <p class="sl-kicker">📬 Coming soon · Printed weekly newsletter</p>
           <h2 id="wrHomeTitle">Pool rooms &amp; tournament directors: get in The Weekly Rack</h2>
-          <p>We're starting <b>The Weekly Rack</b>, a printed 5×7 newsletter mailed every week with the biggest local tournaments, pro events and a tip of the week. We're looking for <b>pool rooms, bars, leagues and businesses</b> to be part of it. Have a big tournament coming up? We want to announce it.</p>
+          <p>We're starting <b>The Weekly Rack</b>, a printed 5×7 newsletter mailed every week with tournament results: who won, the big finals and local champions. We're looking for <b>pool rooms, bars, leagues and businesses</b> to be part of it. Have a big tournament coming up, or results to share? We want to announce it.</p>
           <p><a class="btn btn-gold" data-wr-email href="mailto:Billiardactiontime@gmail.com?subject=The%20Weekly%20Rack%3A%20I'd%20like%20to%20join&amp;body=Business%20or%20room%20name%3A%0ACity%20and%20state%3A%0ATournament(s)%20to%20announce%20(name%2C%20date%2C%20entry%2C%20added%20money)%3A%0ABest%20way%20to%20reach%20you%3A%0A">✉️ Email us to join</a> <span class="wr-addr">Billiardactiontime@gmail.com</span></p>
         </div>
       </section>
