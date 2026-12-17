@@ -1,279 +1,339 @@
 {
-  "note": "The Weekly Rack: printed 5x7 newsletter, 8 pages (4 sheets printed front and back). One file per issue, named for the Monday it goes out. 'pages' is in reading order; each page has blocks (see scripts/print-newsletter.py). Every result names its source. Render: python3 scripts/print-newsletter.py content/weekly-rack/<file>.json --out DIR && node scripts/render-print.cjs DIR/newsletter.html DIR",
+  "note": "The Weekly Rack: printed 5x7 newsletter in black-and-white newspaper style, 8 pages (4 sheets printed front and back). One file per issue, named for the Monday it goes out. Page types: cover, event, local, events, back (see scripts/print-newsletter.py). Every result names its source; never print a quote or score we can't source. Winner photos go in content/weekly-rack/photos/<name-slug>.jpg (credit in .txt) or a folder set by WEEKLY_RACK_PHOTOS. Render: python3 scripts/print-newsletter.py content/weekly-rack/<file>.json --out DIR && node scripts/render-print.cjs DIR/newsletter.html DIR",
   "issue": 1,
   "covers": "Results from Dec 5-13, 2026",
+  "dateline": "Rothschild · Hanoi · Seville · Wigan · December 5-13, 2026",
   "pages": [
     {
       "type": "cover",
-      "kicker": "Champion of the week · WPBA Tour Championship",
-      "headline": "Pia Filler goes undefeated to win the WPBA season finale",
-      "winner": "Pia Filler",
-      "runnerUp": "Chieh-Yu Chou",
-      "stats": [
-        [
-          "64",
-          "players"
-        ],
-        [
-          "0",
-          "losses for Filler"
-        ],
-        [
-          "8",
-          "top-ranked players made the final eight"
-        ]
-      ],
-      "contents": [
-        [
-          "2",
-          "Pia Filler's road to the WPBA title"
-        ],
-        [
-          "3",
-          "Hanoi: Magpantay's run to the Titan title"
-        ],
-        [
-          "4",
-          "Sevilla: brother vs. brother final"
-        ],
-        [
-          "5",
-          "Wigan's £25,000 winner + Jacksonville All Stars"
-        ],
-        [
-          "6",
-          "Local results + tip of the week"
-        ],
-        [
-          "7",
-          "Big events ahead and how to watch"
-        ]
+      "edition": "Results Edition",
+      "headline": "Filler Unbeaten",
+      "deck": "Wins the WPBA season finale",
+      "ticker": [
+        "Magpantay takes Hanoi",
+        "Kaçi beats his brother",
+        "Harrison banks £25,000"
       ],
       "photo": {
-        "name": "Pia Filler"
-      }
-    },
-    {
-      "title": "Champion of the week",
-      "blocks": [
+        "name": "Pia Filler",
+        "caption": "Pia Filler never lost a match in a 64-player field in Rothschild, Wisconsin."
+      },
+      "boxes": [
         {
-          "type": "kicker",
-          "text": "WPBA Dr. Pool/Jacoby/On the Hill Tour Championships · Rothschild, WI · Dec 10-13"
-        },
-        {
-          "type": "winner",
-          "name": "Pia Filler",
-          "line": "def. Chieh-Yu Chou in the final",
-          "facts": [
-            "Undefeated",
-            "64-player field",
-            "Ranked No. 3 (WPBA)"
-          ]
-        },
-        {
-          "type": "para",
-          "text": "The WPBA closed its 2026 season in Wisconsin with a 64-player, double-elimination field. The eight players left on the winners' side in the quarterfinals were the WPBA's top eight, and they finished as the top eight."
-        },
-        {
-          "type": "para",
-          "text": "Filler, the \"Killer Filler,\" never lost a match. She stopped 18-year-old Sofia Mast 8-3 in the winners' side semifinal and beat No. 1 Krystal Tkach for the hot seat."
-        },
-        {
-          "type": "para",
-          "text": "No. 8 Chieh-Yu Chou took the long road through the loss side, beating Tkach 8-5 to reach the final. Filler won the last two racks to close it out."
-        },
-        {
-          "type": "table",
-          "title": "Road to the final",
-          "cols": [
-            "Filler (winners' side)",
-            "Chou (loss side)"
-          ],
+          "title": "This week's winners",
           "rows": [
             [
-              "8-5 Miina Tani",
-              "8-4 Meng-Hsia Hung"
+              "WPBA · Wisconsin",
+              "Filler"
             ],
             [
-              "8-5 Briana Miller",
-              "8-5 Savannah Easton"
+              "WNT · Hanoi",
+              "Magpantay"
             ],
             [
-              "8-6 Tzu-Chien Wei",
-              "8-4 Sofia Mast"
+              "WNT · Sevilla",
+              "K. Kaçi"
             ],
             [
-              "8-3 Sofia Mast",
-              "8-4 Kristina Zlateva"
-            ],
-            [
-              "Beat Krystal Tkach (hot seat)",
-              "8-5 Krystal Tkach (semi)"
+              "UP · Wigan",
+              "Harrison"
             ]
           ]
         },
         {
-          "type": "note",
-          "text": "Upset watch: defending champion Kelly Fisher lost 8-4 to Mast, and Mast beat No. 2 Margarita Fefilova-Styer 8-1. Final score not published."
-        },
-        {
-          "type": "source",
-          "text": "AZBilliards, Dec 14, 2026"
+          "title": "Inside",
+          "rows": [
+            [
+              "Filler's road to the title",
+              "2"
+            ],
+            [
+              "Hanoi: all-Filipino final",
+              "3"
+            ],
+            [
+              "Sevilla: brother vs. brother",
+              "4"
+            ],
+            [
+              "Wigan + Jacksonville",
+              "5"
+            ],
+            [
+              "Local results · Tip",
+              "6"
+            ],
+            [
+              "Big events ahead",
+              "7"
+            ]
+          ]
         }
       ]
     },
     {
-      "title": "Around the pro tour",
-      "blocks": [
+      "type": "event",
+      "section": "WPBA Tour Championship",
+      "date": "Dec 10-13",
+      "where": "Central Wisconsin Convention & Expo Center · Rothschild, WI",
+      "headline": "Killer Filler runs the table",
+      "label": "Final · Filler def. Chou",
+      "photo": "Pia Filler",
+      "caption": "Pia Filler never lost a match all week.",
+      "story": [
+        "The WPBA closed its 2026 season in Wisconsin with a 64-player, double-elimination field, and it played out like a who's who: the eight players left on the winners' side in the quarterfinals were the WPBA's top eight, and they finished as the top eight.",
+        "Filler, ranked No. 3 on the WPBA list, never lost. She stopped 18-year-old Sofia Mast 8-3 in the winners' side semifinal and beat No. 1 Krystal Tkach for the hot seat.",
+        "No. 8 Chieh-Yu Chou took the long road through the loss side, beating Tkach 8-5 to reach the final. Filler won the last two racks to close it out."
+      ],
+      "sidebars": [
         {
-          "type": "kicker",
-          "text": "99 DavidLoman x CPBA Titan Championship · Hanoi, Vietnam · Dec 10-13"
-        },
-        {
-          "type": "winner",
-          "name": "Jonas Magpantay",
-          "line": "def. Jerson Cumayas in an all-Filipino final",
-          "facts": [
-            "$16,000 top prize",
-            "Last WNT event of 2026",
-            "From Bansud, Oriental Mindoro"
-          ]
-        },
-        {
-          "type": "para",
-          "text": "The World Nineball Tour closed its 2026 season at 99 Billiards Club with a $40,400 prize fund, and the last match standing was Philippines vs. Philippines. Magpantay's toughest test came in the quarterfinals against fellow Filipino Anton Raga, 10-8. Then he blew through the semifinal, beating Drahcir Mauricio 11-1."
-        },
-        {
-          "type": "table",
-          "title": "Road to the final",
-          "cols": [
-            "Magpantay",
-            "Cumayas"
-          ],
+          "title": "Filler's road",
           "rows": [
             [
-              "Last 16: 10-7 Marvin Asis",
-              "10-8 Nguyen Hoang Minh Tai"
+              "Won",
+              "Krystal Depelsmaeker"
             ],
             [
-              "QF: 10-8 Anton Raga",
-              "10-4 Nguyen Tien Minh"
+              "8-5",
+              "Miina Tani"
             ],
             [
-              "SF: 11-1 Drahcir Mauricio",
-              "SF: 11-6 Mickey Krause"
+              "8-5",
+              "Briana Miller"
             ],
             [
-              "Final: won the title",
-              "Final: runner-up ($6,000)"
+              "8-6",
+              "Tzu-Chien Wei"
+            ],
+            [
+              "8-3",
+              "Sofia Mast"
+            ],
+            [
+              "Won",
+              "Krystal Tkach"
+            ],
+            [
+              "Won",
+              "Final vs. Chou"
             ]
           ]
         },
         {
-          "type": "note",
-          "text": "Reports differ on the final score: 77billiards has 13-10, AZBilliards has 10-8. Magpantay's 2026 also includes the Universal Open title in Jakarta (June), after the WPA World Cup 10-Ball title in Doha in November 2025."
-        },
-        {
-          "type": "source",
-          "text": "AZBilliards (Dec 15), 77billiards, World Nineball Tour"
-        }
-      ]
-    },
-    {
-      "title": "Around the pro tour",
-      "blocks": [
-        {
-          "type": "kicker",
-          "text": "Mezz Sevilla Open · X-United Billiard Club, Seville, Spain · Dec 5-7"
-        },
-        {
-          "type": "winner",
-          "name": "Kledio Kaçi",
-          "line": "def. his brother Eklent Kaçi 13-10",
-          "facts": [
-            "€10,000 top prize",
-            "128-player field",
-            "Albania"
+          "title": "Chou's road",
+          "rows": [
+            [
+              "8-4",
+              "Meng-Hsia Hung"
+            ],
+            [
+              "8-5",
+              "Savannah Easton"
+            ],
+            [
+              "8-4",
+              "Sofia Mast"
+            ],
+            [
+              "8-4",
+              "Kristina Zlateva"
+            ],
+            [
+              "8-5",
+              "Krystal Tkach"
+            ]
           ]
         },
         {
-          "type": "para",
-          "text": "It came down to family. Albania's Kaçi brothers both fought through a 128-player, 9-ball field, and on Monday night they met for the title. Kledio won it 13-10. Eklent had been perfect on the way in, five matches played and five won before the quarterfinals, and he came to Sevilla after finishing runner-up at the WPA World 10-Ball Championship in September."
+          "title": "Upset watch",
+          "text": "Defending champion Kelly Fisher fell 8-4 to Mast, and Mast beat No. 2 Margarita Fefilova-Styer 8-1."
+        }
+      ],
+      "source": "AZBilliards, Dec 14. Final score not published."
+    },
+    {
+      "type": "event",
+      "section": "Titan Championship",
+      "date": "Dec 10-13",
+      "where": "99 Billiards Club · Hanoi, Vietnam",
+      "headline": "Magpantay wins all-Filipino final",
+      "label": "Final · Magpantay def. Cumayas",
+      "photo": "Jonas Magpantay",
+      "caption": "Jonas Magpantay took the World Nineball Tour's last title of 2026.",
+      "story": [
+        "The World Nineball Tour closed its season at 99 Billiards Club with a $40,400 prize fund, and the last match standing was the Philippines against the Philippines.",
+        "Magpantay's toughest test came in the quarterfinals, 10-8 over fellow Filipino Anton Raga. Then he blew through the semifinal, beating Drahcir Mauricio 11-1, and closed out Jerson Cumayas for the $16,000 top prize.",
+        "Cumayas earned his spot by beating two Vietnamese players in front of the home crowd and Denmark's Mickey Krause 11-6 in the semifinal."
+      ],
+      "sidebars": [
+        {
+          "title": "Magpantay's road",
+          "rows": [
+            [
+              "10-7",
+              "Marvin Asis"
+            ],
+            [
+              "10-8",
+              "Anton Raga"
+            ],
+            [
+              "11-1",
+              "Drahcir Mauricio"
+            ],
+            [
+              "Won",
+              "Final vs. Cumayas"
+            ]
+          ]
         },
         {
-          "type": "table",
+          "title": "Cumayas's road",
+          "rows": [
+            [
+              "10-8",
+              "Nguyen Hoang Minh Tai"
+            ],
+            [
+              "10-4",
+              "Nguyen Tien Minh"
+            ],
+            [
+              "11-6",
+              "Mickey Krause"
+            ]
+          ]
+        },
+        {
+          "title": "Payday",
+          "rows": [
+            [
+              "1st",
+              "$16,000"
+            ],
+            [
+              "2nd",
+              "$6,000"
+            ],
+            [
+              "Fund",
+              "$40,400"
+            ]
+          ]
+        }
+      ],
+      "box": {
+        "title": "Did you know?",
+        "text": "Reports differ on the final score: 77billiards has 13-10, AZBilliards 10-8. Magpantay also won the Universal Open in Jakarta in June."
+      },
+      "source": "AZBilliards (Dec 15), 77billiards, World Nineball Tour.",
+      "photoH": 1.4
+    },
+    {
+      "type": "event",
+      "section": "Mezz Sevilla Open",
+      "date": "Dec 5-7",
+      "where": "X-United Billiard Club · Seville, Spain",
+      "headline": "Brother beats brother",
+      "label": "Final · Kledio Kaçi 13, Eklent Kaçi 10",
+      "photo": "Kledio Kaci",
+      "caption": "Kledio Kaçi won the family final in Sevilla.",
+      "story": [
+        "It came down to family. Albania's Kaçi brothers both fought through a 128-player, 9-ball field, and on Monday night they met for the title. Kledio won it 13-10.",
+        "Eklent had been perfect on the way in, five matches played and five won before the quarterfinals, and he came to Sevilla after finishing runner-up at the WPA World 10-Ball Championship in September.",
+        "Kristina Grim was the only woman left in the last 16 of the men's field. Kledio's round-by-round scores weren't published."
+      ],
+      "sidebars": [
+        {
           "title": "How the field narrowed",
-          "cols": [
-            "Round",
-            "Who went out"
-          ],
           "rows": [
             [
-              "Last 16 (€750)",
-              "Elliot Sanderson, Niklas Dohr, Dean Shields, Ivica Putnik, Nuno Santos, Salvador Garcia, Renzo Sierra Schultze, Kristina Grim"
+              "Last 16",
+              "Sanderson, Dohr, Shields, Putnik, Santos, Garcia, Sierra Schultze, Grim"
             ],
             [
-              "Quarterfinals (€1,200)",
-              "David Alcaide, Fraser Patrick, Hermann Hoyh, Oliver Szolnoki"
+              "QF",
+              "Alcaide, Patrick, Hoyh, Szolnoki"
             ],
             [
-              "Semifinals (€2,000)",
-              "Joao Grilo, Jan Van Lierop"
+              "SF",
+              "Grilo, Van Lierop"
             ],
             [
               "Final",
-              "Eklent Kaçi, runner-up (€5,000)"
+              "Eklent Kaçi"
             ]
           ]
         },
         {
-          "type": "note",
-          "text": "Kristina Grim was the only woman left in the last 16 of the men's field. Matches were races to nine, winner breaks; double elimination down to the last 64, then knockout. Kledio's round-by-round scores weren't published."
-        },
-        {
-          "type": "source",
-          "text": "Cue Ball Talk (citing Matchroom Pool and Inside Spin), Dec 7-8; World Nineball Tour"
+          "title": "Payday",
+          "rows": [
+            [
+              "1st",
+              "€10,000"
+            ],
+            [
+              "2nd",
+              "€5,000"
+            ],
+            [
+              "SF",
+              "€2,000"
+            ],
+            [
+              "QF",
+              "€1,200"
+            ],
+            [
+              "L16",
+              "€750"
+            ]
+          ]
         }
-      ]
+      ],
+      "source": "Cue Ball Talk (citing Matchroom Pool and Inside Spin), Dec 7-8; World Nineball Tour."
     },
     {
-      "title": "Around the pro tour",
-      "blocks": [
+      "type": "event",
+      "section": "Ultimate Pool Grand Final",
+      "date": "Dec 11-13",
+      "where": "Robin Park Leisure Centre · Wigan, England",
+      "headline": "Harrison takes the big one",
+      "label": "Champion · Phil Harrison · £25,000",
+      "photo": "Phil Harrison",
+      "caption": "Phil Harrison won the Ultimate Pool season finale.",
+      "story": [
+        "The 2026 Ultimate Pool season ended with its biggest weekend: a double-elimination finale (Events 7 and 8 of the Pro Series) worth double money and double ranking points. Harrison took the Grand Final and the £25,000 top prize. His run and the final score haven't been published yet; we'll print them when they are."
+      ],
+      "sidebars": [
         {
-          "type": "kicker",
-          "text": "Ultimate Pool Pro Series Grand Final (Events 7 & 8) · Robin Park Leisure Centre, Wigan, England · Dec 11-13"
-        },
-        {
-          "type": "winner",
-          "name": "Phil Harrison",
-          "line": "won the Grand Final and the £25,000 top prize",
-          "facts": [
-            "£25,000",
-            "Double ranking points",
-            "8-ball / blackball"
+          "title": "Payday",
+          "rows": [
+            [
+              "1st",
+              "£25,000"
+            ],
+            [
+              "2nd",
+              "£8,000"
+            ],
+            [
+              "SF",
+              "£4,000"
+            ],
+            [
+              "QF",
+              "£2,000"
+            ]
           ]
-        },
-        {
-          "type": "para",
-          "text": "The 2026 Ultimate Pool season ended with its biggest weekend: a double-elimination finale worth double money and double ranking points. The payouts: £25,000 to the winner, £8,000 to the runner-up, £4,000 to each losing semifinalist and £2,000 to each quarterfinalist. Harrison's run and the final score haven't been published yet; we'll print them when they are."
-        },
-        {
-          "type": "source",
-          "text": "Ultimate Pool (Dec 14), Cue Ball Talk event preview"
-        },
-        {
-          "type": "h",
-          "text": "Happening now: Jacksonville All Stars"
-        },
-        {
-          "type": "para",
-          "text": "The first Pro Billiard Series All Stars (Dec 15-20, Hyatt Regency Jacksonville Riverfront) brings the top 12 men and women in the world plus four wildcards each, 32 players chasing five titles: men's and women's singles, men's and women's doubles, and mixed doubles. Joshua and Pia Filler, Shane Van Boening, Kelly Fisher and Sofia Mast are in. Watch free on Pro Billiard TV (YouTube)."
-        },
-        {
-          "type": "next",
-          "text": "Full All Stars results in next week's issue."
         }
-      ]
+      ],
+      "after": {
+        "title": "Happening now: Jacksonville All Stars",
+        "date": "Dec 15-20",
+        "text": "The first Pro Billiard Series All Stars brings the world's top 12 men and top 12 women plus four wildcards each to the Hyatt Regency Jacksonville Riverfront: 32 players chasing men's and women's singles, men's and women's doubles, and mixed doubles titles. Joshua and Pia Filler, Shane Van Boening, Kelly Fisher and Sofia Mast are in. Watch free on Pro Billiard TV (YouTube). Full results next week."
+      },
+      "source": "Ultimate Pool (Dec 14); Cue Ball Talk event preview."
     },
     {
       "type": "local",
@@ -281,7 +341,7 @@
     },
     {
       "type": "events",
-      "count": 5
+      "count": 6
     },
     {
       "type": "back"
