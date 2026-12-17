@@ -7,6 +7,10 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 - Everything else continues: site work, blog articles, Facebook (Billiard Action Time Page), YouTube Shorts delivered to the owner.
 - Replying to comments on existing Instagram posts is not posting; it may continue unless the owner says otherwise.
 
+## Owner's name (owner instruction, Dec 16, 2026)
+- Never put the owner's personal name on anything: pages, posts, emails, issue or PR text, commit messages, logs, code or tests.
+- Use **"Billiard Action Time"** as the owner's name everywhere a name is needed.
+
 ## Deploy
 - Deploy branch: **`main`**. Railway (Nixpacks, `railway.json`) auto-deploys every push to `main`. Start: `node server.js`, healthcheck `/api/health`.
 - Workflow: `git pull --rebase origin main`, commit, `git push origin main`.

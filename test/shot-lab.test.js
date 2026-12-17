@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -28,7 +29,9 @@ test('Shot Lab is public and the admin Shot Line lock still returns 401', async 
     assert.match(html, /Shot Lab/);
     assert.match(html, /\/shot-lab\.js/);
     assert.match(html, /\/shot-lab\.css/);
-    assert.equal(/jory/i.test(html), false);
+    // No page may show the owner's personal name (kept here only as a hash).
+    const hash = w => crypto.createHash('sha256').update(w).digest('hex');
+    assert.ok(!(html.toLowerCase().match(/[a-z]+/g) || []).some(w => hash(w) === 'd2a81e1a09f12d8771689004eb232ffc393f32c513e1791f17abba76ae7aebe8'));
     assert.match(html, /Billiard Action Time/);
 
     const engine = await fetch(base + '/shot-engine.js');
