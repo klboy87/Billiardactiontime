@@ -338,7 +338,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     }
     // Upcoming tournaments in the visitor's own state (from their location), for the "near you" boxes.
     // Results links in the daily email: count the click (one per click, bots ignored), then open that result.
-    if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/r\/(all|dp\d{1,12}|\d{1,12})$/))) {
+    if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/r\/(all|dp\d{1,12}|cu-[a-z0-9-]{1,80}|\d{1,12})$/))) {
       if (m === 'GET' && !isBot(req.headers['user-agent'])) {
         try { const day = D.todayIso(); D.recordSponsorClick(db, { day, visitor: visitorId(req, day), sponsor: 'email-results', page: '/r/' + x[1] }); } catch (e) { console.warn('email click not recorded:', e.message); }
       }

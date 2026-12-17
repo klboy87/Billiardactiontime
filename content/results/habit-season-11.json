@@ -1,0 +1,16 @@
+{
+  "note": "Results added by hand from official sources (here: the Heartland Area Billiards Tour's Results & Recaps page). Loaded into the Results tab at server start (src/dpresults.js loadCurated). Each result: id, name, venue, city, state (2 letters), date (first day), game, players (optional), places [{place, name, payout}], url.",
+  "source": "Heartland Area Billiards Tour, heartlandareabilliardstour.com/recaps",
+  "results": [
+    { "id": "habit-s11-stop-5", "name": "HaBiT Season 11 Stop 5: Deck the Racks", "venue": "Railyard Billiards", "city": "Louisville", "state": "KY", "date": "2026-12-12", "game": "9-Ball",
+      "places": [{ "place": 1, "name": "Jeremy \"Frog\" Hazelwood" }, { "place": 2, "name": "Tony Young" }, { "place": 3, "name": "Dawayne Pearson" }], "url": "https://heartlandareabilliardstour.com/recaps" },
+    { "id": "habit-s11-stop-4", "name": "HaBiT Season 11 Stop 4: The Heartland Freeze Out", "venue": "Racks on the Rocks", "city": "West Peoria", "state": "IL", "date": "2026-12-05", "game": "9-Ball",
+      "places": [{ "place": 1, "name": "Brett Charlett" }, { "place": 2, "name": "Thomas Kennedy" }, { "place": 3, "name": "Jimmy White" }], "url": "https://heartlandareabilliardstour.com/recaps" },
+    { "id": "habit-s11-stop-3", "name": "HaBiT Season 11 Stop 3: Outlaws on the Break", "venue": "John Wayne's Pub & Eatery", "city": "Indianapolis", "state": "IN", "date": "2026-11-14", "game": "9-Ball",
+      "places": [{ "place": 1, "name": "Pete Masker" }, { "place": 2, "name": "Michael Mattingly" }], "url": "https://heartlandareabilliardstour.com/recaps" },
+    { "id": "habit-s11-stop-2", "name": "HaBiT Season 11 Stop 2: Creatures of HaBiT Part II", "venue": "PhatGuy Billiards & Restaurant", "city": "North Vernon", "state": "IN", "date": "2026-10-24", "game": "9-Ball",
+      "places": [{ "place": 1, "name": "Pete Masker" }, { "place": 2, "name": "Jeremy Hazelwood" }], "url": "https://heartlandareabilliardstour.com/recaps" },
+    { "id": "habit-s11-stop-1", "name": "HaBiT Season 11 Stop 1: Pitch a Tent", "venue": "Muddy Bottoms Bar & Grill", "city": "Greenup", "state": "IL", "date": "2026-10-03", "game": "9-Ball",
+      "places": [{ "place": 1, "name": "Austin Axe" }, { "place": 2, "name": "Mark Leroy Boren" }], "url": "https://heartlandareabilliardstour.com/recaps" }
+  ]
+}

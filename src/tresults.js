@@ -2,7 +2,7 @@
 // optional photo). Nothing is public until the admin approves it on the dashboard. The submitter's
 // name and email are kept private (only for questions about the result).
 import { GAMES, normalizeState, parseDate, clean } from './normalize.js';
-import { listImported } from './dpresults.js';
+import { listImported, rid } from './dpresults.js';
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS tournament_results (
@@ -148,7 +148,7 @@ export function weekSummary(db, { state } = {}) {
   const from = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
   const own = db.prepare(`SELECT ${COLS} FROM tournament_results WHERE status='approved' AND date>=? AND date<=?`).all(from, today).map(r => ({ ...publicRow(r), source: 'site' }));
   const imp = db.prepare(`SELECT * FROM imported_results WHERE hidden=0 AND date>=? AND date<=?`).all(from, today)
-    .map(r => ({ id: 'dp' + r.source_id, name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game, players: r.players, places: JSON.parse(r.places || '[]') }));
+    .map(r => ({ id: rid(r), source: r.source, name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game, players: r.players, places: JSON.parse(r.places || '[]') }));
   const all = own.concat(imp);
   const big = rows => rows.slice().sort((a, b) => (b.players || 0) - (a.players || 0) || b.date.localeCompare(a.date)).slice(0, 3)
     .map(r => ({ name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game, players: r.players, winner: r.places.filter(p => p.place === 1).map(p => p.name).join(' & ') }));
@@ -162,7 +162,7 @@ export function weekSummary(db, { state } = {}) {
 export function listRange(db, { from, to, min = 20, fillStates = false } = {}) {
   const own = db.prepare(`SELECT ${COLS} FROM tournament_results WHERE status='approved' AND date>=? AND date<=?`).all(from, to).map(r => ({ ...publicRow(r), source: 'site' }));
   const imp = db.prepare(`SELECT * FROM imported_results WHERE hidden=0 AND date>=? AND date<=?`).all(from, to)
-    .map(r => ({ id: 'dp' + r.source_id, name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game, players: r.players, entry: r.entry, places: JSON.parse(r.places || '[]'), url: r.url }));
+    .map(r => ({ id: rid(r), source: r.source, name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game, players: r.players, entry: r.entry, places: JSON.parse(r.places || '[]'), url: r.url }));
   const all = own.concat(imp);
   const keep = all.filter(r => (r.players || 0) >= min);
   // fillStates: a state with no tournament that big still gets its best-attended one, so every state has something.
@@ -176,10 +176,10 @@ export function listRange(db, { from, to, min = 20, fillStates = false } = {}) {
 
 // One result by its id ("dp123" = imported from DigitalPool, a number = sent in on the site), for links in the email.
 export function getOne(db, id) {
-  const m = String(id || '').match(/^dp(\d+)$/);
+  const m = String(id || '').match(/^(dp|cu-)([\w-]{1,80})$/);
   if (m) {
-    const r = db.prepare(`SELECT * FROM imported_results WHERE source='digitalpool' AND source_id=? AND hidden=0`).get(m[1]);
-    return r ? { id: 'dp' + r.source_id, source: r.source, name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game, players: r.players,
+    const r = db.prepare(`SELECT * FROM imported_results WHERE source=? AND source_id=? AND hidden=0`).get(m[1] === 'dp' ? 'digitalpool' : 'curated', m[2]);
+    return r ? { id: rid(r), source: r.source, name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game, players: r.players,
       entry: r.entry, added: r.added, places: JSON.parse(r.places || '[]'), url: r.url, hasPhoto: false } : null;
   }
   if (!/^\d+$/.test(String(id || ''))) return null;

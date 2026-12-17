@@ -3,6 +3,8 @@
 // field size, the top finishers and payouts. The server pulls them on its own (see startResultsImport), so the
 // Tournament Results page fills itself. Only names and places are read: never players' emails or phone numbers.
 import { normalizeState } from './normalize.js';
+import fsModule from 'node:fs';
+const require_fs = () => fsModule;
 
 const API = 'https://api-nyc.digitalpool.com/v1/graphql';
 const PAGE = 200;
@@ -147,7 +149,8 @@ export function startResultsImport(db, { log = () => {}, backfillFrom = process.
   return run;
 }
 
-const parse = r => ({ id: 'dp' + r.source_id, source: r.source, name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game,
+export const rid = r => (r.source === 'curated' ? 'cu-' : 'dp') + r.source_id;   // public id of an imported result
+const parse = r => ({ id: rid(r), source: r.source, name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game,
   players: r.players, entry: r.entry, added: r.added, places: JSON.parse(r.places || '[]'), url: r.url, hasPhoto: false });
 
 export function listImported(db, { month, state, limit = 5000 } = {}) {
@@ -155,4 +158,26 @@ export function listImported(db, { month, state, limit = 5000 } = {}) {
   if (month) { where.push(`substr(date,1,7)=?`); args.push(month); }
   if (state) { where.push('state=?'); args.push(state); }
   return db.prepare(`SELECT * FROM imported_results WHERE ${where.join(' AND ')} ORDER BY date DESC, name LIMIT ?`).all(...args, limit).map(parse);
+}
+
+// Results added by hand from official sources (content/results/*.json), e.g. tours that don't use DigitalPool.
+// Loaded (and refreshed) at server start; removing an entry from a file removes it from the Results tab.
+export function loadCurated(db, dir) {
+  const fs = require_fs();
+  let files = [];
+  try { files = fs.readdirSync(dir).filter(f => f.endsWith('.json')); } catch { return 0; }
+  const rows = [];
+  for (const f of files) {
+    let j; try { j = JSON.parse(fs.readFileSync(dir + '/' + f, 'utf8')); } catch { continue; }
+    for (const r of j.results || []) {
+      const state = normalizeState(r.state);
+      if (!r.id || !r.name || !state || !/^\d{4}-\d{2}-\d{2}$/.test(r.date || '') || !(r.places || []).length) continue;
+      rows.push({ source: 'curated', source_id: String(r.id), name: clean(r.name, 150), venue: clean(r.venue, 120) || 'Venue not listed', city: clean(r.city, 80), state, date: r.date,
+        game: r.game || null, players: r.players || null, entry: r.entry || null, added: r.added || null,
+        places: JSON.stringify(r.places.map(p => ({ place: Number(p.place), name: clean(p.name, 80), payout: p.payout || null }))), url: r.url || null });
+    }
+  }
+  db.exec(`DELETE FROM imported_results WHERE source='curated'`);
+  if (rows.length) saveRows(db, rows);
+  return rows.length;
 }

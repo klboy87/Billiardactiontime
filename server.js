@@ -4,7 +4,7 @@ import { createApp } from './src/app.js';
 import { applyDataFixes } from './src/datafixes.js';
 import { makeListLogger } from './src/maillist.js';
 import { startGeo } from './src/geoip.js';
-import { startResultsImport } from './src/dpresults.js';
+import { startResultsImport, loadCurated } from './src/dpresults.js';
 import path from 'node:path';
 
 loadEnvFile();
@@ -15,6 +15,7 @@ applyDataFixes(db, m => console.log(new Date().toISOString(), m));
 // Visitor locations for the admin (downloads the free DB-IP database into the data folder; GEOIP=off turns it off).
 const geo = process.env.GEOIP === 'off' ? null : startGeo(path.dirname(path.resolve(cfg.dbPath)), { log: m => console.log(new Date().toISOString(), m) });
 // Tournament results from DigitalPool, pulled once a day (RESULTS_IMPORT=off turns it off).
+try { console.log(new Date().toISOString(), 'hand-added results loaded:', loadCurated(db, new URL('./content/results', import.meta.url).pathname)); } catch (e) { console.error('hand-added results error', e.message); }
 if (process.env.RESULTS_IMPORT !== 'off') startResultsImport(db, { log: m => console.log(new Date().toISOString(), m) });
 const server = createApp(db, cfg, { log: m => console.log(new Date().toISOString(), m), geo });
 

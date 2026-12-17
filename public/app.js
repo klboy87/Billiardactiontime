@@ -1683,7 +1683,7 @@
           <p style="margin:0 0 2px;font-size:14px;font-weight:600">📍 ${esc(where)}</p>
           <p class="muted" style="margin:0 0 6px;font-size:14px">${esc(fmtDate(r.date))}${r.game ? ' · ' + esc(r.game) : ''}${r.players ? ` · ${r.players} ${/&| and |\//.test((r.places[0] || {}).name || '') ? 'teams' : 'players'}` : ''}${r.entry ? ` · ${esc(r.entry)} entry` : ''}${r.added ? ` · ${esc(r.added)} added` : ''}</p>
           <ul style="list-style:none;padding:0;margin:0">${r.places.map(p => `<li style="margin:2px 0">${medal(p.place)} <b>${placeLabel(p.place)}:</b> ${esc(p.name)}${p.payout ? ` <span class="muted">(${esc(p.payout)})</span>` : ''}</li>`).join('')}</ul>
-          ${r.url ? `<p style="margin:6px 0 0;font-size:13px"><a href="${esc(r.url)}" target="_blank" rel="noopener nofollow">Full bracket on DigitalPool ↗</a></p>` : ''}
+          ${r.url ? `<p style="margin:6px 0 0;font-size:13px"><a href="${esc(r.url)}" target="_blank" rel="noopener nofollow">${r.source === 'digitalpool' ? 'Full bracket on DigitalPool' : 'Full results and recap'} ↗</a></p>` : ''}
         </div>
       </div>
     </div>`;
