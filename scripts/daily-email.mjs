@@ -49,8 +49,13 @@ const intro = flag('--intro') || !state.log.length; // the very first daily emai
 const introText = 'Welcome to the new Billiard Action Time daily email. Every day we send two things worth your time: a new article or a practice drill, plus a quick way to find a tournament near you. Here are the picks for today.';
 
 // Every email points people to the Results tab: this week's count and the biggest results, from the live site.
+// The email task can't always reach the live site from its cloud network, so the nightly update also saves the
+// results into data/email-results.json (see scripts/save-email-results.mjs); that copy is used when the site can't be reached.
+const SAVED = new URL('../data/email-results.json', import.meta.url);
+const saved = existsSync(SAVED) ? JSON.parse(readFileSync(SAVED, 'utf8')) : null;
 let week = null;
 try { const r = await fetch(`${SITE}/api/results-week`, { signal: AbortSignal.timeout(20000) }); if (r.ok) week = await r.json(); } catch {}
+if (!week && saved?.week) week = saved.week;
 const resultsLink = `${SITE}/r/all`;   // counted as an email results click, then opens the Results page
 const fmtN = n => Number(n || 0).toLocaleString('en-US');
 const shortDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -70,6 +75,7 @@ const detroitDay = (offset = 0) => { const d = new Date(Date.now() + offset * 86
 const rFrom = opt('--from') || detroitDay(-1), rTo = opt('--to') || rFrom;
 let ranked = [];
 try { const r = await fetch(`${SITE}/api/results-list?from=${rFrom}&to=${rTo}&min=20`, { signal: AbortSignal.timeout(30000) }); if (r.ok) ranked = (await r.json()).results || []; } catch {}
+if (!ranked.length && saved?.lists?.[`${rFrom}_${rTo}`]) ranked = saved.lists[`${rFrom}_${rTo}`];
 const placeName = n => ['', '1st', '2nd', '3rd'][n] || n + 'th';
 const teamWord = r => /&| and |\//.test((r.places[0] || {}).name || '') ? 'teams' : 'players';
 const finishers = r => [1, 2, 3].map(n => { const ps = r.places.filter(p => p.place === n); if (!ps.length) return null;
