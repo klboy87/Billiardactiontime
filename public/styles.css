@@ -787,3 +787,4 @@ table.t tr.noline td{border-bottom:0}
 .rs-actions{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.rs-all{color:var(--gold)!important;font-weight:700}
 .tr-pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:560px;margin-top:6px}
 @media (max-width:480px){.tr-pick{grid-template-columns:1fr;gap:0}}
+.tr-focus{margin:4px 0 14px}.tr-focus .result-card{border:2px solid var(--gold);box-shadow:0 0 0 4px rgba(243,195,74,.25)}.tr-focus-lab{font-weight:800;margin:0 0 6px;color:var(--text)}

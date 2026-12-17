@@ -337,6 +337,17 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       return send(req, res, 204, '');
     }
     // Upcoming tournaments in the visitor's own state (from their location), for the "near you" boxes.
+    // Results links in the daily email: count the click (one per click, bots ignored), then open that result.
+    if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/r\/(all|dp\d{1,12}|\d{1,12})$/))) {
+      if (m === 'GET' && !isBot(req.headers['user-agent'])) {
+        try { const day = D.todayIso(); D.recordSponsorClick(db, { day, visitor: visitorId(req, day), sponsor: 'email-results', page: '/r/' + x[1] }); } catch (e) { console.warn('email click not recorded:', e.message); }
+      }
+      res.writeHead(302, { Location: x[1] === 'all' ? '/tournament-results' : '/tournament-results?r=' + x[1], 'Cache-Control': 'no-store' }); return res.end();
+    }
+    if (m === 'GET' && p === '/api/tournament-result') {
+      const r = TR.getOne(db, url.searchParams.get('id'));
+      return r ? json(req, res, 200, r, { 'Cache-Control': 'public, max-age=300' }) : json(req, res, 404, { error: 'Result not found' });
+    }
     // Results between two dates with at least N players (the daily email's results list).
     if (m === 'GET' && p === '/api/results-list') {
       const d = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : null;

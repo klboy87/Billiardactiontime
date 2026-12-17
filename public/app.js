@@ -1077,6 +1077,15 @@
     const sl = pv.shotLine || null;
     const spotNames = { home: 'Home page box', 'invite-page': 'Invite page (/shot-line)', other: 'Other' };
     const wr = sl && sl.newsletterBiz;
+    const er = sl && sl.emailResults;
+    const emailResultsHtml = er ? `
+      <section class="card" id="erAdmin" style="border:2px solid var(--navy3);padding:14px 16px;margin:16px 0">
+        <h2 style="margin-top:0">📧 Email results clicks <span class="muted" style="font-size:.7em;font-weight:400">clicks on any results link in the daily email</span></h2>
+        <table class="t"><thead><tr><th></th><th style="text-align:right">Clicks</th><th style="text-align:right">People</th></tr></thead><tbody>
+          ${[['Today', er.today], ['Last 7 days', er.week], ['Last 30 days', er.month], ['All time', er.allTime]].map(([l, v]) => `<tr><td><b>${l}</b></td><td style="text-align:right">${v.clicks}</td><td style="text-align:right">${v.people}</td></tr>`).join('')}
+        </tbody></table>
+        <p class="muted" style="font-size:.85em;margin:6px 0 0">Every click on a results link in the email counts once, whichever result it was. Bots are ignored.</p>
+      </section>` : '';
     const weeklyRackHtml = wr ? `
       <section class="card" id="wrAdmin" style="border:2px solid var(--navy3);padding:14px 16px;margin:16px 0">
         <h2 style="margin-top:0">📬 The Weekly Rack <span class="muted" style="font-size:.7em;font-weight:400">businesses who clicked "Email us to join" on the home page</span></h2>
@@ -1155,6 +1164,7 @@
       </div>
       ${engageHtml}
       ${shotLineHtml}
+      ${emailResultsHtml}
       ${weeklyRackHtml}
       ${trafficHtml}
       <h2>Listings</h2>
@@ -1682,6 +1692,12 @@
   const monthName = m => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo - 1, 15)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }); };
   const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
   async function resultsBoard(params) {
+    // A link from the email (?r=<id>): show that result first, then the rest of its state for that month.
+    let focus = null;
+    if (params.get('r')) {
+      try { focus = await api('/api/tournament-result?id=' + encodeURIComponent(params.get('r'))); } catch {}
+      if (focus) { const q = new URLSearchParams({ month: focus.date.slice(0, 7), state: focus.state }); history.replaceState(null, '', '/tournament-results?' + q); params = q; }
+    }
     const state = (params.get('state') || '').toUpperCase();
     const month = /^\d{4}-\d{2}$/.test(params.get('month') || '') ? params.get('month') : '';
     app.innerHTML = `
@@ -1692,6 +1708,7 @@
         <div class="fg"><label class="f" for="trMonth">Month</label><select id="trMonth"></select></div>
         <div class="fg"><label class="f" for="trState">State</label><select id="trState"><option value="">All states</option></select></div>
       </div>
+      ${focus ? `<div class="tr-focus"><p class="tr-focus-lab">🏆 The result you clicked</p>${resultCard(focus)}</div>` : ''}
       <p class="muted" id="trCount" style="margin:4px 0 10px"></p>
       <div id="trList">${loading()}</div>`;
     const go = (m, st) => { const q = new URLSearchParams(); if (m) q.set('month', m); if (st) q.set('state', st); history.pushState(null, '', '/tournament-results' + (q.toString() ? '?' + q : '')); resultsBoard(q); };

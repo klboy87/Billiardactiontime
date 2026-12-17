@@ -588,7 +588,7 @@ export function recordSponsorClick(db, { day, visitor, sponsor, page }) {
 // Sponsor ad clicks for the admin dashboard: per sponsor, people who clicked (one per day each) and total clicks,
 // today / last 7 days / last N days, clicks per day, and the pages people clicked from.
 // Our own banners (counted through /go/ like sponsors) are reported on their own, not with the sponsors.
-const OWN_BANNERS = ['shotline', 'shotline-signup', 'shotline-share', 'shotline-share-visit', 'newsletter-biz'];
+const OWN_BANNERS = ['shotline', 'shotline-signup', 'shotline-share', 'shotline-share-visit', 'newsletter-biz', 'email-results'];
 export function sponsorClickStats(db, { days = 30, dailyDays = 14, todayStr = todayIso() } = {}) {
   const daysAgo = n => { const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
   const since = daysAgo(days - 1), week = daysAgo(6), dailySince = daysAgo(dailyDays - 1);
@@ -654,7 +654,10 @@ export function shotLineStats(db, { todayStr = todayIso() } = {}) {
   // "Email us to be in The Weekly Rack" clicks from businesses (home page box).
   const newsletterBiz = {};
   for (const [k, from] of Object.entries(ranges)) { const c = counts('newsletter-biz', from); newsletterBiz[k] = { people: c.people, clicks: c.clicks }; }
-  return { ...out, daily, bySpot, fromBanner, countingSince: first || null, list, shares, shareBy, newsletterBiz };
+  // Clicks on results links in the daily email (every link counts as one click; see /r/ in src/app.js).
+  const emailResults = {};
+  for (const [k, from] of Object.entries(ranges)) { const c = counts('email-results', from); emailResults[k] = { people: c.people, clicks: c.clicks }; }
+  return { ...out, daily, bySpot, fromBanner, countingSince: first || null, list, shares, shareBy, newsletterBiz, emailResults };
 }
 
 export function campaignForVisitor(db, day, visitor) {

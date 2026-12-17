@@ -162,6 +162,19 @@ export function weekSummary(db, { state } = {}) {
 export function listRange(db, { from, to, min = 20 } = {}) {
   const own = db.prepare(`SELECT ${COLS} FROM tournament_results WHERE status='approved' AND date>=? AND date<=? AND COALESCE(players,0)>=?`).all(from, to, min).map(r => ({ ...publicRow(r), source: 'site' }));
   const imp = db.prepare(`SELECT * FROM imported_results WHERE hidden=0 AND date>=? AND date<=? AND COALESCE(players,0)>=?`).all(from, to, min)
-    .map(r => ({ name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game, players: r.players, entry: r.entry, places: JSON.parse(r.places || '[]'), url: r.url }));
+    .map(r => ({ id: 'dp' + r.source_id, name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game, players: r.players, entry: r.entry, places: JSON.parse(r.places || '[]'), url: r.url }));
   return own.concat(imp).sort((a, b) => b.date.localeCompare(a.date) || (b.players || 0) - (a.players || 0));
+}
+
+// One result by its id ("dp123" = imported from DigitalPool, a number = sent in on the site), for links in the email.
+export function getOne(db, id) {
+  const m = String(id || '').match(/^dp(\d+)$/);
+  if (m) {
+    const r = db.prepare(`SELECT * FROM imported_results WHERE source='digitalpool' AND source_id=? AND hidden=0`).get(m[1]);
+    return r ? { id: 'dp' + r.source_id, source: r.source, name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game, players: r.players,
+      entry: r.entry, added: r.added, places: JSON.parse(r.places || '[]'), url: r.url, hasPhoto: false } : null;
+  }
+  if (!/^\d+$/.test(String(id || ''))) return null;
+  const r = db.prepare(`SELECT ${COLS} FROM tournament_results WHERE id=? AND status='approved'`).get(Number(id));
+  return r ? { ...publicRow(r), source: 'site' } : null;
 }

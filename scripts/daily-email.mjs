@@ -51,7 +51,7 @@ const introText = 'Welcome to the new Billiard Action Time daily email. Every da
 // Every email points people to the Results tab: this week's count and the biggest results, from the live site.
 let week = null;
 try { const r = await fetch(`${SITE}/api/results-week`, { signal: AbortSignal.timeout(20000) }); if (r.ok) week = await r.json(); } catch {}
-const resultsLink = link('/tournament-results', 'results');
+const resultsLink = `${SITE}/r/all`;   // counted as an email results click, then opens the Results page
 const fmtN = n => Number(n || 0).toLocaleString('en-US');
 const shortDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const weekLine = week && week.count ? `${fmtN(week.count)} tournament results from ${fmtN(week.states)} states came in this week.` : 'New tournament results come in every day.';
@@ -82,17 +82,17 @@ const stName = c => (STATES[c] || c).toUpperCase();
 const byState = ranked.slice().sort((a, b) => a.state.localeCompare(b.state) || (b.players || 0) - (a.players || 0));
 const medalLine = r => finishers(r).map(f => `${['', '🥇', '🥈', '🥉'][f.n]} ${esc(f.names)}${f.pay ? ` <b style="color:#15803d">${esc(f.pay)}</b>` : ''}`).join(' &nbsp;·&nbsp; ');
 const rankedHtml = ranked.length ? `<p style="margin:22px 0 4px;font-size:18px;font-weight:800">🏆 Tournament results: ${esc(rangeLabel)}</p>
-<p style="margin:0 0 8px;color:#4b5563;font-size:13px;line-height:1.4">${ranked.length} tournament${ranked.length === 1 ? '' : 's'} with 20+ entries, by state. Payouts show when the room posted them.</p>
+<p style="margin:0 0 8px;color:#4b5563;font-size:13px;line-height:1.4">${ranked.length} tournament${ranked.length === 1 ? '' : 's'}, by state. Tap a tournament to see the full result.</p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:13px;line-height:1.35">${byState.map((r, k) => `${k === 0 || byState[k - 1].state !== r.state ? `<tr><td colspan="2" style="background:#0f1b2d;color:#f3c34a;font-weight:800;padding:4px 8px;font-size:12px;letter-spacing:.06em">${esc(stName(r.state))}</td></tr>` : ''}<tr style="background:${k % 2 ? '#f8fafc' : '#ffffff'}"><td style="padding:5px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top">
-<b>${esc(r.name)}</b> <span style="color:#6b7280">· ${esc(r.venue)}, ${esc(r.city)} · ${r.game ? esc(r.game) + ' · ' : ''}${r.players} ${teamWord(r)}${r.entry ? ` · ${esc(r.entry)}` : ''}</span><br>${medalLine(r)}</td></tr>`).join('')}</table>
+<a href="${SITE}/r/${esc(r.id)}" style="color:#1d4ed8;font-weight:700;text-decoration:none">${esc(r.name)}</a> <span style="color:#6b7280">· ${esc(r.venue)}, ${esc(r.city)} · ${r.game ? esc(r.game) + ' · ' : ''}${r.players} ${teamWord(r)}${r.entry ? ` · ${esc(r.entry)}` : ''}</span><br>${medalLine(r)}</td></tr>`).join('')}</table>
 <p style="margin:10px 0 0"><a href="${resultsLink}" style="color:#1d4ed8;font-weight:700">See every result, by state and month &rarr;</a></p>` : '';
-const rankedText = ranked.length ? [`TOURNAMENT RESULTS: ${rangeLabel.toUpperCase()} (20+ entries, ${ranked.length} tournaments, by state)`, '',
+const rankedText = ranked.length ? [`TOURNAMENT RESULTS: ${rangeLabel.toUpperCase()} (${ranked.length} tournaments, by state)`, '',
   ...byState.flatMap((r, k) => [...(k === 0 || byState[k - 1].state !== r.state ? [`== ${stName(r.state)} ==`] : []),
     `${r.name} · ${r.venue}, ${r.city} · ${r.game ? r.game + ' · ' : ''}${r.players} ${teamWord(r)}`,
-    '  ' + finishers(r).map(f => `${placeName(f.n)} ${f.names}${f.pay ? ' ' + f.pay : ''}`).join(' · ')]), '', `All results: ${resultsLink}`, ''] : [];
+    '  ' + finishers(r).map(f => `${placeName(f.n)} ${f.names}${f.pay ? ' ' + f.pay : ''}`).join(' · '), `  ${SITE}/r/${r.id}`]), '', `All results: ${resultsLink}`, ''] : [];
 const resultsOnly = flag('--results-only');
 
-const subject = resultsOnly ? `Tournament results: ${ranked.length} tournaments with 20+ players (${rangeLabel})`
+const subject = resultsOnly ? `Tournament results: ${ranked.length} tournaments (${rangeLabel})`
   : chosen.length === 1 ? chosen[0].title
   : intro ? `New on Billiard Action Time: ${chosen[0].title.split(':')[0]} and more`
   : `${chosen[0].title.split(':')[0]} + ${chosen[1].title.split(':')[0]}`;
@@ -106,7 +106,7 @@ const card = (i, n) => `<tr><td style="padding:14px 0;border-top:1px solid #e5e7
 const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#111827">
 <p style="margin:0 0 4px;font-size:20px;font-weight:800;color:#1d4ed8">🎱 Billiard Action Time</p>
 <p style="margin:0 0 14px;color:#6b7280;font-size:13px">${esc(date)}</p>
-${resultsOnly ? `<p style="line-height:1.5">Here are today's tournament results: every tournament with 20 or more players, who finished on top, and what they won.</p>${rankedHtml}${resultsHtml}` : `${intro ? `<p style="line-height:1.5">${esc(introText)}</p>` : '<p style="line-height:1.5">Your two picks for today:</p>'}
+${resultsOnly ? `<p style="line-height:1.5">Here are today's tournament results: who finished on top and what they won.</p>${rankedHtml}${resultsHtml}` : `${intro ? `<p style="line-height:1.5">${esc(introText)}</p>` : '<p style="line-height:1.5">Your two picks for today:</p>'}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${chosen.map(card).join('')}</table>
 ${resultsHtml}${rankedHtml}`}
 <p style="margin:18px 0;padding:12px 14px;background:#f0fdf4;border-radius:8px;line-height:1.5">🏆 <b>Want to play tonight?</b> <a href="${link('/tonight/', 'tonight')}" style="color:#15803d;font-weight:700">See every tournament near you tonight</a> or <a href="${link('/this-weekend/', 'weekend')}" style="color:#15803d;font-weight:700">this weekend</a>.</p>
@@ -116,7 +116,7 @@ ${resultsHtml}${rankedHtml}`}
 
 const text = [
   'Billiard Action Time', date, '',
-  ...(resultsOnly ? ["Here are today's tournament results: every tournament with 20 or more players, who finished on top, and what they won.", '', ...rankedText, ...resultsText]
+  ...(resultsOnly ? ["Here are today's tournament results: who finished on top and what they won.", '', ...rankedText, ...resultsText]
     : [intro ? introText : 'Your two picks for today:', '', ...chosen.flatMap((i, n) => [`${isDrill(i) ? 'PRACTICE DRILL' : 'READ'}: ${i.title}`, i.desc, link(i.path, 'pick' + (n + 1)), '']), ...resultsText, ...rankedText]),
   `Want to play tonight? ${link('/tonight/', 'tonight')}`, '',
   `Want real mail from us? Add your address and we'll mail you our monthly recap letter: ${link('/mail-club', 'mailclub')}`, '',
