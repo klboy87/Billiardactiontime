@@ -130,6 +130,8 @@ export function startResultsImport(db, { log = () => {}, backfillFrom = process.
         const r = await importRange(db, day(today, -10), day(today, 1));
         log(`results import (last 10 days): ${r.saved} saved of ${r.seen}`);
       }
+      // Evening tournaments just before the start date land on the day before in local time; keep months whole.
+      db.prepare(`DELETE FROM imported_results WHERE source='digitalpool' AND date < ?`).run(backfillFrom);
     } catch (e) { log('results import error: ' + e.message); }
     finally { busy = false; }
   };
