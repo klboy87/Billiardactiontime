@@ -26,30 +26,32 @@
       "contents": [
         [
           "2",
-          "The champion's story and road to the final"
+          "Pia Filler's road to the WPBA title"
         ],
         [
           "3",
-          "Hanoi and Sevilla: two 13-10 finals"
+          "Hanoi: Magpantay's run to the Titan title"
         ],
         [
           "4",
-          "Wigan's £25,000 winner + Jacksonville All Stars"
+          "Sevilla: brother vs. brother final"
         ],
         [
           "5",
-          "Local results: your tournament in print"
+          "Wigan's £25,000 winner + Jacksonville All Stars"
         ],
         [
           "6",
-          "Big events ahead and how to watch"
+          "Local results + tip of the week"
         ],
         [
           "7",
-          "Tip of the week + 10-ball rules corner"
+          "Big events ahead and how to watch"
         ]
       ],
-      "teaser": "Ranked No. 3 on the WPBA list, Filler never lost a match in a 64-player field where the top eight all reached the final eight. The full story is on page 2."
+      "photo": {
+        "name": "Pia Filler"
+      }
     },
     {
       "title": "Champion of the week",
@@ -59,21 +61,26 @@
           "text": "WPBA Dr. Pool/Jacoby/On the Hill Tour Championships · Rothschild, WI · Dec 10-13"
         },
         {
-          "type": "score",
-          "winner": "Pia Filler",
-          "runnerUp": "Chieh-Yu Chou"
+          "type": "winner",
+          "name": "Pia Filler",
+          "line": "def. Chieh-Yu Chou in the final",
+          "facts": [
+            "Undefeated",
+            "64-player field",
+            "Ranked No. 3 (WPBA)"
+          ]
         },
         {
           "type": "para",
-          "text": "The WPBA closed its 2026 season in Wisconsin with a 64-player, double-elimination field, and it played out like a who's who. The eight players left on the winners' side in the quarterfinals were the WPBA's top eight in the rankings, and those same eight finished as the top eight."
+          "text": "The WPBA closed its 2026 season in Wisconsin with a 64-player, double-elimination field. The eight players left on the winners' side in the quarterfinals were the WPBA's top eight, and they finished as the top eight."
         },
         {
           "type": "para",
-          "text": "Pia Filler, the \"Killer Filler,\" came in ranked No. 3 on the WPBA list and never lost a match. She stopped 18-year-old Sofia Mast 8-3 in the winners' side semifinal and then beat No. 1 Krystal Tkach for the hot seat."
+          "text": "Filler, the \"Killer Filler,\" never lost a match. She stopped 18-year-old Sofia Mast 8-3 in the winners' side semifinal and beat No. 1 Krystal Tkach for the hot seat."
         },
         {
           "type": "para",
-          "text": "Chieh-Yu Chou, ranked No. 8, took the long road. She went through the loss side and beat Tkach 8-5 in the semifinal to set up the final. Filler won the last two racks to close it out. Filler and Chou came into the final as No. 1 and No. 2 in the World Pool Association women's rankings."
+          "text": "No. 8 Chieh-Yu Chou took the long road through the loss side, beating Tkach 8-5 to reach the final. Filler won the last two racks to close it out."
         },
         {
           "type": "table",
@@ -107,7 +114,7 @@
         },
         {
           "type": "note",
-          "text": "Upset watch: defending champion Kelly Fisher lost 8-4 to Mast, and Mast beat No. 2 Margarita Fefilova-Styer 8-1. The final score was not published."
+          "text": "Upset watch: defending champion Kelly Fisher lost 8-4 to Mast, and Mast beat No. 2 Margarita Fefilova-Styer 8-1. Final score not published."
         },
         {
           "type": "source",
@@ -119,24 +126,56 @@
       "title": "Around the pro tour",
       "blocks": [
         {
-          "type": "result",
-          "kicker": "99 DavidLoman x CPBA Titan Championship · Hanoi, Vietnam · Dec 10-13",
-          "winner": "Jonas Magpantay",
-          "line": "beat Jerson Cumayas 13-10",
-          "text": "The World Nineball Tour's last stop of 2026 ended with an all-Filipino final at 99 Billiards Club. Magpantay closed it out 13-10 on Sunday, Dec 13. Prize fund: $40,400. It was played about 12 hours ahead of US Eastern time, so American fans watched overnight on WNT TV.",
-          "source": "77billiards, World Nineball Tour"
+          "type": "kicker",
+          "text": "99 DavidLoman x CPBA Titan Championship · Hanoi, Vietnam · Dec 10-13"
         },
         {
-          "type": "result",
-          "kicker": "Mezz Sevilla Open · Seville, Spain · Dec 5-7",
-          "winner": "Kledio Kaci",
-          "line": "beat Eklent Kaci 13-10",
-          "text": "128 players, 9-ball, at X-United Billiard Club. Two Kacis met in the final, and Kledio won it 13-10. Joao Grilo and Jan Van Lierop lost in the semifinals. The winner's share was reported at $10,000 from a listed $58,000 prize fund. It was one of the last ranking events of the World Nineball Tour year.",
-          "source": "Ncue Media, World Nineball Tour schedule"
+          "type": "winner",
+          "name": "Jonas Magpantay",
+          "line": "def. Jerson Cumayas in an all-Filipino final",
+          "facts": [
+            "$16,000 top prize",
+            "Last WNT event of 2026",
+            "From Bansud, Oriental Mindoro"
+          ]
         },
         {
-          "type": "fact",
-          "text": "The World Nineball Tour's last two stops of 2026, Sevilla and Hanoi, were both decided by the same score: 13-10."
+          "type": "para",
+          "text": "The World Nineball Tour closed its 2026 season at 99 Billiards Club with a $40,400 prize fund, and the last match standing was Philippines vs. Philippines. Magpantay's toughest test came in the quarterfinals against fellow Filipino Anton Raga, 10-8. Then he blew through the semifinal, beating Drahcir Mauricio 11-1."
+        },
+        {
+          "type": "table",
+          "title": "Road to the final",
+          "cols": [
+            "Magpantay",
+            "Cumayas"
+          ],
+          "rows": [
+            [
+              "Last 16: 10-7 Marvin Asis",
+              "10-8 Nguyen Hoang Minh Tai"
+            ],
+            [
+              "QF: 10-8 Anton Raga",
+              "10-4 Nguyen Tien Minh"
+            ],
+            [
+              "SF: 11-1 Drahcir Mauricio",
+              "SF: 11-6 Mickey Krause"
+            ],
+            [
+              "Final: won the title",
+              "Final: runner-up ($6,000)"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "text": "Reports differ on the final score: 77billiards has 13-10, AZBilliards has 10-8. Magpantay's 2026 also includes the Universal Open title in Jakarta (June), after the WPA World Cup 10-Ball title in Doha in November 2025."
+        },
+        {
+          "type": "source",
+          "text": "AZBilliards (Dec 15), 77billiards, World Nineball Tour"
         }
       ]
     },
@@ -144,33 +183,91 @@
       "title": "Around the pro tour",
       "blocks": [
         {
-          "type": "result",
-          "kicker": "Ultimate Pool Pro Series Grand Final · Wigan, England · Dec 11-13",
-          "winner": "Phil Harrison",
-          "line": "won the £25,000 top prize",
-          "text": "The blackball / 8-ball season ended at Robin Park Leisure Centre. Harrison took the Grand Final and the biggest check of the weekend; the runner-up got £8,000. Ultimate Pool hasn't posted the final score yet.",
-          "source": "Ultimate Pool"
+          "type": "kicker",
+          "text": "Mezz Sevilla Open · X-United Billiard Club, Seville, Spain · Dec 5-7"
+        },
+        {
+          "type": "winner",
+          "name": "Kledio Kaçi",
+          "line": "def. his brother Eklent Kaçi 13-10",
+          "facts": [
+            "€10,000 top prize",
+            "128-player field",
+            "Albania"
+          ]
+        },
+        {
+          "type": "para",
+          "text": "It came down to family. Albania's Kaçi brothers both fought through a 128-player, 9-ball field, and on Monday night they met for the title. Kledio won it 13-10. Eklent had been perfect on the way in, five matches played and five won before the quarterfinals, and he came to Sevilla after finishing runner-up at the WPA World 10-Ball Championship in September."
+        },
+        {
+          "type": "table",
+          "title": "How the field narrowed",
+          "cols": [
+            "Round",
+            "Who went out"
+          ],
+          "rows": [
+            [
+              "Last 16 (€750)",
+              "Elliot Sanderson, Niklas Dohr, Dean Shields, Ivica Putnik, Nuno Santos, Salvador Garcia, Renzo Sierra Schultze, Kristina Grim"
+            ],
+            [
+              "Quarterfinals (€1,200)",
+              "David Alcaide, Fraser Patrick, Hermann Hoyh, Oliver Szolnoki"
+            ],
+            [
+              "Semifinals (€2,000)",
+              "Joao Grilo, Jan Van Lierop"
+            ],
+            [
+              "Final",
+              "Eklent Kaçi, runner-up (€5,000)"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "text": "Kristina Grim was the only woman left in the last 16 of the men's field. Matches were races to nine, winner breaks; double elimination down to the last 64, then knockout. Kledio's round-by-round scores weren't published."
+        },
+        {
+          "type": "source",
+          "text": "Cue Ball Talk (citing Matchroom Pool and Inside Spin), Dec 7-8; World Nineball Tour"
+        }
+      ]
+    },
+    {
+      "title": "Around the pro tour",
+      "blocks": [
+        {
+          "type": "kicker",
+          "text": "Ultimate Pool Pro Series Grand Final (Events 7 & 8) · Robin Park Leisure Centre, Wigan, England · Dec 11-13"
+        },
+        {
+          "type": "winner",
+          "name": "Phil Harrison",
+          "line": "won the Grand Final and the £25,000 top prize",
+          "facts": [
+            "£25,000",
+            "Double ranking points",
+            "8-ball / blackball"
+          ]
+        },
+        {
+          "type": "para",
+          "text": "The 2026 Ultimate Pool season ended with its biggest weekend: a double-elimination finale worth double money and double ranking points. The payouts: £25,000 to the winner, £8,000 to the runner-up, £4,000 to each losing semifinalist and £2,000 to each quarterfinalist. Harrison's run and the final score haven't been published yet; we'll print them when they are."
+        },
+        {
+          "type": "source",
+          "text": "Ultimate Pool (Dec 14), Cue Ball Talk event preview"
         },
         {
           "type": "h",
           "text": "Happening now: Jacksonville All Stars"
         },
         {
-          "type": "kicker",
-          "text": "Predator Pro Billiard Series All Stars · Hyatt Regency Jacksonville Riverfront, FL · Dec 15-20"
-        },
-        {
           "type": "para",
-          "text": "The first Pro Billiard Series All Stars is an invitation-style finale: the top 12 men and top 12 women in the world rankings plus four wildcards each, 32 players in all. Five titles are up for grabs: men's, women's, men's doubles, women's doubles and mixed doubles. Two MVP awards go to the best win-loss records."
-        },
-        {
-          "type": "list",
-          "items": [
-            "<b>Men confirmed:</b> Joshua Filler, Albin Ouschan, Shane Van Boening, Jayson Shaw, Wojciech Szewczyk, Billy Thorpe",
-            "<b>Women confirmed:</b> Pia Filler, Jasmin Ouschan, Kelly Fisher, Margarita Fefilova, Savannah Easton, Sofia Mast",
-            "<b>Late change:</b> Fedor Gorst withdrew injured; Billy Thorpe took his spot",
-            "<b>Watch free:</b> all four tables live on Pro Billiard TV (YouTube)"
-          ]
+          "text": "The first Pro Billiard Series All Stars (Dec 15-20, Hyatt Regency Jacksonville Riverfront) brings the top 12 men and women in the world plus four wildcards each, 32 players chasing five titles: men's and women's singles, men's and women's doubles, and mixed doubles. Joshua and Pia Filler, Shane Van Boening, Kelly Fisher and Sofia Mast are in. Watch free on Pro Billiard TV (YouTube)."
         },
         {
           "type": "next",
@@ -179,52 +276,12 @@
       ]
     },
     {
-      "type": "local"
+      "type": "local",
+      "tip": true
     },
     {
       "type": "events",
-      "count": 6
-    },
-    {
-      "title": "Learn the game",
-      "blocks": [
-        {
-          "type": "tip"
-        },
-        {
-          "type": "h",
-          "text": "Rules corner: 10-ball"
-        },
-        {
-          "type": "para",
-          "text": "10-ball is the call-shot game many pros call the truest test. Hit the lowest-numbered ball first and legally pocket the 10 last to win the rack."
-        },
-        {
-          "type": "list",
-          "items": [
-            "<b>Call every shot</b> except the break: the ball and the pocket. Rails and kisses don't matter.",
-            "<b>10 on the break?</b> It's not a win. It gets spotted and you keep shooting.",
-            "<b>Wrong ball in?</b> If you pocket a ball you didn't call (no foul), your opponent picks who shoots next.",
-            "<b>Push out</b> is allowed on the shot right after the break.",
-            "<b>Three fouls in a row</b> loses the rack. The ref warns you at two."
-          ]
-        },
-        {
-          "type": "source",
-          "text": "World Pool-Billiards Association rules. Full guide: billiardactiontime.com/blog"
-        },
-        {
-          "type": "drill",
-          "title": "The stop-shot ladder",
-          "steps": [
-            "Put the object ball one diamond from a corner pocket and the cue ball straight behind it, one diamond back.",
-            "Shoot it in with a stop shot: the cue ball should stop dead where the object ball was.",
-            "Make it 3 times in a row, then move the cue ball back one more diamond and repeat.",
-            "Miss or let the cue ball roll, and you drop back one step."
-          ],
-          "goal": "Goal: reach the far end of the table. It trains a straight stroke and a hit just below center."
-        }
-      ]
+      "count": 5
     },
     {
       "type": "back"

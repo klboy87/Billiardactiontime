@@ -88,7 +88,7 @@ p.para { font:400 9.6pt/1.45 var(--body); margin-bottom:.06in }
 table { width:100%; border-collapse:collapse; margin:.06in 0 .06in; font:500 8.8pt/1.3 var(--body) }
 caption { text-align:left; font:800 12pt/1 var(--display); text-transform:uppercase; letter-spacing:.04em; padding-bottom:.04in }
 th { text-align:left; font:700 8pt/1.2 var(--body); color:#fff; background:var(--green); padding:.035in .05in }
-td { padding:.05in .05in; border-bottom:1px solid var(--line) } tr:nth-child(even) td { background:#f4f7fb }
+td { padding:.04in .05in; border-bottom:1px solid var(--line) } tr:nth-child(even) td { background:#f4f7fb }
 .stats { display:flex; gap:.06in; margin:.04in 0 .06in }
 .stats div { flex:1; border:1.5px solid var(--ink); border-radius:3px; padding:.08in .04in; text-align:center }
 .stats b { display:block; font:800 28pt/1 var(--display); color:var(--green) }
@@ -103,6 +103,20 @@ ul.list { list-style:none; margin:.03in 0 .05in } ul.list li { font:400 9pt/1.4 
 ul.list li::before { content:''; position:absolute; left:0; top:.065in; width:.05in; height:.05in; border-radius:50%; background:var(--green) }
 .next { font:700 9pt/1.3 var(--body); margin-top:.05in; background:var(--navy); color:var(--gold); padding:.05in .08in; border-radius:3px }
 .tip { background:var(--cream); border-left:3px solid var(--gold); padding:.08in .1in; border-radius:2px }
+.win { display:flex; gap:.12in; align-items:stretch; margin:.03in 0 .09in }
+.frame { width:1.25in; height:1.5in; flex:none; border-radius:4px; overflow:hidden; position:relative; background:var(--navy); margin:0 }
+.frame img { width:100%; height:100%; object-fit:cover; display:block }
+.frame figcaption { position:absolute; left:0; right:0; bottom:0; font:500 5.6pt/1.2 var(--body); color:#fff; background:rgba(0,0,0,.55); padding:.02in .04in }
+.frame.card { border:2px solid var(--gold); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:.06in;
+  background:radial-gradient(circle at 50% 35%, #1c3b63 0%, var(--navy) 70%) }
+.frame.card .tro { font-size:30pt; line-height:1 } .frame.card .ch { font:700 6.8pt/1 var(--body); color:var(--gold); letter-spacing:.14em; text-transform:uppercase; margin-top:.06in }
+.frame.card .nm { font:800 12.5pt/1 var(--display); color:#fff; text-transform:uppercase; margin-top:.04in }
+.wt { flex:1; display:flex; flex-direction:column; justify-content:center; border-top:3px solid var(--gold); border-bottom:1px solid var(--line); padding:.04in 0 }
+.wl { font:700 7pt/1 var(--body); color:var(--green); letter-spacing:.12em; text-transform:uppercase }
+.wn { font:800 22pt/.95 var(--display); text-transform:uppercase; margin:.03in 0 }
+.wd { font:600 9pt/1.3 var(--body) }
+.wt ul { list-style:none; display:flex; flex-wrap:wrap; gap:.04in; margin-top:.06in } .wt li { font:700 7pt/1 var(--body); background:var(--cream); border:1px solid #e6d9b3; border-radius:20px; padding:.035in .07in }
+.cvtop { display:flex; gap:.12in; align-items:flex-start } .cvtop .frame { width:1.3in; height:1.6in }
 .drill { border:1.5px solid var(--ink); border-radius:3px; padding:.08in .1in; margin-top:.1in }
 .drill .tl, .tip .tl { font:700 7pt/1 var(--body); color:var(--green); text-transform:uppercase; letter-spacing:.06em }
 .drill b { display:block; font:800 15pt/1.05 var(--display); text-transform:uppercase; margin:.03in 0 .04in }
@@ -146,6 +160,28 @@ def qr_svg(url):
     img = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=1)
     buf = io.BytesIO(); img.save(buf)
     return 'data:image/svg+xml;base64,' + base64.b64encode(buf.getvalue()).decode()
+
+
+PHOTO_DIR = os.environ.get('WEEKLY_RACK_PHOTOS') or os.path.join(ROOT, 'content/weekly-rack/photos')
+
+
+def slug(name):
+    import unicodedata
+    n = unicodedata.normalize('NFKD', name).encode('ascii', 'ignore').decode().lower()
+    return '-'.join(''.join(c if c.isalnum() else ' ' for c in n).split())
+
+
+def frame(name, cls='frame'):
+    """Winner photo from content/weekly-rack/photos/<slug>.jpg|png (credit in <slug>.txt). Only use photos
+    we have permission to print. Without one, a designed champion card stands in."""
+    for ext, mime in (('jpg', 'jpeg'), ('jpeg', 'jpeg'), ('png', 'png'), ('webp', 'webp')):
+        f = os.path.join(PHOTO_DIR, f'{slug(name)}.{ext}')
+        if os.path.exists(f):
+            uri = f'data:image/{mime};base64,' + base64.b64encode(open(f, 'rb').read()).decode()
+            cf = os.path.join(PHOTO_DIR, f'{slug(name)}.txt')
+            credit = open(cf).read().strip() if os.path.exists(cf) else ''
+            return f'<figure class="{cls}"><img src="{uri}" alt="{esc(name)}">' + (f'<figcaption>Photo: {esc(credit)}</figcaption>' if credit else '') + '</figure>'
+    return f'<figure class="{cls} card"><div class="tro">🏆</div><div class="ch">Champion</div><div class="nm">{esc(name)}</div></figure>'
 
 
 def when(e):
@@ -208,6 +244,9 @@ def main():
         if t == 'drill':
             return (f'<div class="drill"><div class="tl">Practice drill</div><b>{esc(b["title"])}</b><ol>' + ''.join(f'<li>{esc(x)}</li>' for x in b['steps']) + f'</ol><p>{esc(b.get("goal"))}</p></div>')
         if t == 'fact': return f'<div class="fact"><b>Did you know?</b> {esc(b["text"])}</div>'
+        if t == 'winner':
+            facts = ''.join(f'<li>{esc(x)}</li>' for x in b.get('facts', []))
+            return f'<div class="win">{frame(b["name"])}<div class="wt"><div class="wl">Champion</div><div class="wn">{esc(b["name"])}</div><div class="wd">{esc(b["line"])}</div><ul>{facts}</ul></div></div>'
         if t == 'tip': return f'<div class="tip"><div class="tl">Tip of the week</div><b>{esc(tip[0])}</b><p>{esc(tip[1])}</p></div>'
         raise SystemExit(f'unknown block type {t}')
 
@@ -224,7 +263,7 @@ def main():
             toc = ''.join(f'<li><b>{esc(n)}</b>{esc(x)}</li>' for n, x in pg.get('contents', []))
             pages.append(f'''<section class="page cover"><div class="mast"><div class="in"><div class="brand"><div class="ball"><i>8</i></div>Billiard Action Time</div>
 <h1>The Weekly <span>Rack</span></h1><div class="issue">Issue {iss['issue']} · {esc(iss['covers'])}</div></div></div><div class="stripe"></div>
-<div class="safe"><div class="kick">{esc(pg['kicker'])}</div><h3>{esc(pg['headline'])}</h3>
+<div class="safe"><div class="kick">{esc(pg['kicker'])}</div><div class="cvtop"><h3 style="flex:1">{esc(pg['headline'])}</h3>{frame(pg['photo']['name']) if pg.get('photo') else ''}</div>
 <div class="score"><span class="w">🏆 {esc(pg['winner'])}</span><span class="d">def.</span><span class="l">{esc(pg['runnerUp'])}</span></div>
 <div class="stats">{stats}</div>{f'<p class="para" style="margin-top:.04in">{esc(pg["teaser"])}</p>' if pg.get('teaser') else ''}<h2>Inside this issue</h2><ul class="toc">{toc}</ul></div>
 <div class="folio"><span>{SITE}</span><b>{no}</b></div></section>''')
@@ -234,6 +273,7 @@ def main():
             body = (rows + ask + '''<p class="para" style="margin-top:.1in">Every week this page goes to pool players across the area. Room owners and tournament directors: sending results is free, and it's the easiest way to show players your events are worth the trip.</p><h2>What to send us</h2><ul class="list">
 <li><b>Tournament name</b>, room, city and date</li><li><b>Game</b> (8-ball, 9-ball, 10-ball…) and how many played</li>
 <li><b>1st, 2nd and 3rd</b> place names and payouts</li><li><b>A photo</b> of the winners, if you have one</li></ul>'''
+                    + (block({'type': 'tip'}) if pg.get('tip') else '')
                     + f'''<div class="qrrow"><img src="{qr_results}" alt=""><div><b>Send results in one minute</b><p>Scan the code or go to the Tournament Results page. We check every result before it runs.</p><div class="u">{SITE}/tournament-results</div></div></div>''')
             pages.append(inside('Local results', body, no))
         elif t == 'events':
