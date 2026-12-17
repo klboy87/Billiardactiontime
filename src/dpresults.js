@@ -135,13 +135,14 @@ export function startResultsImport(db, { log = () => {}, backfillFrom = process.
     } catch (e) { log('results import error: ' + e.message); }
     finally { busy = false; }
   };
-  // Once at start, then once a day at 5:30 AM Detroit time, before the morning email goes out (6:39 AM).
+  // Once at start, then once a day at 3:00 AM Detroit time, before the nightly update saves the email copy (~3:45 AM)
+  // and the morning email goes out (6:39 AM).
   setTimeout(run, 30_000).unref?.();
   let lastDay = null;
   setInterval(() => {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Detroit', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
     const today = `${p.year}-${p.month}-${p.day}`, mins = Number(p.hour) * 60 + Number(p.minute);
-    if (mins >= 5 * 60 + 30 && lastDay !== today) { lastDay = today; run(); }
+    if (mins >= 3 * 60 && lastDay !== today) { lastDay = today; run(); }
   }, 10 * 60_000).unref?.();
   return run;
 }
