@@ -337,6 +337,13 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       return send(req, res, 204, '');
     }
     // Upcoming tournaments in the visitor's own state (from their location), for the "near you" boxes.
+    // This week's results for the home page box and the daily email; uses the visitor's state when we know it.
+    if (m === 'GET' && p === '/api/results-week') {
+      let st = normalizeState(url.searchParams.get('state') || '');
+      if (!st && url.searchParams.get('near') && geo) { const loc = geo.locate(clientIp(req)); if (loc && loc.country === 'US' && !loc.hosting) st = Object.keys(STATE_NAMES).find(c => STATE_NAMES[c] === loc.region) || ''; }
+      const w = TR.weekSummary(db, { state: st });
+      return json(req, res, 200, { ...w, stateName: st ? STATE_NAMES[st] : null }, { 'Cache-Control': st && url.searchParams.get('near') ? 'private, no-store' : 'public, max-age=600' });
+    }
     if (m === 'GET' && p === '/api/near-me') {
       const loc = geo ? geo.locate(clientIp(req)) : null;
       const st = loc && loc.country === 'US' && !loc.hosting ? Object.keys(STATE_NAMES).find(c => STATE_NAMES[c] === loc.region) : null;

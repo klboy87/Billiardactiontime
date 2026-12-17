@@ -139,3 +139,20 @@ export function listRecent(db, { state, limit = 3 } = {}) {
   const st = normalizeState(state);
   return own.concat(listImported(db, { state: st || undefined, limit })).sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit);
 }
+
+// This week's results at a glance (home page box and the daily email): how many results in the last 7 days,
+// from how many states, and the biggest fields. With a state, also that state's count and biggest results.
+export function weekSummary(db, { state } = {}) {
+  const st = normalizeState(state) || '';
+  const today = new Date().toISOString().slice(0, 10);
+  const from = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+  const own = db.prepare(`SELECT ${COLS} FROM tournament_results WHERE status='approved' AND date>=? AND date<=?`).all(from, today).map(r => ({ ...publicRow(r), source: 'site' }));
+  const imp = db.prepare(`SELECT * FROM imported_results WHERE hidden=0 AND date>=? AND date<=?`).all(from, today)
+    .map(r => ({ id: 'dp' + r.source_id, name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game, players: r.players, places: JSON.parse(r.places || '[]') }));
+  const all = own.concat(imp);
+  const big = rows => rows.slice().sort((a, b) => (b.players || 0) - (a.players || 0) || b.date.localeCompare(a.date)).slice(0, 3)
+    .map(r => ({ name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game, players: r.players, winner: r.places.filter(p => p.place === 1).map(p => p.name).join(' & ') }));
+  const mine = st ? all.filter(r => r.state === st) : [];
+  return { from, to: today, count: all.length, states: new Set(all.map(r => r.state)).size, top: big(all),
+    state: st || null, stateCount: mine.length, stateTop: big(mine) };
+}

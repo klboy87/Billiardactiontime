@@ -193,6 +193,21 @@
 
   // The email sign-up pop-up lives in /email-popup.js and runs on every page.
 
+  // Home page: this week's results box (visitor's state when we know it).
+  async function fillResultsBox() {
+    const box = document.querySelector('.rs-home'); if (!box) return;
+    let w; try { w = await api('/api/results-week?near=1'); } catch { return; }
+    const st = w.state && w.stateCount ? w.state : null;
+    const fmtN = n => Number(n || 0).toLocaleString();
+    box.querySelector('[data-rs-title]').textContent = st ? `This week's results in ${w.stateName}` : "This week's tournament results";
+    box.querySelector('[data-rs-sub]').innerHTML = st
+      ? `<b>${fmtN(w.stateCount)}</b> tournament results in ${esc(w.stateName)} in the last 7 days, and <b>${fmtN(w.count)}</b> across ${fmtN(w.states)} states. See who won, the payouts and the full brackets.`
+      : `<b>${fmtN(w.count)}</b> tournament results from ${fmtN(w.states)} states in the last 7 days. Pick your state and see who won, the payouts and the full brackets.`;
+    const top = st ? w.stateTop : w.top;
+    box.querySelector('[data-rs-list]').innerHTML = top.map(r => `<li>🥇 <b>${esc(r.winner)}</b> won <b>${esc(r.name)}</b><span>${esc(r.venue)}, ${esc(r.city)}, ${esc(r.state)} · ${esc(fmtDate(r.date))}${r.players ? ' · ' + r.players + (/&| and |\//.test(r.winner || '') ? ' teams' : ' players') : ''}</span></li>`).join('');
+    const go = box.querySelector('[data-rs-go]');
+    if (st) { go.href = '/tournament-results?state=' + encodeURIComponent(st); go.textContent = `See ${w.stateName} results →`; }
+  }
   routes['/'] = async () => {
     app.innerHTML = `${Date.now() < Date.UTC(2026, 10, 27, 18) ? '<p class="card mosconi-pick-card" style="margin:12px 0;padding:10px 14px;border:2px solid #1f4fa3;font-weight:700"><a href="/mosconi-cup-2026#pick-the-winner">🏆 Pick the Mosconi Cup winner: Europe or USA? →</a></p>' : ''}
       <section class="sl-home" aria-labelledby="slHomeTitle">
@@ -210,14 +225,12 @@
           <p class="sub-msg" data-sl-share-msg aria-live="polite"></p>
         </div>
       </section>
-      <section class="wr-home" aria-labelledby="wrHomeTitle">
-        <div class="wr-paper" aria-hidden="true"><b>THE WEEKLY <span>RACK</span></b><i>5×7 · printed · mailed weekly</i></div>
-        <div class="wr-txt">
-          <p class="sl-kicker">📬 Coming soon · Printed weekly newsletter</p>
-          <h2 id="wrHomeTitle">Pool rooms &amp; tournament directors: get in The Weekly Rack</h2>
-          <p>We're starting <b>The Weekly Rack</b>, a printed 5×7 newsletter mailed every week with tournament results: who won, the big finals and local champions. We're looking for <b>pool rooms, bars, leagues and businesses</b> to be part of it. Have a big tournament coming up, or results to share? We want to announce it.</p>
-          <p><a class="btn btn-gold" data-wr-email href="mailto:Billiardactiontime@gmail.com?subject=The%20Weekly%20Rack%3A%20I'd%20like%20to%20join&amp;body=Business%20or%20room%20name%3A%0ACity%20and%20state%3A%0ATournament(s)%20to%20announce%20(name%2C%20date%2C%20entry%2C%20added%20money)%3A%0ABest%20way%20to%20reach%20you%3A%0A">✉️ Email us to join</a> <span class="wr-addr">Billiardactiontime@gmail.com</span></p>
-        </div>
+      <section class="rs-home" aria-labelledby="rsHomeTitle">
+        <p class="sl-kicker">🏆 New · Updated every day</p>
+        <h2 id="rsHomeTitle" data-rs-title>This week's tournament results</h2>
+        <p data-rs-sub>See who won the pool tournaments in your state this week: winners, payouts and full brackets.</p>
+        <ul class="rs-list" data-rs-list></ul>
+        <p class="rs-actions"><a class="btn btn-gold" data-rs-go href="/tournament-results">See this week's results →</a> <a class="rs-all" href="/tournament-results">All states</a></p>
       </section>
       <section class="hero">
         <div class="hero-in">
@@ -230,6 +243,15 @@
           <p class="eg">Example: 9-Ball Battle Creek</p>
           <div class="totalstat" id="totalStat"><span class="ic">🎱</span> <span id="totalStatText">Loading tournament count…</span></div>
           <p style="margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center">${new Date() < new Date('2026-12-01T08:00:00Z') ? '<a class="btn btn-gold" href="/mosconi-cup-2026">🏆 Mosconi Cup Nov 27–30: Teams &amp; How to Watch</a>' : ''}<a class="btn btn-gold" href="/tonight/" id="tonightBtn">🌙 Tournaments Tonight</a><a class="btn btn-gold" href="/this-weekend/">🔥 This Weekend →</a></p>
+        </div>
+      </section>
+      <section class="wr-home" aria-labelledby="wrHomeTitle">
+        <div class="wr-paper" aria-hidden="true"><b>THE WEEKLY <span>RACK</span></b><i>5×7 · printed · mailed weekly</i></div>
+        <div class="wr-txt">
+          <p class="sl-kicker">📬 Coming soon · Printed weekly newsletter</p>
+          <h2 id="wrHomeTitle">Pool rooms &amp; tournament directors: get in The Weekly Rack</h2>
+          <p>We're starting <b>The Weekly Rack</b>, a printed 5×7 newsletter mailed every week with tournament results: who won, the big finals and local champions. We're looking for <b>pool rooms, bars, leagues and businesses</b> to be part of it. Have a big tournament coming up, or results to share? We want to announce it.</p>
+          <p><a class="btn btn-gold" data-wr-email href="mailto:Billiardactiontime@gmail.com?subject=The%20Weekly%20Rack%3A%20I'd%20like%20to%20join&amp;body=Business%20or%20room%20name%3A%0ACity%20and%20state%3A%0ATournament(s)%20to%20announce%20(name%2C%20date%2C%20entry%2C%20added%20money)%3A%0ABest%20way%20to%20reach%20you%3A%0A">✉️ Email us to join</a> <span class="wr-addr">Billiardactiontime@gmail.com</span></p>
         </div>
       </section>
       <section data-near-me hidden></section>
@@ -300,6 +322,8 @@
       e.preventDefault();
       location.hash = '#/search?' + qs({ q: document.getElementById('homeQuery').value.trim() });
     });
+
+    fillResultsBox();
 
     // Tonight's count on the hero button (local date)
     (async () => {

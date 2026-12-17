@@ -776,3 +776,12 @@ table.t tr.noline td{border-bottom:0}
 .tr-month span{font-weight:600;color:var(--muted);margin-left:4px;font-size:12px}
 .tr-month.on{background:var(--navy3);border-color:var(--navy3);color:#fff}.tr-month.on span{color:var(--gold)}
 .tr-day{font-size:17px;margin:18px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--line)}
+
+/* Home: this week's results box */
+.rs-home{margin:12px 0 4px;padding:16px 18px;border-radius:16px;background:linear-gradient(135deg,#10263f 0%,#173556 100%);color:#fff;border:2px solid var(--gold)}
+.rs-home h2{color:#fff;margin:0 0 6px;font-size:clamp(22px,3.4vw,30px);line-height:1.1}
+.rs-home p{color:#d9e4ee;margin:0 0 10px}.rs-home p b{color:var(--gold)}
+.rs-list{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}
+.rs-list li{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px 10px;color:#fff;line-height:1.35}
+.rs-list li span{display:block;color:#b9c9dc;font-size:13px;margin-top:2px}
+.rs-actions{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.rs-all{color:var(--gold)!important;font-weight:700}
