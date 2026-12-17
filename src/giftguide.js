@@ -1,10 +1,10 @@
 // Holiday gift guide (/holiday-gift-guide-pool-players). Approved by the owner Nov 30, 2026 ("Yes approved to post");
 // published Dec 7, 2026 without hand-typed prices (owner choice: Amazon Associates rules don't allow static prices).
-// Every Amazon link: new tab, rel="sponsored nofollow noopener", tag=billiardactweb-20. No nav or home links.
+// Every Amazon link: new tab, rel="sponsored nofollow noopener", tag=billiardact0e-20 (the site's Amazon Associates tag). No nav or home links.
 import { layout } from './seo.js';
 
 export const GIFT_GUIDE_PATH = '/holiday-gift-guide-pool-players';
-const TAG = 'billiardactweb-20';
+const TAG = 'billiardact0e-20';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const amz = (asin, text) => `<a href="https://www.amazon.com/dp/${asin}?tag=${TAG}" target="_blank" rel="sponsored nofollow noopener">${esc(text)}</a>`;
 
