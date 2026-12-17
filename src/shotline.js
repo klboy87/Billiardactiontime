@@ -12,7 +12,13 @@ import { fileURLToPath } from 'node:url';
 export const PREFIX = '/admin/shotline';
 const COOKIE = 'bat_shotline';
 const MAX_AGE = 30 * 24 * 60 * 60;
-const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'shotline', 'dist');
+const ADMIN_DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'shotline', 'dist');
+
+// The same app, open to everyone at its own page. Built from the same source into shotline/dist-public
+// (vite --mode public). It is not announced: no sitemap entry, noindex, and the only link is in the footer.
+// The /shot-line invite page and its sign-up form stay as they are.
+export const PUBLIC_PREFIX = '/shot-line/app';
+const PUBLIC_DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'shotline', 'dist-public');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -56,6 +62,10 @@ export function isShotlinePath(pathname) {
   return pathname === PREFIX || pathname.startsWith(PREFIX + '/');
 }
 
+export function isPublicPath(pathname) {
+  return pathname === PUBLIC_PREFIX || pathname.startsWith(PUBLIC_PREFIX + '/');
+}
+
 export function contentType(file) {
   return TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
 }
@@ -68,6 +78,19 @@ export function privateHeaders() {
     'Referrer-Policy': 'no-referrer',
     'Vary': 'Cookie, Authorization',
     'X-Robots-Tag': 'noindex, nofollow',
+  };
+}
+
+// Public copy: no cookie, nothing private. Hashed build files never change, so they cache for a year;
+// the page, manifest and service worker are rechecked so an update reaches phones right away.
+export function publicHeaders(file) {
+  const hashed = file.includes(path.sep + 'assets' + path.sep);
+  return {
+    'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
+    'Content-Security-Policy': CSP,
+    'Permissions-Policy': 'camera=(self)',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'X-Robots-Tag': 'noindex',
   };
 }
 
@@ -137,8 +160,11 @@ export function clearCookie({ secure = false } = {}) {
 }
 
 // Absolute path of a built file, or null when the URL escapes the build folder.
+// Admin URLs read shotline/dist; public URLs (/shot-line/app/...) read shotline/dist-public.
 export function resolveFile(pathname) {
-  let rel = pathname.slice(PREFIX.length).replace(/^\/+/, '');
+  const pub = isPublicPath(pathname);
+  const DIST = pub ? PUBLIC_DIST : ADMIN_DIST;
+  let rel = pathname.slice((pub ? PUBLIC_PREFIX : PREFIX).length).replace(/^\/+/, '');
   try { rel = decodeURIComponent(rel); } catch { return null; }
   if (rel.includes('\0')) return null;
   if (rel === '' || rel.endsWith('/')) rel += 'index.html';

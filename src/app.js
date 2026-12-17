@@ -722,6 +722,16 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       return json(req, res, 404, { error: 'Not found' });
     }
 
+    // Shot Line, open to everyone at its own page (not announced; only linked from the footer).
+    if (SL.isPublicPath(p)) {
+      if (m !== 'GET' && m !== 'HEAD') return json(req, res, 404, { error: 'Not found' });
+      if (p === SL.PUBLIC_PREFIX) { res.writeHead(301, { Location: SL.PUBLIC_PREFIX + '/' + url.search, 'Cache-Control': 'public, max-age=86400' }); return res.end(); }
+      const file = SL.resolveFile(p);
+      if (!file) return json(req, res, 404, { error: 'Not found' });
+      if (p === SL.PUBLIC_PREFIX + '/' || p === SL.PUBLIC_PREFIX + '/index.html') trackVisit(req, 'shot-line-app');
+      return send(req, res, 200, fs.readFileSync(file), { 'Content-Type': SL.contentType(file), ...SL.publicHeaders(file) });
+    }
+
     // Clears the tool session. Does not require the bearer: it only drops a cookie, it does not grant access.
     if (m === 'POST' && p === '/api/admin/logout') {
       try { SL.endSession(db); } catch { /* still tell the browser to drop the cookie */ }
