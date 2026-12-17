@@ -177,7 +177,11 @@ def frame(name, cls='frame'):
     for ext, mime in (('jpg', 'jpeg'), ('jpeg', 'jpeg'), ('png', 'png'), ('webp', 'webp')):
         f = os.path.join(PHOTO_DIR, f'{slug(name)}.{ext}')
         if os.path.exists(f):
-            uri = f'data:image/{mime};base64,' + base64.b64encode(open(f, 'rb').read()).decode()
+            # Winner photos print in black and white, with a little extra contrast for paper.
+            from PIL import Image, ImageOps
+            im = ImageOps.autocontrast(ImageOps.grayscale(Image.open(f)), cutoff=1)
+            buf = io.BytesIO(); im.save(buf, 'JPEG', quality=90)
+            uri = 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode()
             cf = os.path.join(PHOTO_DIR, f'{slug(name)}.txt')
             credit = open(cf).read().strip() if os.path.exists(cf) else ''
             return f'<figure class="{cls}"><img src="{uri}" alt="{esc(name)}">' + (f'<figcaption>Photo: {esc(credit)}</figcaption>' if credit else '') + '</figure>'
