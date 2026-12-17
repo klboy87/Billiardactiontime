@@ -1,4 +1,5 @@
 // Blog / news section (/blog/). One JSON file per post in content/blog/ -- see AUTOMATION.md.
+import { linkAmazonWords, DISCLOSURE } from './amazonlinks.js';
 // Shape: { "slug", "title", "date": "YYYY-MM-DD", "description", "body": "<p>html</p>",
 //          "sources": [{"title","url"}] or ["https://..."], "image": "https://..." (optional),
 //          "youtubeId": "11-char ID from OUR channel only" (optional), "youtubeTitle", "youtubeCredit" (optional) }
@@ -171,10 +172,11 @@ export function blogPostPage(cfg, slug) {
     ? `<section class="yt-inline" style="margin:18px 0"><h3 style="margin:0 0 4px">${esc(p.youtubeTitle)}</h3>${youtubeEmbedHtml(p.youtubeId, p.youtubeTitle, p.youtubeCredit)}<p style="margin:4px 0 0"><a href="${YOUTUBE_OUT}" target="_blank" rel="noopener"><b>See all videos →</b></a></p></section>`
     : youtubeEmbedHtml(p.youtubeId, p.youtubeTitle, p.youtubeCredit);
   const src = p.sources.length ? `<h2>Sources</h2><ul>${p.sources.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener nofollow">${esc(s.title)}</a></li>`).join('')}</ul>` : '';
+  const amz = linkAmazonWords(p.body, cfg.amazonTag);   // Amazon word links (src/amazonlinks.js)
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> <span>/</span> <a href="/blog/">Blog</a> <span>/</span> <span>${esc(p.title)}</span></nav>
   <article class="card guide"><h1>${esc(p.title)}</h1>
   <p class="guide-meta"><span>${niceDate(p.date)}</span><span>By Billiard Action Time</span></p>
-  ${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.title)}" style="max-width:100%;border-radius:8px;margin:0 0 14px">` : ''}${topNoteHtml(p.slug)}${inlineVideosHtml(inline ? p.body.replace(VIDEO_MARK, () => video) : p.body.replace(VIDEO_MARK, ''))}${p.slug === 'mosconi-cup-2026-teams-usa-vs-europe-lineups' ? mosconiPickCardHtml() : ''}${inline ? '' : video}${relatedHtml(p.slug)}${FUNNEL}${src}${youtubeShortsHtml()}${youtubeCtaHtml()}${shareStrip(cfg, `/blog/${p.slug}`, p.title, p.title)}</article>
+  ${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.title)}" style="max-width:100%;border-radius:8px;margin:0 0 14px">` : ''}${topNoteHtml(p.slug)}${inlineVideosHtml(inline ? amz.html.replace(VIDEO_MARK, () => video) : amz.html.replace(VIDEO_MARK, ''))}${amz.added ? DISCLOSURE : ''}${p.slug === 'mosconi-cup-2026-teams-usa-vs-europe-lineups' ? mosconiPickCardHtml() : ''}${inline ? '' : video}${relatedHtml(p.slug)}${FUNNEL}${src}${youtubeShortsHtml()}${youtubeCtaHtml()}${shareStrip(cfg, `/blog/${p.slug}`, p.title, p.title)}</article>
   ${others.length ? `<section class="sec seo-sec"><h2>More from the blog</h2><div class="guide-next">${others.map(x => `<a href="/blog/${x.slug}"><small>${niceDate(x.date)}</small><b>${esc(x.title)}</b></a>`).join('')}</div><p style="margin-top:12px"><a href="/blog/">All posts →</a></p></section>` : ''}`;
   const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title, description: p.description, url, datePublished: p.date, dateModified: p.date, ...(p.image ? { image: p.image } : {}),
     publisher: { '@type': 'Organization', name: 'Billiard Action Time', logo: { '@type': 'ImageObject', url: cfg.publicUrl + '/icons/icon-512.png' } }, author: { '@type': 'Organization', name: 'Billiard Action Time' } };
