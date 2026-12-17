@@ -159,7 +159,9 @@
     "pool-stance-posture-stretches",
     "bar-pool-etiquette",
     "how-to-film-your-pool-stroke",
-    "tournament-formats"
+    "tournament-formats",
+    "dead-combination",
+    "start-a-weekly-pool-tournament"
   ],
   "log": [
     {
@@ -356,6 +358,13 @@
       "picks": [
         "how-to-film-your-pool-stroke",
         "tournament-formats"
+      ]
+    },
+    {
+      "date": "2026-12-17",
+      "picks": [
+        "dead-combination",
+        "start-a-weekly-pool-tournament"
       ]
     }
   ]
