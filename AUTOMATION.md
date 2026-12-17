@@ -47,6 +47,10 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 ## Thanksgiving weekend page (Nov 2026)
 - `/tournaments/thanksgiving-weekend` (built by `thanksgivingPage` in `src/seo.js`) lists events dated Nov 26-29 grouped by state. Linked from home and /tonight Nov 23-29 only; in the sitemap until Nov 29; noindex afterwards. Nothing to update by hand.
 
+## FindTourneys source links
+- Every `ft-*` listing carries `source_url` (its own `https://www.findtourneys.com/tournament.php?id=...` page, or their home page if unknown) and its tournament page shows a clickable "Source: FindTourneys" link. Keep these links.
+- `scripts/nightly-feed.py` sets them for new listings and upgrades home-page links to event links when tonight's download has the event. Nothing to do by hand.
+
 ## Activity log
 - File: `automation/activity-log.jsonl` — one JSON object per line, append only:
 ```json

@@ -229,6 +229,7 @@ export function openDb(file) {
     'ALTER TABLE match_posts ADD COLUMN prev_status TEXT',                       // Match Finder archive
     'ALTER TABLE match_posts ADD COLUMN archived_by TEXT', 'ALTER TABLE match_posts ADD COLUMN archived_at TEXT',
     'ALTER TABLE match_comments ADD COLUMN contact TEXT',
+    'ALTER TABLE tournaments ADD COLUMN source_url TEXT',            // the listing's own page on the site it came from
     'ALTER TABLE stakes ADD COLUMN money_match_id INTEGER',          // Staking Board post linked to a money match
     'ALTER TABLE subscribers ADD COLUMN campaign TEXT']) {            // utm_campaign the subscriber arrived with that day
     try { db.exec(sql); } catch { /* already there */ }
@@ -277,14 +278,15 @@ export function upsertVenue(db, v) {
 }
 
 const FIELDS = ['name', 'date', 'time', 'game', 'gameRaw', 'entry', 'added', 'race', 'format', 'playerLimit', 'level', 'tableSize',
-  'directorName', 'directorPhone', 'directorEmail', 'registrationUrl', 'website', 'notes', 'flyerUrl'];
+  'directorName', 'directorPhone', 'directorEmail', 'registrationUrl', 'website', 'notes', 'flyerUrl', 'sourceUrl'];
 const COLS = { gameRaw: 'game_raw', playerLimit: 'player_limit', tableSize: 'table_size', directorName: 'director_name',
-  directorPhone: 'director_phone', directorEmail: 'director_email', registrationUrl: 'registration_url', flyerUrl: 'flyer_url' };
+  directorPhone: 'director_phone', directorEmail: 'director_email', registrationUrl: 'registration_url', flyerUrl: 'flyer_url', sourceUrl: 'source_url' };
 const col = f => COLS[f] || f;
 
 export function contentHash(t, venueId) {
-  const o = FIELDS.map(f => t[f] ?? null);
+  const o = FIELDS.filter(f => f !== 'sourceUrl').map(f => t[f] ?? null);
   o.push(venueId);
+  if (t.sourceUrl) o.push(t.sourceUrl);   // only when set, so listings without one keep their old hash
   return crypto.createHash('sha1').update(JSON.stringify(o)).digest('hex');
 }
 
@@ -339,7 +341,7 @@ export function shape(r) {
     id: r.id, name: r.name, date: r.date, time: r.time, game: r.game, gameRaw: r.game_raw,
     entry: r.entry, added: r.added, race: r.race, format: r.format, limit: r.player_limit, level: r.level, tableSize: r.table_size,
     director: { name: r.director_name, phone: r.director_phone, email: r.director_email },
-    registrationUrl: r.registration_url, website: r.website, notes: r.notes,
+    registrationUrl: r.registration_url, website: r.website, notes: r.notes, sourceUrl: r.source_url,
     flyerUrl: r.flyer_url, hasFlyer: !!r.flyer_data, verified: !!r.verified, status: r.status, source: r.source,
     updatedAt: r.updated_at, createdAt: r.created_at,
     venue: { id: r.venue_id, name: r.v_name, address: r.v_address, city: r.v_city, state: r.v_state, zip: r.v_zip, phone: r.v_phone,

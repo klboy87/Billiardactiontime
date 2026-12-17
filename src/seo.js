@@ -329,6 +329,12 @@ export function isThinListing(t) {
   return t.entry == null && !t.added && !t.time && !t.race && !t.format && !t.registrationUrl && !t.hasFlyer && !notes && !t.venue?.address;
 }
 
+// Listings from FindTourneys credit it with a real link: the event's own page there, or its home page when we don't have one.
+export function findTourneysUrl(t) {
+  if (!/source:\s*findtourneys\.com/i.test(t.notes || '')) return null;
+  return /^https:\/\/www\.findtourneys\.com\//.test(t.sourceUrl || '') ? t.sourceUrl : 'https://www.findtourneys.com';
+}
+
 // For the admin Featured tools: resolve an id, slug or full URL to a listed tournament.
 export function tournamentRef(db, ref) {
   const ix = index(db), str = String(ref ?? '').trim();
@@ -393,6 +399,7 @@ export function tournamentPage(db, cfg, t) {
     ${ended ? '' : `<div class="actbar cal-bar" style="margin-top:8px"><span class="muted" style="align-self:center;font-size:14px">Add to calendar:</span><a class="btn btn-out" href="${esc(googleCalUrl(cfg, db, t))}" rel="noopener nofollow" target="_blank">Google</a><a class="btn btn-out" href="/t/${t.id}/event.ics" rel="nofollow" download>Apple / Outlook (.ics)</a></div><p class="muted" style="font-size:13.5px;margin:6px 0 0">Go every week? <a href="${venuePath(db, v)}">Subscribe to all tournaments at ${esc(v.name)}</a>.</p>`}
     ${t.hasFlyer ? `<img class="previewimg" src="/api/tournaments/${t.id}/flyer" alt="Flyer for ${esc(t.name)}" loading="lazy"><p class="muted" style="font-size:13.5px;margin:6px 0 0">Not sure what it all means? <a href="/guides/how-to-read-a-tournament-flyer">How to read a tournament flyer</a>.</p>` : ''}
     ${t.notes && !/^source:/i.test(t.notes) ? `<p style="margin-top:12px">${esc(t.notes.replace(/\s*Source:.*$/i, ''))}</p>` : ''}
+    ${findTourneysUrl(t) ? `<p class="muted" style="font-size:13.5px;margin-top:12px">Source: <a href="${esc(findTourneysUrl(t))}" target="_blank" rel="noopener">FindTourneys</a></p>` : ''}
     <p class="muted" style="font-size:13px;margin-top:14px">Details can change. Confirm with the room before you go. Run this event? <a href="/#/claim/${t.id}">Claim it</a> · <a href="/#/report/${t.id}">Report a problem</a></p>
   </article>
   <section class="card" style="margin-top:16px;padding:14px 18px"><h2 class="seo-h2" style="margin-top:0">New to tournaments?</h2>

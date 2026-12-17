@@ -59,7 +59,7 @@ def parse_fee(v):
     n = float(m.group(1))
     return int(n) if 0 < n < 10000 else None
 
-def entry(prefix, name, date, venue, city, state, address='', zip_='', game=None, fee=None, notes='', venue_in_id=True):
+def entry(prefix, name, date, venue, city, state, address='', zip_='', game=None, fee=None, notes='', venue_in_id=True, source_url=None):
     city = fix_city(venue, city, state)
     e = {'id': f'{prefix}{slug(name)}-{slug(venue) + "-" if venue_in_id else ""}{date}', 'name': name, 'date': date, 'venue': venue}
     if address: e['address'] = address
@@ -68,7 +68,13 @@ def entry(prefix, name, date, venue, city, state, address='', zip_='', game=None
     if game: e['game'] = game
     if fee: e['entry'] = fee
     e['notes'] = notes
+    if source_url: e['source_url'] = source_url
     return e
+
+def ft_url(s):
+    """The event's own FindTourneys page, from any text holding its tournament.php?id=... link; their home page if there is none."""
+    m = re.search(r'tournament\.php\?id=(\d+)', s or '')
+    return f'https://www.findtourneys.com/tournament.php?id={m.group(1)}' if m else 'https://www.findtourneys.com'
 
 cands, skipped = [], []
 
@@ -84,7 +90,7 @@ for row in re.findall(r'<tr itemscope itemtype="https://schema.org/Event">(.*?)<
     if 'bulldogs billiards bar' in venue.lower() and '9-ball open' in name.lower(): continue
     cands.append(entry('ft-', name, date, venue, html.unescape(g(r'addressLocality" content="([^"]*)"')),
                        state_code(g(r'addressRegion" content="([^"]*)"')), html.unescape(g(r'streetAddress" content="([^"]*)"')),
-                       g(r'postalCode" content="([^"]*)"'), game_of(name), notes='Source: findtourneys.com'))
+                       g(r'postalCode" content="([^"]*)"'), game_of(name), notes='Source: findtourneys.com', source_url=ft_url(row)))
 
 # findtourneys future events
 for x in json.loads((DL / 'ftf.json').read_text()):
@@ -98,7 +104,7 @@ for x in json.loads((DL / 'ftf.json').read_text()):
         d0 = dt.date.fromisoformat(date)
         if (d0 + dt.timedelta(days=7)).month == d0.month: skipped.append(('not-last', name, date)); continue
     notes = 'Source: findtourneys.com' + (f'. Recurring monthly {m.group(1)} {m.group(2)}' if m else (f'. Recurring {freq.replace("_", " ")}' if freq != 'once' else ''))
-    cands.append(entry('ft-', name, date, venue, x.get('city') or '', state_code(x.get('state')), game=game_of(name, x.get('game_type') or ''), notes=notes))
+    cands.append(entry('ft-', name, date, venue, x.get('city') or '', state_code(x.get('state')), game=game_of(name, x.get('game_type') or ''), notes=notes, source_url=ft_url(x.get('detailsUrl'))))
 
 # rackradar (one-off events here; recurring ones are expanded below)
 rr_recurring = []
@@ -214,6 +220,19 @@ def dup(e, pool):
         if norm(o.get('city')) == norm(e['city']) and (norm(o.get('name')) == norm(e['name']) or (share and len(wa & wb) >= len(wa | wb) / 2)): return True
     return False
 
+# Listings already in the feed without their own FindTourneys link get it from tonight's download. A weekly
+# event keeps one FindTourneys page as its date rolls forward, so other dates of it (same name, room and weekday) match too.
+series = lambda e: (e['id'][:-11], dt.date.fromisoformat(e['date']).weekday())
+links = {}
+for e in cands:
+    if 'tournament.php' in e.get('source_url', ''): links.setdefault(series(e), e['source_url'])
+linked = 0
+for e in feed['tournaments']:
+    if e['id'].startswith('ft-') and 'tournament.php' not in e.get('source_url', ''):
+        url = links.get(series(e), 'https://www.findtourneys.com')
+        if url != e.get('source_url'): e['source_url'] = url; linked += 1
+print('findtourneys links filled in:', linked)
+
 existing = [e for e in feed['tournaments']]
 new = []
 for e in cands:
@@ -226,7 +245,7 @@ from collections import Counter
 print('skipped:', skipped)
 print('by source:', dict(Counter(e['id'].split('-')[0] for e in new)))
 old = len(feed['tournaments'])
-if WRITE and new:
+if WRITE and (new or linked):
     feed['tournaments'] += new
     ids = [e['id'] for e in feed['tournaments']]; assert len(ids) == len(set(ids))
     FEED.write_text(json.dumps(feed, indent=2, ensure_ascii=False) + '\n')

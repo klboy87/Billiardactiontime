@@ -592,6 +592,12 @@
     btn.addEventListener('click', () => { if (!voter) return; btn.disabled = true; call({ going: !mine }).then(j => { if (j.error) { btn.textContent = j.error; return; } mine = !!j.mine; paint(j.count); }).catch(() => {}).finally(() => { btn.disabled = false; }); });
   }
 
+  // Notes as text, with "Source: findtourneys.com" turned into a link to the event's page there (or its home page).
+  function notesHtml(t) {
+    const url = /^https:\/\/www\.findtourneys\.com\//.test(t.sourceUrl || '') ? t.sourceUrl : 'https://www.findtourneys.com';
+    return esc(t.notes).replace(/source:\s*findtourneys\.com/i, () => `Source: <a href="${esc(url)}" target="_blank" rel="noopener">FindTourneys</a>`);
+  }
+
   routes['/t'] = async (params, id) => {
     app.innerHTML = loading('Loading tournament…');
     let t;
@@ -616,7 +622,7 @@
           ${t.director.name ? `<tr><th>Director</th><td>${esc(t.director.name)} ${t.director.phone ? '· ' + esc(t.director.phone) : ''} ${t.director.email ? '· ' + esc(t.director.email) : ''}</td></tr>` : ''}
         </tbody></table>
         ${t.hasFlyer ? `<img class="previewimg" src="/api/tournaments/${t.id}/flyer" alt="Tournament flyer">` : ''}
-        ${t.notes ? `<p>${esc(t.notes)}</p>` : ''}
+        ${t.notes ? `<p>${notesHtml(t)}</p>` : ''}
         <div class="actbar">
           ${t.registrationUrl ? `<a class="btn btn-blue" href="${esc(t.registrationUrl)}" target="_blank" rel="noopener">Register</a>` : ''}
           ${t.website ? `<a class="btn btn-out" href="${esc(t.website)}" target="_blank" rel="noopener">Website</a>` : ''}
