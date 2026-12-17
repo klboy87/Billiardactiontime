@@ -9,7 +9,7 @@ const get = async path => { const r = await fetch(SITE + path, { signal: AbortSi
 const out = { saved: new Date().toISOString(), week: await get('/api/results-week'), lists: {} };
 for (const rg of ranges) {
   const [from, to] = rg.includes('_') ? rg.split('_') : [rg, rg];
-  out.lists[`${from}_${to}`] = (await get(`/api/results-list?from=${from}&to=${to}&min=20`)).results;
+  out.lists[`${from}_${to}`] = (await get(`/api/results-list?from=${from}&to=${to}&min=20&fill=1`)).results;
   console.log(`${from}_${to}: ${out.lists[`${from}_${to}`].length} results`);
 }
 writeFileSync(new URL('../data/email-results.json', import.meta.url), JSON.stringify(out) + '\n');

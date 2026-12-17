@@ -354,7 +354,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       const to = d(url.searchParams.get('to')) || new Date().toISOString().slice(0, 10);
       const from = d(url.searchParams.get('from')) || to;
       const min = Math.max(0, Math.min(500, Number(url.searchParams.get('min')) || 20));
-      return json(req, res, 200, { from, to, min, results: TR.listRange(db, { from, to, min }).slice(0, 400) }, { 'Cache-Control': 'public, max-age=300' });
+      return json(req, res, 200, { from, to, min, results: TR.listRange(db, { from, to, min, fillStates: url.searchParams.get('fill') === '1' }).slice(0, 500) }, { 'Cache-Control': 'public, max-age=300' });
     }
     // This week's results for the home page box and the daily email; uses the visitor's state when we know it.
     if (m === 'GET' && p === '/api/results-week') {

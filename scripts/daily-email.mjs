@@ -74,7 +74,7 @@ const resultsText = ['CHECK OUT THE RESULTS FROM TOURNAMENTS IN YOUR STATE', wee
 const detroitDay = (offset = 0) => { const d = new Date(Date.now() + offset * 864e5); return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Detroit' }).format(d); };
 const rFrom = opt('--from') || detroitDay(-1), rTo = opt('--to') || rFrom;
 let ranked = [];
-try { const r = await fetch(`${SITE}/api/results-list?from=${rFrom}&to=${rTo}&min=20`, { signal: AbortSignal.timeout(30000) }); if (r.ok) ranked = (await r.json()).results || []; } catch {}
+try { const r = await fetch(`${SITE}/api/results-list?from=${rFrom}&to=${rTo}&min=20&fill=1`, { signal: AbortSignal.timeout(30000) }); if (r.ok) ranked = (await r.json()).results || []; } catch {}
 if (!ranked.length && saved?.lists?.[`${rFrom}_${rTo}`]) ranked = saved.lists[`${rFrom}_${rTo}`];
 const placeName = n => ['', '1st', '2nd', '3rd'][n] || n + 'th';
 const teamWord = r => /&| and |\//.test((r.places[0] || {}).name || '') ? 'teams' : 'players';

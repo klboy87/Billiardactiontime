@@ -159,11 +159,19 @@ export function weekSummary(db, { state } = {}) {
 
 // Every result played between two dates with at least `min` players, biggest fields first within each day
 // (the daily email lists these; the Results tab shows the same results).
-export function listRange(db, { from, to, min = 20 } = {}) {
-  const own = db.prepare(`SELECT ${COLS} FROM tournament_results WHERE status='approved' AND date>=? AND date<=? AND COALESCE(players,0)>=?`).all(from, to, min).map(r => ({ ...publicRow(r), source: 'site' }));
-  const imp = db.prepare(`SELECT * FROM imported_results WHERE hidden=0 AND date>=? AND date<=? AND COALESCE(players,0)>=?`).all(from, to, min)
+export function listRange(db, { from, to, min = 20, fillStates = false } = {}) {
+  const own = db.prepare(`SELECT ${COLS} FROM tournament_results WHERE status='approved' AND date>=? AND date<=?`).all(from, to).map(r => ({ ...publicRow(r), source: 'site' }));
+  const imp = db.prepare(`SELECT * FROM imported_results WHERE hidden=0 AND date>=? AND date<=?`).all(from, to)
     .map(r => ({ id: 'dp' + r.source_id, name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game, players: r.players, entry: r.entry, places: JSON.parse(r.places || '[]'), url: r.url }));
-  return own.concat(imp).sort((a, b) => b.date.localeCompare(a.date) || (b.players || 0) - (a.players || 0));
+  const all = own.concat(imp);
+  const keep = all.filter(r => (r.players || 0) >= min);
+  // fillStates: a state with no tournament that big still gets its best-attended one, so every state has something.
+  if (fillStates) {
+    const have = new Set(keep.map(r => r.state)), best = new Map();
+    for (const r of all) if (!have.has(r.state) && (!best.has(r.state) || (r.players || 0) > (best.get(r.state).players || 0))) best.set(r.state, r);
+    keep.push(...best.values());
+  }
+  return keep.sort((a, b) => b.date.localeCompare(a.date) || (b.players || 0) - (a.players || 0));
 }
 
 // One result by its id ("dp123" = imported from DigitalPool, a number = sent in on the site), for links in the email.
