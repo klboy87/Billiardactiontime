@@ -76,15 +76,20 @@ const finishers = r => [1, 2, 3].map(n => { const ps = r.places.filter(p => p.pl
   const pay = ps.find(p => p.payout)?.payout; return { n, names: ps.map(p => p.name).join(' & '), pay }; }).filter(Boolean);
 const rangeLabel = rFrom === rTo ? new Date(rFrom + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
   : `${new Date(rFrom + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}–${new Date(rTo + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
-const rankedHtml = ranked.length ? `<p style="margin:22px 0 6px;font-size:18px;font-weight:800">🏆 Tournament results: ${esc(rangeLabel)}</p>
-<p style="margin:0 0 8px;color:#4b5563;line-height:1.5">Every tournament with 20 or more ${ranked.length === 1 ? 'entry' : 'entries'}: ${ranked.length} tournament${ranked.length === 1 ? '' : 's'}. Payouts show when the room posted them.</p>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0">${ranked.map(r => `<tr><td style="padding:10px 0;border-top:1px solid #e5e7eb;line-height:1.45">
-<b style="font-size:15px">${esc(r.name)}</b><br><span style="color:#4b5563;font-size:13px">📍 ${esc(r.venue)}, ${esc(r.city)}, ${esc(r.state)} · ${r.game ? esc(r.game) + ' · ' : ''}${r.players} ${teamWord(r)}${r.entry ? ` · ${esc(r.entry)} entry` : ''}</span><br>
-${finishers(r).map(f => `${['', '🥇', '🥈', '🥉'][f.n]} <b>${placeName(f.n)}:</b> ${esc(f.names)}${f.pay ? ` <span style="color:#15803d;font-weight:700">(${esc(f.pay)})</span>` : ''}`).join('<br>')}</td></tr>`).join('')}</table>
+const STATES = {AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'Washington DC',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
+const stName = c => (STATES[c] || c).toUpperCase();
+// Compact block list, grouped by state (A-Z), biggest fields first in each state: two short lines per tournament.
+const byState = ranked.slice().sort((a, b) => a.state.localeCompare(b.state) || (b.players || 0) - (a.players || 0));
+const medalLine = r => finishers(r).map(f => `${['', '🥇', '🥈', '🥉'][f.n]} ${esc(f.names)}${f.pay ? ` <b style="color:#15803d">${esc(f.pay)}</b>` : ''}`).join(' &nbsp;·&nbsp; ');
+const rankedHtml = ranked.length ? `<p style="margin:22px 0 4px;font-size:18px;font-weight:800">🏆 Tournament results: ${esc(rangeLabel)}</p>
+<p style="margin:0 0 8px;color:#4b5563;font-size:13px;line-height:1.4">${ranked.length} tournament${ranked.length === 1 ? '' : 's'} with 20+ entries, by state. Payouts show when the room posted them.</p>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:13px;line-height:1.35">${byState.map((r, k) => `${k === 0 || byState[k - 1].state !== r.state ? `<tr><td colspan="2" style="background:#0f1b2d;color:#f3c34a;font-weight:800;padding:4px 8px;font-size:12px;letter-spacing:.06em">${esc(stName(r.state))}</td></tr>` : ''}<tr style="background:${k % 2 ? '#f8fafc' : '#ffffff'}"><td style="padding:5px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top">
+<b>${esc(r.name)}</b> <span style="color:#6b7280">· ${esc(r.venue)}, ${esc(r.city)} · ${r.game ? esc(r.game) + ' · ' : ''}${r.players} ${teamWord(r)}${r.entry ? ` · ${esc(r.entry)}` : ''}</span><br>${medalLine(r)}</td></tr>`).join('')}</table>
 <p style="margin:10px 0 0"><a href="${resultsLink}" style="color:#1d4ed8;font-weight:700">See every result, by state and month &rarr;</a></p>` : '';
-const rankedText = ranked.length ? [`TOURNAMENT RESULTS: ${rangeLabel.toUpperCase()} (20+ entries, ${ranked.length} tournaments)`, '',
-  ...ranked.flatMap(r => [`${r.name}`, `${r.venue}, ${r.city}, ${r.state} · ${r.game ? r.game + ' · ' : ''}${r.players} ${teamWord(r)}${r.entry ? ' · ' + r.entry + ' entry' : ''}`,
-    ...finishers(r).map(f => `  ${placeName(f.n)}: ${f.names}${f.pay ? ' (' + f.pay + ')' : ''}`), '']), `All results: ${resultsLink}`, ''] : [];
+const rankedText = ranked.length ? [`TOURNAMENT RESULTS: ${rangeLabel.toUpperCase()} (20+ entries, ${ranked.length} tournaments, by state)`, '',
+  ...byState.flatMap((r, k) => [...(k === 0 || byState[k - 1].state !== r.state ? [`== ${stName(r.state)} ==`] : []),
+    `${r.name} · ${r.venue}, ${r.city} · ${r.game ? r.game + ' · ' : ''}${r.players} ${teamWord(r)}`,
+    '  ' + finishers(r).map(f => `${placeName(f.n)} ${f.names}${f.pay ? ' ' + f.pay : ''}`).join(' · ')]), '', `All results: ${resultsLink}`, ''] : [];
 const resultsOnly = flag('--results-only');
 
 const subject = resultsOnly ? `Tournament results: ${ranked.length} tournaments with 20+ players (${rangeLabel})`
