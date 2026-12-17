@@ -113,7 +113,7 @@ const day = (d, n = 0) => { const x = new Date(d); x.setUTCDate(x.getUTCDate() +
 
 // Runs inside the server: on first start, fill in the results since BACKFILL_FROM a week at a time; after that,
 // re-check the last 10 days once a day (rooms often finish entering results a day or two later).
-export function startResultsImport(db, { log = () => {}, backfillFrom = process.env.RESULTS_BACKFILL_FROM || '2026-09-01', everyHours = 24 } = {}) {
+export function startResultsImport(db, { log = () => {}, backfillFrom = process.env.RESULTS_BACKFILL_FROM || '2026-08-01', everyHours = 24 } = {}) {
   let busy = false;
   const run = async () => {
     if (busy) return; busy = true;
