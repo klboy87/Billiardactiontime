@@ -17,13 +17,16 @@ export function listLine(db, day) {
   return `${TAG} ${day} ${Buffer.from(JSON.stringify(emails)).toString('base64')}`;
 }
 
-// Call every few minutes; logs at most once per Detroit day, inside the 6:25-6:35 AM window.
+// Call every few minutes; logs at most once per window per Detroit day: 6:25-6:35 AM (morning email) and
+// 5:40-5:55 PM (evening results email).
+const WINDOWS = [[6 * 60 + 25, 6 * 60 + 35], [17 * 60 + 40, 17 * 60 + 55]];
 export function makeListLogger(db, log) {
-  let lastDay = null;
+  const done = new Set();
   return (now = new Date()) => {
     const { day, minutes } = detroitNow(now);
-    if (day === lastDay || minutes < 6 * 60 + 25 || minutes > 6 * 60 + 35) return false;
-    lastDay = day;
+    const w = WINDOWS.findIndex(([a, b]) => minutes >= a && minutes <= b);
+    if (w < 0 || done.has(day + ':' + w)) return false;
+    done.add(day + ':' + w);
     log(listLine(db, day));
     return true;
   };

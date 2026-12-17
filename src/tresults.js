@@ -156,3 +156,12 @@ export function weekSummary(db, { state } = {}) {
   return { from, to: today, count: all.length, states: new Set(all.map(r => r.state)).size, top: big(all),
     state: st || null, stateCount: mine.length, stateTop: big(mine) };
 }
+
+// Every result played between two dates with at least `min` players, biggest fields first within each day
+// (the daily email lists these; the Results tab shows the same results).
+export function listRange(db, { from, to, min = 20 } = {}) {
+  const own = db.prepare(`SELECT ${COLS} FROM tournament_results WHERE status='approved' AND date>=? AND date<=? AND COALESCE(players,0)>=?`).all(from, to, min).map(r => ({ ...publicRow(r), source: 'site' }));
+  const imp = db.prepare(`SELECT * FROM imported_results WHERE hidden=0 AND date>=? AND date<=? AND COALESCE(players,0)>=?`).all(from, to, min)
+    .map(r => ({ name: r.name, venue: r.venue, city: r.city, state: r.state, date: r.date, game: r.game, players: r.players, entry: r.entry, places: JSON.parse(r.places || '[]'), url: r.url }));
+  return own.concat(imp).sort((a, b) => b.date.localeCompare(a.date) || (b.players || 0) - (a.players || 0));
+}

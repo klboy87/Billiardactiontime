@@ -3,6 +3,7 @@
 //   node scripts/daily-email.mjs            -> prints {subject, html, text, picks} as JSON
 //   node scripts/daily-email.mjs --commit   -> same, and records the picks in data/daily-email-state.json
 //   --picks a,b,c   send these slugs instead of the rotation     --intro   add the welcome note
+//   --results-only  just the results email (no picks, nothing recorded)   --from/--to YYYY-MM-DD   results dates (default yesterday)
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { GUIDES } from '../src/guides.js';
 import { SHOTS } from '../src/trickshots.js';
@@ -63,7 +64,31 @@ ${week && week.top && week.top.length ? `<ul style="margin:0 0 10px;padding-left
 const resultsText = ['CHECK OUT THE RESULTS FROM TOURNAMENTS IN YOUR STATE', weekLine,
   ...(week && week.top ? week.top.map(r => `- ${r.winner} won ${r.name} (${r.city}, ${r.state}, ${shortDay(r.date)})`) : []), resultsLink, ''];
 
-const subject = chosen.length === 1 ? chosen[0].title
+// Every tournament with 20 or more players and its top finishers (with payouts when the room entered them),
+// the same results as the website's Results tab. Default: yesterday's results (Detroit date).
+const detroitDay = (offset = 0) => { const d = new Date(Date.now() + offset * 864e5); return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Detroit' }).format(d); };
+const rFrom = opt('--from') || detroitDay(-1), rTo = opt('--to') || rFrom;
+let ranked = [];
+try { const r = await fetch(`${SITE}/api/results-list?from=${rFrom}&to=${rTo}&min=20`, { signal: AbortSignal.timeout(30000) }); if (r.ok) ranked = (await r.json()).results || []; } catch {}
+const placeName = n => ['', '1st', '2nd', '3rd'][n] || n + 'th';
+const teamWord = r => /&| and |\//.test((r.places[0] || {}).name || '') ? 'teams' : 'players';
+const finishers = r => [1, 2, 3].map(n => { const ps = r.places.filter(p => p.place === n); if (!ps.length) return null;
+  const pay = ps.find(p => p.payout)?.payout; return { n, names: ps.map(p => p.name).join(' & '), pay }; }).filter(Boolean);
+const rangeLabel = rFrom === rTo ? new Date(rFrom + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
+  : `${new Date(rFrom + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}–${new Date(rTo + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
+const rankedHtml = ranked.length ? `<p style="margin:22px 0 6px;font-size:18px;font-weight:800">🏆 Tournament results: ${esc(rangeLabel)}</p>
+<p style="margin:0 0 8px;color:#4b5563;line-height:1.5">Every tournament with 20 or more ${ranked.length === 1 ? 'entry' : 'entries'}: ${ranked.length} tournament${ranked.length === 1 ? '' : 's'}. Payouts show when the room posted them.</p>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0">${ranked.map(r => `<tr><td style="padding:10px 0;border-top:1px solid #e5e7eb;line-height:1.45">
+<b style="font-size:15px">${esc(r.name)}</b><br><span style="color:#4b5563;font-size:13px">📍 ${esc(r.venue)}, ${esc(r.city)}, ${esc(r.state)} · ${r.game ? esc(r.game) + ' · ' : ''}${r.players} ${teamWord(r)}${r.entry ? ` · ${esc(r.entry)} entry` : ''}</span><br>
+${finishers(r).map(f => `${['', '🥇', '🥈', '🥉'][f.n]} <b>${placeName(f.n)}:</b> ${esc(f.names)}${f.pay ? ` <span style="color:#15803d;font-weight:700">(${esc(f.pay)})</span>` : ''}`).join('<br>')}</td></tr>`).join('')}</table>
+<p style="margin:10px 0 0"><a href="${resultsLink}" style="color:#1d4ed8;font-weight:700">See every result, by state and month &rarr;</a></p>` : '';
+const rankedText = ranked.length ? [`TOURNAMENT RESULTS: ${rangeLabel.toUpperCase()} (20+ entries, ${ranked.length} tournaments)`, '',
+  ...ranked.flatMap(r => [`${r.name}`, `${r.venue}, ${r.city}, ${r.state} · ${r.game ? r.game + ' · ' : ''}${r.players} ${teamWord(r)}${r.entry ? ' · ' + r.entry + ' entry' : ''}`,
+    ...finishers(r).map(f => `  ${placeName(f.n)}: ${f.names}${f.pay ? ' (' + f.pay + ')' : ''}`), '']), `All results: ${resultsLink}`, ''] : [];
+const resultsOnly = flag('--results-only');
+
+const subject = resultsOnly ? `Tournament results: ${ranked.length} tournaments with 20+ players (${rangeLabel})`
+  : chosen.length === 1 ? chosen[0].title
   : intro ? `New on Billiard Action Time: ${chosen[0].title.split(':')[0]} and more`
   : `${chosen[0].title.split(':')[0]} + ${chosen[1].title.split(':')[0]}`;
 
@@ -76,9 +101,9 @@ const card = (i, n) => `<tr><td style="padding:14px 0;border-top:1px solid #e5e7
 const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#111827">
 <p style="margin:0 0 4px;font-size:20px;font-weight:800;color:#1d4ed8">🎱 Billiard Action Time</p>
 <p style="margin:0 0 14px;color:#6b7280;font-size:13px">${esc(date)}</p>
-${intro ? `<p style="line-height:1.5">${esc(introText)}</p>` : '<p style="line-height:1.5">Your two picks for today:</p>'}
+${resultsOnly ? `<p style="line-height:1.5">Here are today's tournament results: every tournament with 20 or more players, who finished on top, and what they won.</p>${rankedHtml}${resultsHtml}` : `${intro ? `<p style="line-height:1.5">${esc(introText)}</p>` : '<p style="line-height:1.5">Your two picks for today:</p>'}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${chosen.map(card).join('')}</table>
-${resultsHtml}
+${resultsHtml}${rankedHtml}`}
 <p style="margin:18px 0;padding:12px 14px;background:#f0fdf4;border-radius:8px;line-height:1.5">🏆 <b>Want to play tonight?</b> <a href="${link('/tonight/', 'tonight')}" style="color:#15803d;font-weight:700">See every tournament near you tonight</a> or <a href="${link('/this-weekend/', 'weekend')}" style="color:#15803d;font-weight:700">this weekend</a>.</p>
 <p style="margin:18px 0;padding:12px 14px;background:#fefce8;border:1px solid #fde68a;border-radius:8px;line-height:1.5">📬 <b>Want real mail from us?</b> Add your address and we'll mail you our monthly recap letter. <a href="${link('/mail-club', 'mailclub')}" style="color:#1d4ed8;font-weight:700">Add my mailing address &rarr;</a></p>
 <p style="line-height:1.5">See you at the table,<br>The Billiard Action Time team</p>
@@ -86,16 +111,15 @@ ${resultsHtml}
 
 const text = [
   'Billiard Action Time', date, '',
-  intro ? introText : 'Your two picks for today:', '',
-  ...chosen.flatMap((i, n) => [`${isDrill(i) ? 'PRACTICE DRILL' : 'READ'}: ${i.title}`, i.desc, link(i.path, 'pick' + (n + 1)), '']),
-  ...resultsText,
+  ...(resultsOnly ? ["Here are today's tournament results: every tournament with 20 or more players, who finished on top, and what they won.", '', ...rankedText, ...resultsText]
+    : [intro ? introText : 'Your two picks for today:', '', ...chosen.flatMap((i, n) => [`${isDrill(i) ? 'PRACTICE DRILL' : 'READ'}: ${i.title}`, i.desc, link(i.path, 'pick' + (n + 1)), '']), ...resultsText, ...rankedText]),
   `Want to play tonight? ${link('/tonight/', 'tonight')}`, '',
   `Want real mail from us? Add your address and we'll mail you our monthly recap letter: ${link('/mail-club', 'mailclub')}`, '',
   'See you at the table,', 'The Billiard Action Time team', '',
   'Don\'t want these emails? Just reply "unsubscribe" and we\'ll take you off the list.'
 ].join('\n');
 
-if (flag('--commit')) {
+if (flag('--commit') && !resultsOnly) {
   state.queue = state.queue.filter(s => !picks.includes(s));
   state.sent = [...new Set([...state.sent, ...picks])];
   state.log = [...state.log, { date: new Date().toISOString().slice(0, 10), picks }].slice(-60);

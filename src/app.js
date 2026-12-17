@@ -337,6 +337,14 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       return send(req, res, 204, '');
     }
     // Upcoming tournaments in the visitor's own state (from their location), for the "near you" boxes.
+    // Results between two dates with at least N players (the daily email's results list).
+    if (m === 'GET' && p === '/api/results-list') {
+      const d = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : null;
+      const to = d(url.searchParams.get('to')) || new Date().toISOString().slice(0, 10);
+      const from = d(url.searchParams.get('from')) || to;
+      const min = Math.max(0, Math.min(500, Number(url.searchParams.get('min')) || 20));
+      return json(req, res, 200, { from, to, min, results: TR.listRange(db, { from, to, min }).slice(0, 400) }, { 'Cache-Control': 'public, max-age=300' });
+    }
     // This week's results for the home page box and the daily email; uses the visitor's state when we know it.
     if (m === 'GET' && p === '/api/results-week') {
       let st = normalizeState(url.searchParams.get('state') || '');
