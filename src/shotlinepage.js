@@ -21,9 +21,9 @@ export function shotLinePage(cfg) {
   const body = `<div class="sl-page">
   <section class="sl-hero">
     <div class="sl-hero-txt">
-      <p class="sl-kicker">Coming soon · Invite only</p>
+      <p class="sl-kicker">Invite only</p>
       <h1>Shot Line: aim any shot with your phone</h1>
-      <p class="sl-soon"><b>Coming soon.</b> Shot Line isn't released yet. Join the invite list now and we'll email your invite the day it comes out.</p>
+      <p class="sl-soon"><b>Invite only.</b> Shot Line isn't open to the public yet. Join the invite list and we'll email your invite the day it opens.</p>
       <p class="lead">Point your camera at the table and Shot Line draws the aim line, the ghost ball, the cut angle and the cue ball's path. Built by the Billiard Action Time team.</p>
       <p class="sl-invite-note"><b>It's invite only.</b> When it's released, invites go out by email, and only to people who signed up. Nothing is sent today: you'll hear from us on release day.</p>
       <a class="btn btn-gold" href="#invite" data-sl-signup>Join the invite list →</a>
@@ -52,15 +52,15 @@ export function shotLinePage(cfg) {
 
   <section class="sec sl-signup" id="invite">
     <h2>Join the invite list</h2>
-    <p><b>Shot Line is coming soon and isn't released yet.</b> Sign up now to save your spot. We'll email your invite when it comes out, and only to people on this list. Shot Line is free, and we'll only email you about Shot Line.</p>
+    <p><b>Shot Line is invite only and isn't open to the public yet.</b> Sign up now to save your spot. We'll email your invite when it opens, and only to people on this list. Shot Line is free, and we'll only email you about Shot Line.</p>
     <form class="sub-form sl-form" data-invite-form data-spot="invite-page"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-green" type="submit">Save my spot</button></form>
     <p class="sub-msg" data-invite-msg aria-live="polite"></p>
     
   </section>
 </div>`;
   return layout(cfg, {
-    title: 'Shot Line: Pool Aiming App for Your Phone (Coming Soon, Invite Only) | Billiard Action Time',
-    description: 'Shot Line uses your phone camera to draw the aim line, ghost ball, cut angle, banks and cue ball path on a real pool table. Coming soon and invite only: join the list to get yours.',
+    title: 'Shot Line: Pool Aiming App for Your Phone (Invite Only) | Billiard Action Time',
+    description: 'Shot Line uses your phone camera to draw the aim line, ghost ball, cut angle, banks and cue ball path on a real pool table. Invite only: join the list to get yours.',
     path: SHOT_LINE_PATH, body, ogImage: cfg.publicUrl + '/sponsors/shot-line-straight.jpg', scripts: ['/shot-line-invite.js']
   });
 }

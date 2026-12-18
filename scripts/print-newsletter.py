@@ -216,7 +216,9 @@ def main():
     qr_results = qr_svg(f"https://{SITE}/tournament-results?{utm}")
     qr_home = qr_svg(f"https://{SITE}/?{utm}")
     n_pages = len(iss['pages'])
-    issue_tag = f"The Weekly Rack · Issue {iss['issue']}"
+    # No issue numbers in print (owner, Dec 2026): a low number reads as "just getting started". Show the week instead.
+    week_of = f"Week of {day.strftime('%b')} {day.day}, {day.year}"
+    issue_tag = f"The Weekly Rack · {week_of}"
 
     def wrap(cls, body, no):
         return f'''<section class="page {cls}"><div class="safe">{body}</div>
@@ -231,7 +233,7 @@ def main():
         if t == 'cover':
             ph, credit = photo(pg['photo']['name'], 2.05)
             cap = esc(pg['photo'].get('caption', '')) + (f' Photo: {esc(credit)}' if credit else '')
-            body = f'''<div class="meta"><div class="l">Issue {iss['issue']}<br>{esc(iss['covers'])}</div>
+            body = f'''<div class="meta"><div class="l">{esc(week_of)}<br>{esc(iss['covers'])}</div>
 <div class="ed">Weekly<b>{esc(pg.get('edition', 'Results Edition'))}</b></div></div>
 {CROWN}<div class="mh">The Weekly Rack</div>
 <div class="bar">{esc(iss['dateline'])}</div>
@@ -288,7 +290,7 @@ def main():
         else:
             raise SystemExit(f'unknown page type {t}')
 
-    page = f'''<!doctype html><html><head><meta charset="utf-8"><title>The Weekly Rack — Issue {iss['issue']}</title>
+    page = f'''<!doctype html><html><head><meta charset="utf-8"><title>The Weekly Rack — {esc(week_of)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Playfair+Display:wght@900&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,700;1,8..60,400&display=block" rel="stylesheet">
 <style>{CSS}</style></head><body>{''.join(pages)}</body></html>'''

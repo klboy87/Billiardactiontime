@@ -210,7 +210,7 @@ export function mosconiPage(cfg, db = null) {
   const team = (name, bios) => `<div class="card" style="flex:1;min-width:260px;padding:14px 18px"><h3 style="margin:0 0 6px">${esc(name)}</h3><ul class="seo-list" style="margin:0">${bios.map(([n, b]) => `<li><b>${esc(n)}</b>: ${esc(b)}</li>`).join('')}</ul></div>`;
   const dayRows = DAYS.map(([d, label, n]) => {
     const r = res.get(d);
-    const body = r ? `${r.score ? `<b>${esc(r.score)}</b>` : ''}${r.summary ? `<br>${esc(r.summary)}` : ''}` : (d < today ? 'Results coming soon.' : 'Results will be posted here after play ends.');
+    const body = r ? `${r.score ? `<b>${esc(r.score)}</b>` : ''}${r.summary ? `<br>${esc(r.summary)}` : ''}` : 'Results will be posted here after play ends.';
     return `<tr><th>${esc(n)}<br><span class="muted" style="font-weight:400">${esc(label)}</span></th><td>${body}</td></tr>`;
   }).join('');
   const faq = mosconiFaq(!!orderOfPlay());

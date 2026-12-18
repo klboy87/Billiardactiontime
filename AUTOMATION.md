@@ -16,6 +16,11 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 - The owner's posting form is at the bottom of the admin page (what the owner posts goes live right away). Don't bring back public posting.
 - When the owner sends Claude a tournament to add, put it in `content/tournaments/*.json` (format in `content/tournaments/README.md`) and push to `main`; it goes live on the deploy.
 
+## Never sound new or empty (owner instruction, Dec 17, 2026)
+- Don't write "coming soon", "we're starting", "just launched", "be one of the first", "looking for people to join" or anything that hints we're just getting started or that few people get our emails, newsletter or mail. It makes players and businesses wary.
+- Don't print issue numbers on The Weekly Rack; it shows "Week of <date>" instead. Don't publish subscriber, reader or mailing-list counts.
+- Talk about everything as established and ongoing. Stay truthful: don't claim numbers or features we don't have (Shot Line is "invite only", and its own page says it isn't open to the public yet).
+
 ## Deploy
 - Deploy branch: **`main`**. Railway (Nixpacks, `railway.json`) auto-deploys every push to `main`. Start: `node server.js`, healthcheck `/api/health`.
 - Workflow: `git pull --rebase origin main`, commit, `git push origin main`.

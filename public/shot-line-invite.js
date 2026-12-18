@@ -38,7 +38,7 @@
     var t = e.target && e.target.closest ? e.target.closest('[data-sl-signup], form[data-invite-form] button[type="submit"]') : null;
     if (t) beacon();
   }, true);
-  // The Weekly Rack: count clicks on "Email us to join" (businesses). Shown on the admin dashboard.
+  // The Weekly Rack: count clicks on "Email us your tournament" (businesses). Shown on the admin dashboard.
   document.addEventListener('click', function (e) {
     if (!(e.target && e.target.closest && e.target.closest('[data-wr-email]'))) return;
     var body = JSON.stringify({ kind: 'newsletter-biz', page: location.pathname.slice(0, 120) });
@@ -48,7 +48,7 @@
   // Share button: share the Shot Line page. Every share is counted on the admin dashboard with how it was
   // shared, and the link carries ?ref=share so we can count the people who open it.
   var SHARE_URL = location.origin + '/shot-line?ref=share&utm_source=share&utm_medium=social&utm_campaign=shotline';
-  var SHARE_TEXT = 'Shot Line is a new pool aiming app: point your phone at the table and see the aim line, banks and kicks. Coming soon, invite only. Join the list:';
+  var SHARE_TEXT = 'Shot Line is a new pool aiming app: point your phone at the table and see the aim line, banks and kicks. Invite only. Join the list:';
   function countShare(how) {
     var body = JSON.stringify({ kind: 'shotline-share', page: '/share:' + how });
     try { if (navigator.sendBeacon && navigator.sendBeacon('/api/track-out', new Blob([body], { type: 'application/json' }))) return; } catch (e) {}

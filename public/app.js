@@ -213,9 +213,9 @@
       <section class="sl-home" aria-labelledby="slHomeTitle">
         <a class="sl-home-pic" href="/shot-line" aria-hidden="true" tabindex="-1"><img src="/sponsors/shot-line-straight.jpg" width="780" height="610" alt=""></a>
         <div class="sl-home-txt">
-          <p class="sl-kicker">🎯 Coming soon · Invite only</p>
+          <p class="sl-kicker">🎯 Invite only</p>
           <h2 id="slHomeTitle">Shot Line: aim any shot with your phone</h2>
-          <p>Point your camera at the table and see the aim line, ghost ball, cut angle, banks and where the cue ball goes. <b>It isn't released yet.</b> Join the invite list now and we'll email your invite when it comes out, only to people who sign up.</p>
+          <p>Point your camera at the table and see the aim line, ghost ball, cut angle, banks and where the cue ball goes. <b>It's invite only.</b> Join the invite list now and we'll email your invite when it opens, only to people who sign up.</p>
           <form class="sub-form sl-form" data-invite-form data-spot="home"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-gold" type="submit">Join the invite list</button></form>
           <p class="sub-msg" data-invite-msg aria-live="polite"></p>
           <p class="sl-actions"><a class="sl-more" href="/shot-line">See real screenshots →</a> <button type="button" class="btn btn-out btn-sm sl-share-btn" data-sl-share>📤 Share this</button></p>
@@ -248,10 +248,10 @@
       <section class="wr-home" aria-labelledby="wrHomeTitle">
         <div class="wr-paper" aria-hidden="true"><b>THE WEEKLY <span>RACK</span></b><i>5×7 · printed · mailed weekly</i></div>
         <div class="wr-txt">
-          <p class="sl-kicker">📬 Coming soon · Printed weekly newsletter</p>
+          <p class="sl-kicker">📬 Printed weekly newsletter · Mailed every week</p>
           <h2 id="wrHomeTitle">Pool rooms &amp; tournament directors: get in The Weekly Rack</h2>
-          <p>We're starting <b>The Weekly Rack</b>, a printed 5×7 newsletter mailed every week with tournament results: who won, the big finals and local champions. We're looking for <b>pool rooms, bars, leagues and businesses</b> to be part of it. Have a big tournament coming up, or results to share? We want to announce it.</p>
-          <p><a class="btn btn-gold" data-wr-email href="mailto:Billiardactiontime@gmail.com?subject=The%20Weekly%20Rack%3A%20I'd%20like%20to%20join&amp;body=Business%20or%20room%20name%3A%0ACity%20and%20state%3A%0ATournament(s)%20to%20announce%20(name%2C%20date%2C%20entry%2C%20added%20money)%3A%0ABest%20way%20to%20reach%20you%3A%0A">✉️ Email us to join</a> <span class="wr-addr">Billiardactiontime@gmail.com</span></p>
+          <p><b>The Weekly Rack</b> is our printed 5×7 newsletter, mailed to pool players every week with tournament results: who won, the big finals and local champions. <b>Pool rooms, bars, leagues and businesses:</b> have a big tournament coming up or results to share? Send it in and we'll announce it.</p>
+          <p><a class="btn btn-gold" data-wr-email href="mailto:Billiardactiontime@gmail.com?subject=The%20Weekly%20Rack%3A%20Please%20announce%20our%20tournament&amp;body=Business%20or%20room%20name%3A%0ACity%20and%20state%3A%0ATournament(s)%20to%20announce%20(name%2C%20date%2C%20entry%2C%20added%20money)%3A%0ABest%20way%20to%20reach%20you%3A%0A">✉️ Email us your tournament</a> <span class="wr-addr">Billiardactiontime@gmail.com</span></p>
         </div>
       </section>
       <section data-near-me hidden></section>
@@ -1169,7 +1169,7 @@
       </section>` : '';
     const weeklyRackHtml = wr ? `
       <section class="card" id="wrAdmin" style="border:2px solid var(--navy3);padding:14px 16px;margin:16px 0">
-        <h2 style="margin-top:0">📬 The Weekly Rack <span class="muted" style="font-size:.7em;font-weight:400">businesses who clicked "Email us to join" on the home page</span></h2>
+        <h2 style="margin-top:0">📬 The Weekly Rack <span class="muted" style="font-size:.7em;font-weight:400">businesses who clicked "Email us your tournament" on the home page</span></h2>
         <table class="t"><thead><tr><th></th><th style="text-align:right">People</th><th style="text-align:right">Clicks</th></tr></thead><tbody>
           ${[['Today', wr.today], ['Last 7 days', wr.week], ['Last 30 days', wr.month], ['All time', wr.allTime]].map(([l, v]) => `<tr><td><b>${l}</b></td><td style="text-align:right">${v.people}</td><td style="text-align:right">${v.clicks}</td></tr>`).join('')}
         </tbody></table>
