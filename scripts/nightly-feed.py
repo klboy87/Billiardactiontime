@@ -207,6 +207,40 @@ for t in rr_recurring:
                            'Source: rackradar.com. Recurring' + (f' {rec}' if rec and len(rec) < 80 else '')))
 print(f'rackradar recurring: {len(rr_recurring)} listed, {rr_unparsed_n} unparsed; examples: {rr_unparsed}')
 
+# partner listings (optional; partner-*.json in the download dir): {venues:{key:{name,address,city,state}}, tournaments:[...]}.
+# The partner asked not to be named, so these rows carry no source line. One-offs as listed; "weekly"/"biweekly"
+# repeats get their next 2 dates (skipping cancelledDates, stopping at repeatUntil). id prefix "pl-".
+pl_n = 0
+for f in sorted(DL.glob('partner-*.json')):
+    try: P = json.loads(f.read_text())
+    except Exception as ex: print('partner file unreadable:', f.name, ex); continue
+    vens = P.get('venues') or {}
+    for t in P.get('tournaments') or []:
+        v = vens.get(t.get('venue')) or {}
+        name = clean_name(t.get('name') or ''); raw = str(t.get('date') or '')[:10]
+        if not (name and v.get('name') and re.match(r'\d{4}-\d\d-\d\d$', raw)) or t.get('cancelled'): continue
+        g = t.get('game') or ''
+        game = g if g in ('8-Ball', '9-Ball', '10-Ball', 'One Pocket') else None
+        addr = v.get('address') or ''; zm = re.search(r'\b(\d{5})\b(?=[^\d]*$)', addr)
+        bits = [b for b in (t.get('time'), t.get('fee'), t.get('format')) if b]
+        rep = t.get('repeat'); step = {'weekly': 7, 'biweekly': 14}.get(rep)
+        notes = ' · '.join(bits) + (f'. Recurring {rep}' if step else '') + ('. Call ahead to confirm.' if t.get('warning') else '')
+        start = dt.date.fromisoformat(raw); dates = []
+        if step:
+            until = dt.date.fromisoformat(t['repeatUntil'][:10]) if re.match(r'\d{4}-\d\d-\d\d', str(t.get('repeatUntil') or '')) else None
+            d = start
+            while d < today: d += dt.timedelta(days=step)
+            while len(dates) < 2 and (until is None or d <= until) and d < today + dt.timedelta(days=120):
+                if d.isoformat() not in (t.get('cancelledDates') or {}): dates.append(d.isoformat())
+                d += dt.timedelta(days=step)
+        else: dates = [raw]
+        for date in dates:
+            e = entry('pl-', name, date, v['name'], v.get('city') or '', state_code(v.get('state')), addr.split(',')[0].strip(),
+                      zm.group(1) if zm else '', game, parse_fee(t.get('fee')), notes[:600],
+                      source_url=t.get('link') or t.get('flyerLink') or None)
+            cands.append(e); pl_n += 1
+print('partner listings:', pl_n)
+
 # dedupe against the feed and within the new list
 def dup(e, pool):
     for o in pool:
