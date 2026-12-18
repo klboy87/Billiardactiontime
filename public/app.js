@@ -249,10 +249,21 @@
         <div class="wr-paper" aria-hidden="true"><b>THE WEEKLY <span>RACK</span></b><i>5×7 · printed · mailed weekly</i></div>
         <div class="wr-txt">
           <p class="sl-kicker">📬 Printed weekly newsletter · Mailed every week</p>
-          <h2 id="wrHomeTitle">Pool rooms &amp; tournament directors: get in The Weekly Rack</h2>
-          <p><b>The Weekly Rack</b> is our printed 5×7 newsletter, mailed to pool players every week with tournament results: who won, the big finals and local champions. <b>Pool rooms, bars, leagues and businesses:</b> have a big tournament coming up or results to share? Send it in and we'll announce it.</p>
-          <p><a class="btn btn-gold" data-wr-email href="mailto:Billiardactiontime@gmail.com?subject=The%20Weekly%20Rack%3A%20Please%20announce%20our%20tournament&amp;body=Business%20or%20room%20name%3A%0ACity%20and%20state%3A%0ATournament(s)%20to%20announce%20(name%2C%20date%2C%20entry%2C%20added%20money)%3A%0ABest%20way%20to%20reach%20you%3A%0A">✉️ Email us your tournament</a> <span class="wr-addr">Billiardactiontime@gmail.com</span></p>
+          <h2 id="wrHomeTitle">Sponsor The Weekly Rack</h2>
+          <p><b>The Weekly Rack</b> is our printed 5×7 newsletter, mailed to pool players every week with tournament results, the big finals and local champions. <b>Pool rooms, bars, leagues and businesses:</b> put your name in front of pool players every week as a sponsor.</p>
+          <p><a class="btn btn-gold" data-wr-email href="mailto:Billiardactiontime@gmail.com?subject=Sponsoring%20The%20Weekly%20Rack&amp;body=Business%20name%3A%0ACity%20and%20state%3A%0AWhat%20you'd%20like%20to%20promote%3A%0ABest%20way%20to%20reach%20you%3A%0A">✉️ Become a sponsor</a> <span class="wr-addr">Billiardactiontime@gmail.com</span></p>
         </div>
+        <form class="wr-mail" data-wr-mail autocomplete="on">
+          <p class="wr-mail-h">📮 Get The Weekly Rack in your mailbox. Free.</p>
+          <input name="name" required maxlength="80" autocomplete="name" placeholder="Full name" aria-label="Full name">
+          <input name="street" required maxlength="120" autocomplete="address-line1" placeholder="Street address" aria-label="Street address">
+          <div class="wr-mail-row"><input name="city" required maxlength="60" autocomplete="address-level2" placeholder="City" aria-label="City"><input name="state" required maxlength="20" autocomplete="address-level1" placeholder="State" aria-label="State"><input name="zip" required maxlength="10" inputmode="numeric" autocomplete="postal-code" placeholder="ZIP" aria-label="ZIP code"></div>
+          <input name="email" type="email" maxlength="200" autocomplete="email" placeholder="Email (optional)" aria-label="Email (optional)">
+          <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-5000px">
+          <button class="btn btn-green" type="submit">Mail it to me</button>
+          <p class="wr-mail-msg" aria-live="polite"></p>
+          <p class="wr-mail-fine">We only use your address to mail The Weekly Rack. Never shared.</p>
+        </form>
       </section>
       <section data-near-me hidden></section>
       <p class="muted" style="text-align:center;margin:10px 0 0">🎱 New to pool? <a href="/learn-pool/"><b>Start here → Learn Pool</b></a></p>
@@ -324,6 +335,18 @@
     });
 
     fillResultsBox();
+    // The Weekly Rack by mail: name and address straight from the home page box (same list as /mail-club).
+    document.querySelector('[data-wr-mail]')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target, msg = f.querySelector('.wr-mail-msg'), btn = f.querySelector('button');
+      const b = Object.fromEntries(new FormData(f)); b.subscribe = !!b.email;
+      btn.disabled = true; msg.textContent = '';
+      try {
+        await api('/api/mail-club', { method: 'POST', body: b });
+        f.querySelectorAll('input,button,.wr-mail-fine').forEach(x => { x.hidden = true; });
+        msg.textContent = "✓ You're on the list! The Weekly Rack will come to your mailbox.";
+      } catch (err) { msg.textContent = '⚠ ' + err.message; btn.disabled = false; }
+    });
 
     // Tonight's count on the hero button (local date)
     (async () => {

@@ -105,3 +105,6 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 - Since Dec 8 no new human-stakes story with a big number has been posted; the last breakouts were Dec 1-3. Post one NEW-person story a day again (not Efren every time, not Mosconi, not Pro Billiard Series results), with the money/score in line one.
 - Posts with hashtags only and no sentence ("Kick shot #efrenreyes #usapool", 48 reach) and Shot Line/app promos (17) do poorly. Always write at least one full sentence and end with a real question.
 - Article-share posts: cut to at most 1 every 2 days, link in the first comment. Articles are fed by search, not Facebook; keep 2 a day (Dec 9-11: 5 articles, all 200, in sitemap, 2,153 URLs, /version.json matches latest commit).
+
+## Owner decisions (do not undo)
+- Dec 18, 2026: the home page "The Weekly Rack" box is for SPONSORS of the printed newsletter ("Sponsor The Weekly Rack", "Become a sponsor" email button) plus a form where players sign up to get it by mail with name and address (/api/mail-club). Do not reword it to "Email us your tournament" or remove the mail form.
