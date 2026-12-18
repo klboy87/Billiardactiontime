@@ -40,6 +40,7 @@ import { appPageFor, fillShell } from './apppages.js';
 import { FONT_LINKS, socialLinksHtml, youtubeShortsHtml } from './social.js';
 import { buildNewsletter } from './newsletter.js';
 import { mailClubPage, cleanMailAddress, MAIL_CLUB_PATH } from './mailclub.js';
+import { signupPage, signupQrPage, SIGNUP_PATH, SIGNUP_QR_PATH, IN_PERSON } from './signup.js';
 import * as GU from './guides.js';
 import * as BL from './blog.js';
 import { activityPayload } from './activity.js';
@@ -466,6 +467,17 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         if (D.addShotLineInvite(db, { email, spot, visitor: visitorId(req, day), day })) log('shot line invite sign-up');
       }
       return json(req, res, 200, { ok: true });
+    }
+    // In-person sign-up page: many people sign up from one phone, so it gets its own, looser limit.
+    if (m === 'POST' && p === '/api/signup-in-person') {
+      if (limitedBy(fastHits, clientIp(req) + ':inperson', 120, 3_600_000)) return json(req, res, 429, { error: 'Too many sign-ups from this device. Try again later.' });
+      const b = (await readJson(req)) || {};
+      if (clean(b.website)) return json(req, res, 200, { ok: true });   // honeypot filled: a bot
+      const email = clean(b.email).toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return json(req, res, 400, { error: 'Check the email address and try again' });
+      const added = D.addSubscriber(db, email, IN_PERSON);
+      if (added) log('in-person sign-up');
+      return json(req, res, 200, { ok: true, already: !added }, { 'Cache-Control': 'no-store' });
     }
     if (m === 'POST' && (p === '/api/claims' || p === '/api/reports' || p === '/api/subscribe')) {
       if (limited(clientIp(req) + ':form')) return json(req, res, 429, { error: 'Too many requests. Try again later.' });
@@ -1212,6 +1224,8 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       return html(200, out);
     }
     if ((m === 'GET' || m === 'HEAD') && (p === '/about' || p === '/about/')) { SEO.ensureFooter(db); trackVisit(req, 'about'); return html(200, GU.aboutPage(cfg)); }
+    if ((m === 'GET' || m === 'HEAD') && (p === SIGNUP_QR_PATH || p === SIGNUP_QR_PATH + '/')) return send(req, res, 200, signupQrPage(), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' });
+    if ((m === 'GET' || m === 'HEAD') && (p === SIGNUP_PATH || p === SIGNUP_PATH + '/')) return send(req, res, 200, signupPage(), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
     if ((m === 'GET' || m === 'HEAD') && (p === MAIL_CLUB_PATH || p === MAIL_CLUB_PATH + '/')) { SEO.ensureFooter(db); trackVisit(req, 'mail-club'); return html(200, mailClubPage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (p === '/contact' || p === '/contact/')) { SEO.ensureFooter(db); trackVisit(req, 'contact'); return html(200, GU.contactPage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (p === '/terms' || p === '/terms/')) { SEO.ensureFooter(db); trackVisit(req, 'terms'); return html(200, SEO.termsPage(cfg)); }

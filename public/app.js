@@ -1143,7 +1143,7 @@
         : '<p class="muted">No page views recorded yet.</p>'}
       <h2>Visitors Per Day <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.daily.length} days</span></h2>
       <table class="t"><tbody>${barRows(tr.daily.slice().reverse().map(d => ({ ...d, label: dayLabel(d.day) })), 'label', 'visitors')}</tbody></table>
-      ${tr.signups ? `<h2>Email Signups Per Day <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.signups.length} days · ${tr.subscribers} on the list</span></h2>
+      ${tr.signups ? `<h2>Email Signups Per Day <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.signups.length} days · ${tr.subscribers} on the list${tr.inPerson ? ` · ${tr.inPerson} more signed up in person (not counted here)` : ''}</span></h2>
       <table class="t"><tbody>${barRows(tr.signups.slice().reverse().map(d => ({ ...d, label: dayLabel(d.day) })), 'label', 'signups')}</tbody></table>` : ''}
       <h2>Campaigns <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.days || 30} days, by utm_campaign</span></h2>
       ${(tr.campaigns || []).length ? `<table class="t"><thead><tr><th>Campaign</th><th>Sources</th><th style="text-align:right">Visitors</th><th style="text-align:right">Signups</th></tr></thead><tbody>${tr.campaigns.map(c => `<tr><td><b>${esc(c.campaign)}</b></td><td class="muted">${esc(c.sources || '')}</td><td style="text-align:right">${c.visitors}</td><td style="text-align:right">${c.signups}</td></tr>`).join('')}</tbody></table>
@@ -1175,6 +1175,7 @@
         <div class="stat"><strong>${summary.pending}</strong><span>Pending Review</span></div>
         <div class="stat"><strong>${summary.venues}</strong><span>Venues</span></div>
         <div class="stat"><strong>${summary.subscribers}</strong><span>Subscribers</span></div>
+        <div class="stat"><strong>${summary.inPerson ?? 0}</strong><span>In-Person Sign-ups</span></div>
         <div class="stat"><strong>${summary.mailAddresses ?? 0}</strong><span>Mailing Addresses</span></div>
       </div>
       <div class="actbar"><button class="btn btn-blue" id="syncBtn">Sync Now</button><span id="syncMsg" class="muted"></span></div>
@@ -1182,7 +1183,7 @@
       <div class="card" id="nlBox" style="padding:16px">
         <p class="muted" style="margin-top:0">Written automatically from this week's listings. To send it: 1) <b>Copy Emails</b> and paste them into the <b>BCC</b> line of a new Gmail message (BCC keeps everyone's address private). 2) <b>Copy Subject</b> into the subject line. 3) <b>Copy Email</b> and paste it into the message body. 4) Send it to yourself first to check, then to the list.</p>
         <div class="actbar" style="flex-wrap:wrap">
-          <button class="btn btn-blue btn-sm" id="nlEmails">Copy Emails (<span id="nlCount">${summary.subscribers}</span>)</button>
+          <button class="btn btn-blue btn-sm" id="nlEmails">Copy Emails (<span id="nlCount">${summary.subscribers + (summary.inPerson ?? 0)}</span>)</button>
           <button class="btn btn-out btn-sm" id="nlCsv">Download Subscribers (CSV)</button>
           <button class="btn btn-out btn-sm" id="nlSubject">Copy Subject</button>
           <button class="btn btn-green btn-sm" id="nlCopy">Copy Email</button>

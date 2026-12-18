@@ -409,7 +409,9 @@ export function summary(db) {
     removed: one("SELECT COUNT(*) n FROM tournaments WHERE status='removed'"),
     venues: one('SELECT COUNT(*) n FROM venues'),
     venuesWithoutCoordinates: one('SELECT COUNT(*) n FROM venues WHERE lat IS NULL'),
-    subscribers: one('SELECT COUNT(*) n FROM subscribers'),
+    // In-person sign-ups (/signup) get the daily email but are counted on their own, not in subscribers.
+    subscribers: one("SELECT COUNT(*) n FROM subscribers WHERE campaign IS NOT 'in-person'"),
+    inPerson: one("SELECT COUNT(*) n FROM subscribers WHERE campaign = 'in-person'"),
     mailAddresses: one('SELECT COUNT(*) n FROM mail_addresses'),
     recentRuns: db.prepare('SELECT * FROM sync_runs ORDER BY id DESC LIMIT 10').all(),
     claims: db.prepare(`SELECT c.id, c.email, c.name, c.created_at, c.tournament_id, t.name AS tournament FROM claims c JOIN tournaments t ON t.id=c.tournament_id
@@ -446,7 +448,7 @@ export function removeMailAddress(db, id) {
   return db.prepare('DELETE FROM mail_addresses WHERE id = ?').run(Number(id)).changes > 0;
 }
 export function addSubscriber(db, email, campaign = null) {
-  db.prepare('INSERT OR IGNORE INTO subscribers (email, campaign) VALUES (?,?)').run(email, campaign || null);
+  return db.prepare('INSERT OR IGNORE INTO subscribers (email, campaign) VALUES (?,?)').run(email, campaign || null).changes > 0;
 }
 // Mosconi Cup "Pick the winner": a visitor can change their pick until picks close.
 export function addMosconiPick(db, visitor, team, score = null) {
@@ -693,19 +695,20 @@ export function visitBreakdown(db, { days = 30, dailyDays = 14, todayStr = today
   for (let i = dailyDays - 1; i >= 0; i--) { const d = daysAgo(i); daily.push({ day: d, visitors: byDay.get(d) || 0 }); }
   const visitors = db.prepare(`SELECT COUNT(*) n FROM (SELECT DISTINCT day, visitor FROM visits WHERE day >= ?)`).get(since).n;
   // New email signups per day (UTC dates, as stored) and the current list size.
-  const subRows = db.prepare(`SELECT substr(created_at, 1, 10) day, COUNT(*) n FROM subscribers WHERE created_at >= ? GROUP BY day`).all(dailySince);
+  const subRows = db.prepare(`SELECT substr(created_at, 1, 10) day, COUNT(*) n FROM subscribers WHERE created_at >= ? AND campaign IS NOT 'in-person' GROUP BY day`).all(dailySince);
   const subByDay = new Map(subRows.map(r => [r.day, Number(r.n)]));
   const signups = [];
   for (let i = dailyDays - 1; i >= 0; i--) { const d = daysAgo(i); signups.push({ day: d, signups: subByDay.get(d) || 0 }); }
-  const subscribers = Number(db.prepare('SELECT COUNT(*) n FROM subscribers').get().n);
+  const subscribers = Number(db.prepare("SELECT COUNT(*) n FROM subscribers WHERE campaign IS NOT 'in-person'").get().n);
+  const inPerson = Number(db.prepare("SELECT COUNT(*) n FROM subscribers WHERE campaign = 'in-person'").get().n);
   // Visitors and email signups per utm_campaign (e.g. mosconi2026 vs bio), with the sources each came from.
   const campRows = db.prepare(`SELECT campaign, COUNT(DISTINCT day || '|' || visitor) visitors, GROUP_CONCAT(DISTINCT source) sources FROM campaign_visits WHERE day >= ? GROUP BY campaign`).all(since);
-  const campSubs = new Map(db.prepare(`SELECT campaign, COUNT(*) n FROM subscribers WHERE campaign IS NOT NULL AND created_at >= ? GROUP BY campaign`).all(since).map(r => [r.campaign, Number(r.n)]));
+  const campSubs = new Map(db.prepare(`SELECT campaign, COUNT(*) n FROM subscribers WHERE campaign IS NOT NULL AND campaign != 'in-person' AND created_at >= ? GROUP BY campaign`).all(since).map(r => [r.campaign, Number(r.n)]));
   const campaigns = campRows.map(r => ({ campaign: r.campaign, visitors: Number(r.visitors), signups: campSubs.get(r.campaign) || 0, sources: String(r.sources || '').split(',').filter(Boolean).sort().join(', ') }));
   for (const [campaign, n] of campSubs) if (!campaigns.some(c => c.campaign === campaign)) campaigns.push({ campaign, visitors: 0, signups: n, sources: '' });
   campaigns.sort((a, b) => b.visitors - a.visitors || b.signups - a.signups || a.campaign.localeCompare(b.campaign));
   return {
-    days, visitors: Number(visitors), signups, subscribers, campaigns: campaigns.slice(0, 25),
+    days, visitors: Number(visitors), signups, subscribers, inPerson, campaigns: campaigns.slice(0, 25),
     sources: sources.map(r => ({ source: r.source, visitors: Number(r.visitors) })),
     pages: pages.map(r => ({ page: r.page, views: Number(r.views) })),
     daily

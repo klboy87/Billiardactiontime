@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createApp } from '../src/app.js';
+import { openDb, addSubscriber, listSubscribers, summary, visitBreakdown } from '../src/db.js';
+import { getConfig } from '../src/config.js';
+import { listLine } from '../src/maillist.js';
+
+test('in-person sign-ups join the daily list but are counted on their own', async () => {
+  const db = openDb(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'inperson-')), 't.db'));
+  addSubscriber(db, 'web@x.com', 'popup');
+  const server = createApp(db, getConfig({ ADMIN_TOKEN: 'x'.repeat(24), PUBLIC_URL: 'http://127.0.0.1:3000', PORT: '0' }));
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = body => fetch(base + '/api/signup-in-person', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    const page = await fetch(base + '/signup');
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.match(html, /Sign me up/);
+    assert.match(html, /noindex/);
+    assert.ok(!html.includes('email-popup.js'));   // no pop-up on the hand-over page
+
+    const qr = await (await fetch(base + '/signup/qr')).text();
+    assert.match(qr, /signup-qr\.svg/);
+    assert.match(qr, /rel="manifest" href="\/signup-app\.json"/);
+    for (const f of ['/signup-qr.svg', '/signup-app.json', '/signup.js', '/signup-qr.js']) assert.equal((await fetch(base + f)).status, 200, f);
+    assert.equal((await (await fetch(base + '/signup-app.json')).json()).start_url, '/signup/qr');
+
+    assert.equal((await post({ email: 'nope' })).status, 400);
+    let r = await post({ email: ' Pat@Pool.com ' });
+    assert.deepEqual(await r.json(), { ok: true, already: false });
+    r = await post({ email: 'pat@pool.com' });
+    assert.deepEqual(await r.json(), { ok: true, already: true });
+    r = await post({ email: 'web@x.com' });
+    assert.equal((await r.json()).already, true);   // already on the list from the website: stays a website sign-up
+    await post({ email: 'bot@spam.com', website: 'http://spam' });   // honeypot
+    for (let i = 0; i < 15; i++) assert.equal((await post({ email: `p${i}@pool.com` })).status, 200);   // many from one phone is fine
+  } finally { server.close(); }
+
+  const emails = listSubscribers(db).map(s => s.email);
+  assert.ok(emails.includes('pat@pool.com'));   // gets the daily email
+  assert.ok(!emails.includes('bot@spam.com'));
+  assert.equal(emails.length, 17);
+  assert.equal(JSON.parse(Buffer.from(listLine(db, '2026-12-17').split(' ')[2], 'base64')).length, 17);
+  const s = summary(db);
+  assert.equal(s.subscribers, 1);   // website count leaves in-person out
+  assert.equal(s.inPerson, 16);
+  const v = visitBreakdown(db, { todayStr: new Date().toISOString().slice(0, 10) });   // sign-up days are stored as UTC dates
+  assert.equal(v.subscribers, 1);
+  assert.equal(v.inPerson, 16);
+  assert.equal(v.signups.reduce((a, d) => a + d.signups, 0), 1);
+  assert.ok(!v.campaigns.some(c => c.campaign === 'in-person'));
+});

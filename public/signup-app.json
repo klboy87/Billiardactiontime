@@ -1,0 +1,16 @@
+{
+  "name": "Billiard Action Time Sign-up",
+  "short_name": "BAT Sign-up",
+  "description": "Show a QR code people scan to join the Billiard Action Time daily email.",
+  "id": "/signup/qr",
+  "start_url": "/signup/qr",
+  "scope": "/signup",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#0b3d2e",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
