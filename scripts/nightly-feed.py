@@ -147,13 +147,14 @@ REC = [
      'Sign-up 6:00 PM, team draw 6:50 PM, play starts 7:00 PM. Valley bar box tables, recently refelted. Source: venue flyer'),
 ]
 REC_ADDR = {'Springfield Tavern': ('30 Ave A', '49037')}
+REC_CLOSED = {('Springfield Tavern', '2026-12-25')}  # venue closed that day: never list it
 feed = json.loads(FEED.read_text())
 have = {e['id'] for e in feed['tournaments']}
 for pre, name, wd, nth, venue, city, st, game, fee, notes in REC:
     got, d = 0, today
     while got < 2 and d < today + dt.timedelta(days=120):
         n = nth_weekday(d, wd)
-        if n and (nth is None or (nth == 'not3' and n != 3) or nth == n):
+        if n and (venue, d.isoformat()) not in REC_CLOSED and (nth is None or (nth == 'not3' and n != 3) or nth == n):
             e = entry(pre, name, d.isoformat(), venue, city, st, *REC_ADDR.get(venue, ('', '')), game=game, fee=fee, notes=notes, venue_in_id=False)  # recurring ids have no venue part
             if e['id'] in have: got += 1  # already listed counts toward the next two
             else: cands.append(e); got += 1
