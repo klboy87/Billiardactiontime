@@ -5,6 +5,8 @@ import { applyDataFixes } from './src/datafixes.js';
 import { makeListLogger } from './src/maillist.js';
 import { startGeo } from './src/geoip.js';
 import { startResultsImport, loadCurated } from './src/dpresults.js';
+import { loadOwnerTournaments } from './src/ownertourneys.js';
+import { geocodePending } from './src/geocode.js';
 import path from 'node:path';
 
 loadEnvFile();
@@ -17,6 +19,12 @@ const geo = process.env.GEOIP === 'off' ? null : startGeo(path.dirname(path.reso
 // Tournament results from DigitalPool, pulled once a day (RESULTS_IMPORT=off turns it off).
 try { console.log(new Date().toISOString(), 'hand-added results loaded:', loadCurated(db, new URL('./content/results', import.meta.url).pathname)); } catch (e) { console.error('hand-added results error', e.message); }
 if (process.env.RESULTS_IMPORT !== 'off') startResultsImport(db, { log: m => console.log(new Date().toISOString(), m) });
+// Tournaments the owner sent in to be added (content/tournaments/*.json): live on every deploy.
+try {
+  const r = loadOwnerTournaments(db, new URL('./content/tournaments', import.meta.url).pathname);
+  console.log(new Date().toISOString(), 'owner tournaments loaded:', JSON.stringify(r.counts), r.problems.length ? 'problems: ' + r.problems.join('; ') : '');
+  if (r.counts.inserted || r.counts.updated) geocodePending(db, cfg, {}).catch(() => {});
+} catch (e) { console.error('owner tournaments error', e.message); }
 const server = createApp(db, cfg, { log: m => console.log(new Date().toISOString(), m), geo });
 
 server.listen(cfg.port, () => console.log(`Billiard Action Time running at ${cfg.publicUrl} (port ${cfg.port})`));

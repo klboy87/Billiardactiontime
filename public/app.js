@@ -702,10 +702,10 @@
 
   // Post a Tournament (owner rule, Dec 2026): nobody posts tournaments on their own. This page only offers
   // to email the owner at billiardactiontime@gmail.com, with a ready-made email listing what to include.
-  // The original posting form, now for the owner only (signed in to admin).
-  const postFormPage = async () => {
-    app.innerHTML = `
-      <div class="pagehead"><h1>Post a Tournament</h1><p class="muted">Submitted tournaments are reviewed before they go live.</p></div>
+  // The posting form, for the owner only: it sits at the bottom of the admin page. What the owner posts goes live right away.
+  const postFormPage = async (target = app) => {
+    target.innerHTML = `
+      <p class="muted" style="margin:0 0 10px">Only you can post here. It goes live on the site right away.</p>
       <form class="card" id="postForm">
         <div class="fg"><label>Tournament Name *</label><input name="name" required maxlength="120"></div>
         <div class="two">
@@ -821,7 +821,7 @@
       try {
         const res = await api('/api/tournaments', { method: 'POST', body, headers: { Authorization: 'Bearer ' + adminToken() } });
         recordSubmission({ id: res.id, name: body.name, date: body.date, venue: body.venue, status: res.status, submittedAt: new Date().toISOString() });
-        msg.innerHTML = `<div class="loadwrap"><p class="muted">✓ Submitted${res.count > 1 ? ` ${res.count} weekly dates` : ''}! ${res.count > 1 ? 'They' : 'It'} will appear once an admin approves ${res.count > 1 ? 'them' : 'it'}. <a href="#/account">View it on your account</a>.</p></div>`;
+        msg.innerHTML = `<div class="loadwrap"><p class="muted">✓ Posted${res.count > 1 ? ` ${res.count} weekly dates` : ''}! ${res.count > 1 ? "They're" : "It's"} live on the site now. <a href="#/t/${res.id}">View it</a>.</p></div>`;
         e.target.reset();
         showFlyerPreview(null);
       } catch (err) { msg.innerHTML = errorBox(err.message); }
@@ -829,7 +829,6 @@
   };
 
   routes['/post'] = async () => {
-    if (adminToken()) return postFormPage();   // the owner can still post directly
     const to = 'billiardactiontime@gmail.com';
     const subject = 'Please post my tournament';
     const body = ['Hi Billiard Action Time,', '', 'Please post this tournament:', '',
@@ -1366,7 +1365,9 @@
       ${moneyAdminHtml(moneyAdmin)}
       <h2>Recent Sync Runs</h2>
       <table class="t"><thead><tr><th>Started</th><th>Status</th><th>Fetched</th><th>Inserted</th><th>Updated</th><th>Removed</th></tr></thead>
-      <tbody>${(summary.recentRuns || []).map(r => `<tr><td>${esc((r.started_at || '').replace('T', ' ').slice(0, 19))}</td><td>${esc(r.status)}</td><td>${r.fetched ?? 0}</td><td>${r.inserted ?? 0}</td><td>${r.updated ?? 0}</td><td>${r.removed ?? 0}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No sync runs yet.</td></tr>'}</tbody></table>`;
+      <tbody>${(summary.recentRuns || []).map(r => `<tr><td>${esc((r.started_at || '').replace('T', ' ').slice(0, 19))}</td><td>${esc(r.status)}</td><td>${r.fetched ?? 0}</td><td>${r.inserted ?? 0}</td><td>${r.updated ?? 0}</td><td>${r.removed ?? 0}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No sync runs yet.</td></tr>'}</tbody></table>
+      <h2>➕ Post a Tournament</h2>
+      <div id="adminPost">${loading('Loading the form…')}</div>`;
 
     if (sl) {   // Shot Line invite list: download, copy for BCC, remove
       let slList = sl.list.slice();
@@ -1415,6 +1416,7 @@
     newsletterAdmin();
     mailAdmin();
     phoneAdmin();
+    postFormPage(document.getElementById('adminPost'));
     document.getElementById('syncBtn').addEventListener('click', async () => {
       const m = document.getElementById('syncMsg'); m.textContent = 'Syncing…';
       try { const r = await api('/api/admin/sync', { method: 'POST' }); m.textContent = `Done: ${r.status}${r.message ? ' — ' + r.message : ''}`; }

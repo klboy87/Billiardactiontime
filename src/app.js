@@ -554,8 +554,9 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         const date = new Date(Date.parse(v.value.date + 'T00:00:00Z') + k * 7 * 864e5).toISOString().slice(0, 10);
         ids.push(D.createLocalTournament(db, { ...v.value, date }, v.flyer));
       }
+      for (const id of ids) D.setStatus(db, id, 'published', 1);   // only the owner can post, so it goes live right away
       setImmediate(() => geocodePending(db, cfg, { fetchFn, log }).catch(() => {}));
-      return json(req, res, 201, { id: ids[0], ids, count: ids.length, status: 'pending' });
+      return json(req, res, 201, { id: ids[0], ids, count: ids.length, status: 'published' });
     }
 
     if (m === 'POST' && p === '/api/hooks/tournaments') {

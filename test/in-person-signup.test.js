@@ -91,6 +91,32 @@ test('only the owner can post a tournament; everyone else is told to email', asy
     assert.equal(r.status, 403);
     assert.match((await r.json()).error, /billiardactiontime@gmail\.com/);
     r = await fetch(base + '/api/tournaments', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body });
-    assert.notEqual(r.status, 403);   // the owner still can (validation may still ask for fields)
+    assert.notEqual(r.status, 403);   // the owner still can
+    const full = JSON.stringify({ name: 'Friday 9-Ball', date: '2027-01-08', time: '19:00', game: '9-Ball', venue: { name: 'Rack Room', address: '1 Main St', city: 'Detroit', state: 'MI' } });
+    r = await fetch(base + '/api/tournaments', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: full });
+    const j = await r.json();
+    if (r.status === 201) assert.equal(j.status, 'published');   // the owner's posts go live right away
+    else assert.ok(j.error, 'validation message');
   } finally { server.close(); }
+});
+
+test('tournaments the owner sends in (content/tournaments) load as published listings', async () => {
+  const { loadOwnerTournaments } = await import('../src/ownertourneys.js');
+  const { getTournament } = await import('../src/db.js');
+  const db = openDb(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'own-')), 't.db'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'owndir-'));
+  const soon = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+  const rec = { name: 'Friday 9-Ball', date: soon, time: '19:00', game: '9-Ball', repeatWeeks: 2, venue: { name: 'Rack Room', address: '1 Main St', city: 'Detroit', state: 'MI' } };
+  fs.writeFileSync(path.join(dir, 'week.json'), JSON.stringify({ tournaments: [rec, { name: 'Old', date: '2020-01-01', venue: { name: 'X', city: 'Y', state: 'MI' } }, { name: 'No city', date: soon, venue: { name: 'X' } }] }));
+  let r = loadOwnerTournaments(db, dir);
+  assert.equal(r.counts.inserted, 3);   // first date + 2 weekly repeats
+  assert.equal(r.counts.skipped, 2);
+  assert.equal(r.problems.length, 1);   // the past date is skipped quietly; the missing city is reported
+  const rows = db.prepare("SELECT id, status, verified FROM tournaments WHERE source='owner'").all();
+  assert.ok(rows.every(x => x.status === 'published' && x.verified === 1));
+  assert.equal(getTournament(db, rows[0].id).name, 'Friday 9-Ball');
+  r = loadOwnerTournaments(db, dir);   // next deploy: nothing duplicated
+  assert.equal(r.counts.inserted, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM tournaments WHERE source='owner'").get().n, 3);
+  assert.deepEqual(loadOwnerTournaments(db, path.join(dir, 'missing')).counts.inserted, 0);
 });

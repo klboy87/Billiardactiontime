@@ -13,7 +13,8 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 
 ## Tournament posting: email only (owner instruction, Dec 17, 2026)
 - Nobody posts tournaments on their own. The "Post a Tournament" page (/post) only offers emailing the details to **billiardactiontime@gmail.com**; `POST /api/tournaments` refuses anyone without the admin token.
-- The owner, signed in to admin on that browser, still sees the posting form at /post. Don't bring back public posting.
+- The owner's posting form is at the bottom of the admin page (what the owner posts goes live right away). Don't bring back public posting.
+- When the owner sends Claude a tournament to add, put it in `content/tournaments/*.json` (format in `content/tournaments/README.md`) and push to `main`; it goes live on the deploy.
 
 ## Deploy
 - Deploy branch: **`main`**. Railway (Nixpacks, `railway.json`) auto-deploys every push to `main`. Start: `node server.js`, healthcheck `/api/health`.
