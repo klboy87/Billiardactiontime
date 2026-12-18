@@ -325,7 +325,7 @@
       form.addEventListener('submit', async e => {
         e.preventDefault();
         const email = new FormData(form).get('email');
-        try { await api('/api/subscribe', { method: 'POST', body: { email } }); recordAlert(email); form.hidden = true; msg.textContent = "✓ You're in! Watch for the weekend email."; try { localStorage.setItem('bat_subscribed', '1'); } catch {} }
+        try { await api('/api/subscribe', { method: 'POST', body: { email } }); recordAlert(email); form.hidden = true; msg.textContent = "✓ You're in! Your free 30-Day Practice Program is on its way to your inbox."; try { localStorage.setItem('bat_subscribed', '1'); } catch {} }
         catch (err) { msg.textContent = '⚠ ' + err.message; }
       });
     })();
@@ -1034,6 +1034,52 @@
     });
   }
 
+  // Admin: the free 30-Day Practice Program. New subscribers are emailed a one-time link automatically; the owner
+  // makes one-time links for people already on the list and sends them personally.
+  async function practiceAdmin() {
+    const box = document.getElementById('ppBox'); if (!box) return;
+    const when = t => t ? new Date(t.replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? '' : 'Z')).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+    const SUBJ = 'Your free 30-Day Pool Practice Program 🎱';
+    const body = u => `Hi!\n\nThanks for being on the Billiard Action Time list. Here's a gift: our 30-Day Pool Practice Program, 30 days of drills with table diagrams, a test every week to track your progress, and a certificate when you finish.\n\nDownload it here:\n${u}\n\nIMPORTANT: this is a ONE-TIME download link. It works once, so save the PDF to your phone or computer as soon as it opens.\n\nSee you on the table,\nThe Billiard Action Time team\nhttps://billiardactiontime.com`;
+    const mailto = (email, u) => `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(SUBJ)}&body=${encodeURIComponent(body(u))}`;
+    const status = l => l.downloadedAt ? `✅ Downloaded ${when(l.downloadedAt)}${l.blocked ? ` · tried again ${l.blocked}×` : ''}` : l.source === 'owner' ? '⏳ Not downloaded yet' : l.emailedAt ? `📧 Emailed ${when(l.emailedAt)}` : l.emailError ? '⚠ Email failed' : '⏳ Email waiting';
+    let made = [];
+    const draw = d => {
+      const st = d.stats || {};
+      box.innerHTML = `
+        <p class="muted" style="margin-top:0">Everyone who signs up gets an email right away with a <b>one-time</b> download link. Each link downloads the PDF once (a second try in the first 10 minutes still works, for phones that cut a download off). Every download is logged below.</p>
+        <p style="margin:6px 0">${d.emailOn ? '✅ Automatic email is on.' : '⚠ <b>Automatic email is off</b> until the email service is connected. Sign-ups still get a link; it sends as soon as email is on.'} ${d.pdfReady ? '✅ PDF ready.' : '⚠ PDF key missing.'}</p>
+        <div class="stats"><div class="stat"><strong>${st.links || 0}</strong><span>Links made</span></div><div class="stat"><strong>${st.emailed || 0}</strong><span>Emailed</span></div><div class="stat"><strong>${st.downloaded || 0}</strong><span>Downloaded</span></div><div class="stat"><strong>${st.blocked || 0}</strong><span>Used-link tries</span></div></div>
+        <h3 style="margin:14px 0 6px">Send it to people already on the list</h3>
+        <p class="muted" style="margin:0 0 8px">Makes one link for each subscriber who doesn't have one yet. Then tap <b>✉️ Write email</b> on each row: your email app opens with their link and a ready message (it says the link is a one-time download).</p>
+        <div class="actbar" style="flex-wrap:wrap"><button class="btn btn-blue btn-sm" id="ppMake">Make links for current subscribers</button><button class="btn btn-out btn-sm" id="ppCsv">Download links (CSV)</button><span id="ppMsg" class="muted"></span></div>
+        ${made.length ? `<p style="margin:8px 0"><b>${made.length} new links:</b></p>` : ''}
+        <div style="max-height:520px;overflow:auto"><table class="t"><thead><tr><th>Email</th><th>From</th><th>Status</th><th></th></tr></thead><tbody>
+        ${(d.links || []).map(l => `<tr><td>${esc(l.email)}</td><td>${l.source === 'owner' ? 'You' : 'Sign-up'}</td><td>${esc(status(l))}</td><td style="white-space:nowrap">${l.source === 'owner' && !l.downloadedAt ? `<a class="btn btn-green btn-sm" href="${esc(mailto(l.email, l.url))}">✉️ Write email</a> ` : ''}<button class="btn btn-out btn-sm" data-pp-copy="${esc(l.url)}">Copy link</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">No links yet.</td></tr>'}
+        </tbody></table></div>`;
+      const msg = t => { const el = document.getElementById('ppMsg'); if (el) el.textContent = t; };
+      document.getElementById('ppMake').addEventListener('click', async () => {
+        if (!confirm('Make a one-time link for every subscriber who doesn\u2019t have one yet?')) return;
+        try { made = (await api('/api/admin/practice-links/owner', { method: 'POST', body: {} })).made; load(made.length ? `✓ Made ${made.length} links.` : 'Everyone already has a link.'); }
+        catch (e) { msg('⚠ ' + e.message); }
+      });
+      document.getElementById('ppCsv').addEventListener('click', () => {
+        const rows = [['email', 'from', 'link', 'downloaded']].concat((d.links || []).map(l => [l.email, l.source === 'owner' ? 'you' : 'sign-up', l.url, l.downloadedAt || '']));
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv' }));
+        a.download = `practice-program-links-${localIso(new Date())}.csv`; document.body.appendChild(a); a.click(); a.remove();
+      });
+      box.querySelectorAll('[data-pp-copy]').forEach(b => b.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(b.dataset.ppCopy); msg('✓ Link copied.'); } catch { window.prompt('Copy this:', b.dataset.ppCopy); }
+      }));
+    };
+    const load = async note => {
+      try { draw(await api('/api/admin/practice-links')); if (note) { const el = document.getElementById('ppMsg'); if (el) el.textContent = note; } }
+      catch (e) { box.innerHTML = `<p class="muted">Could not load: ${esc(e.message)}</p>`; }
+    };
+    load();
+  }
+
   // Admin: the weekly email (built by the server from the listings) plus the subscriber list.
   async function newsletterAdmin() {
     const msg = t => { const el = document.getElementById('nlMsg'); if (el) el.textContent = t; };
@@ -1297,6 +1343,8 @@
         <div id="nlPreview" style="border:1px solid #ddd;border-radius:8px;background:#fff;color:#222;padding:10px;max-height:520px;overflow:auto">Loading…</div>
         <form id="nlRemove" class="actbar" style="margin-top:12px;flex-wrap:wrap"><input name="email" type="email" required placeholder="Email to unsubscribe" style="max-width:280px"><button class="btn btn-out btn-sm" type="submit">Remove From List</button></form>
       </div>
+      <h2>📘 30-Day Practice Program</h2>
+      <div class="card" id="ppBox" style="padding:16px"><p class="muted" style="margin:0">Loading…</p></div>
       <h2>📬 Mailing Addresses</h2>
       <div class="card" style="padding:16px">
         <p class="muted" style="margin-top:0">Home addresses people added for The Weekly Rack printed newsletter, newest first, from <a href="/mail-club" target="_blank">billiardactiontime.com/mail-club</a> and the in-person sign-up page <a href="/signup" target="_blank">billiardactiontime.com/signup</a>. These are private: never post or share them.</p>
@@ -1437,6 +1485,7 @@
       })().finally(finish);
     });
     newsletterAdmin();
+    practiceAdmin();
     mailAdmin();
     phoneAdmin();
     postFormPage(document.getElementById('adminPost'));

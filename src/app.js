@@ -40,6 +40,7 @@ import { appPageFor, fillShell } from './apppages.js';
 import { FONT_LINKS, socialLinksHtml, youtubeShortsHtml } from './social.js';
 import { buildNewsletter } from './newsletter.js';
 import { mailClubPage, cleanMailAddress, MAIL_CLUB_PATH } from './mailclub.js';
+import * as PP from './practiceprogram.js';
 import { signupPage, signupQrPage, cleanSignup, SIGNUP_PATH, SIGNUP_QR_PATH, IN_PERSON } from './signup.js';
 import * as GU from './guides.js';
 import * as BL from './blog.js';
@@ -135,6 +136,17 @@ export function validateSubmission(b) {
 // ---- the server ------------------------------------------------------------
 const INDEXNOW_KEY = '7c1f4a9e2b6d48d3a05e9f1c3b8d2e6a';   // public by design: served at /<key>.txt to prove we own the site
 export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null } = {}) {
+  // Free 30-Day Practice Program: every new subscriber is emailed a one-time download link (see practiceprogram.js).
+  PP.initPracticeTables(db);
+  const ppFile = fileURLToPath(new URL('../content/practice/program.pdf.enc', import.meta.url));
+  let ppPdf;   // loaded on first download
+  const ppMailer = PP.makeMailer({ RESEND_API_KEY: cfg.resendKey, MAIL_FROM: cfg.mailFrom }, fetchFn);
+  const welcome = email => {
+    const token = PP.makeLink(db, email, 'signup');
+    PP.sendLink(db, ppMailer, cfg.publicUrl, token).then(ok => log(ok ? 'practice program emailed' : 'practice program email waiting')).catch(() => {});
+  };
+  const addSub = (email, campaign) => { const added = D.addSubscriber(db, email, campaign); if (added) welcome(email); return added; };
+  if (ppMailer) setInterval(() => PP.sendPending(db, ppMailer, cfg.publicUrl).catch(() => {}), 5 * 60_000).unref();
   const hits = new Map();
   const limited = ip => {
     const now = Date.now(), list = (hits.get(ip) || []).filter(t => now - t < 3_600_000);
@@ -429,7 +441,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200)) return json(req, res, 400, { error: 'Check your email address (or leave it blank)' });
       if (isBot(req.headers['user-agent'])) return json(req, res, 200, { ok: true, bar: '' });
       D.addMosconiPick(db, sha(clientIp(req) + '|mosconi-pick|' + (cfg.adminToken || 'bat-salt')).toString('hex').slice(0, 32), team, score);
-      if (email) D.addSubscriber(db, email, 'mosconi-pick');
+      if (email) addSub(email, 'mosconi-pick');
       return json(req, res, 200, { ok: true, subscribed: !!email, bar: pickBarHtml(D.mosconiPickStats(db)) });
     }
     // Mosconi Cup watch party submissions: saved for the owner to approve, never shown until approved.
@@ -440,7 +452,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       if (r.error) return json(req, res, 400, { error: r.error });
       if (isBot(req.headers['user-agent'])) return json(req, res, 201, { ok: true });
       D.addWatchParty(db, r.value);
-      if (r.value.subscribe) D.addSubscriber(db, r.value.email, 'watch-party');
+      if (r.value.subscribe) addSub(r.value.email, 'watch-party');
       return json(req, res, 201, { ok: true, subscribed: r.value.subscribe });
     }
     // The Weekly Rack by mail: saves a home mailing address (private, admin-only). Optional email can join the daily list.
@@ -452,7 +464,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       if (r.error) return json(req, res, 400, { error: r.error });
       if (isBot(req.headers['user-agent'])) return json(req, res, 201, { ok: true });
       D.addMailAddress(db, r.value, visitorCampaign(req));
-      if (r.value.subscribe) D.addSubscriber(db, r.value.email, 'mail-club');
+      if (r.value.subscribe) addSub(r.value.email, 'mail-club');
       log('mailing address added');
       return json(req, res, 201, { ok: true, subscribed: r.value.subscribe });
     }
@@ -478,7 +490,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       const v = r.value;
       if (v.kind === 'phone') { D.addPhone(db, { phone: v.phone, name: v.name }, IN_PERSON); log('in-person phone sign-up'); return json(req, res, 200, { ok: true }, { 'Cache-Control': 'no-store' }); }
       if (v.kind === 'address') { D.addMailAddress(db, v.address, IN_PERSON); log('in-person mailing address'); return json(req, res, 200, { ok: true }, { 'Cache-Control': 'no-store' }); }
-      const added = D.addSubscriber(db, v.email, IN_PERSON);
+      const added = addSub(v.email, IN_PERSON);
       if (added) log('in-person sign-up');
       return json(req, res, 200, { ok: true, already: !added }, { 'Cache-Control': 'no-store' });
     }
@@ -488,7 +500,8 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       if (p === '/api/subscribe') {
         const email = clean(b.email).toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return json(req, res, 400, { error: 'Enter a valid email address' });
-        D.addSubscriber(db, email, isBot(req.headers['user-agent']) ? null : ['mosconi', 'popup', 'banner'].includes(b.source) ? b.source : visitorCampaign(req));
+        if (isBot(req.headers['user-agent'])) D.addSubscriber(db, email, null);
+        else addSub(email, ['mosconi', 'popup', 'banner', 'practice'].includes(b.source) ? b.source : visitorCampaign(req));
         return json(req, res, 200, { ok: true });
       }
       const tid = Number(b.tournamentId);
@@ -863,6 +876,16 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         const ok = D.setWatchPartyStatus(db, x[1], x[2] === 'approve' ? 'approved' : 'hidden');
         return json(req, res, ok ? 200 : 404, ok ? { ok: true } : { error: 'Not found' });
       }
+      if (m === 'GET' && p === '/api/admin/practice-links') {
+        const links = PP.listLinks(db).map(l => ({ ...l, url: PP.linkUrl(cfg.publicUrl, l.token), token: undefined }));
+        if (!ppPdf) ppPdf = PP.loadPdf(ppFile, cfg.practicePdfKey);
+        return json(req, res, 200, { stats: PP.stats(db), links, emailOn: !!ppMailer, pdfReady: !!ppPdf }, { 'Cache-Control': 'no-store' });
+      }
+      if (m === 'POST' && p === '/api/admin/practice-links/owner') {
+        const made = PP.makeOwnerLinks(db, cfg.publicUrl);
+        log(`practice program: ${made.length} owner links made`);
+        return json(req, res, 200, { made }, { 'Cache-Control': 'no-store' });
+      }
       if (m === 'GET' && p === '/api/admin/going') return json(req, res, 200, { top: D.goingTop(db) }, { 'Cache-Control': 'no-store' });
       if (m === 'GET' && p === '/api/admin/pageviews') {
         flushPageviews();
@@ -980,6 +1003,17 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       return send(req, res, 200, png, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600', ...dl });
     }
     // ---- search-engine pages (see seo.js) ----
+    if ((m === 'GET' || m === 'HEAD') && p === '/download/practice-program') {
+      const page = (status, h1, msg) => send(req, res, status, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>30-Day Pool Practice Program</title><link rel="stylesheet" href="/styles.css"></head><body><main style="max-width:560px;margin:40px auto;padding:0 16px"><h1>${h1}</h1><p>${msg}</p><p><a class="btn btn-gold" href="/">Go to Billiard Action Time</a></p></main></body></html>`, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      if (isBot(req.headers['user-agent']) || m === 'HEAD') return page(200, '30-Day Pool Practice Program', 'Open this link in your browser to download your program.');
+      if (!ppPdf) ppPdf = PP.loadPdf(ppFile, cfg.practicePdfKey);
+      if (!ppPdf) return page(503, 'Almost ready', 'The download isn’t available for a moment. Please try your link again later; it still works.');
+      const r = PP.useLink(db, url.searchParams.get('t'));
+      if (r.status === 'missing') return page(404, 'Link not found', 'This download link isn’t valid. Check that you copied the whole link from your email, or email <a href="mailto:billiardactiontime@gmail.com">billiardactiontime@gmail.com</a>.');
+      if (r.status === 'used') { log('practice program: used link tried again'); return page(410, 'This link was already used', 'Each 30-Day Practice Program link is a one-time download, and this one has been used. Lost your copy? Email <a href="mailto:billiardactiontime@gmail.com">billiardactiontime@gmail.com</a>.'); }
+      if (r.row.downloads === 0) log('practice program downloaded');
+      return send(req, res, 200, ppPdf, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="30-Day-Pool-Practice-Program.pdf"', 'Cache-Control': 'no-store, private', 'X-Robots-Tag': 'noindex' });
+    }
     const html = (status, body, extra = {}) => send(req, res, status, body, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', ...extra });
     const moved = to => { res.writeHead(301, { Location: to, 'Cache-Control': 'public, max-age=86400' }); res.end(); };
     const notFoundPage = () => { SEO.ensureFooter(db); return html(404, SEO.listingPage(db, cfg, []).replace('<h1>Pool Tournaments by State</h1>', `<h1>Page not found</h1><p>That page moved or never existed. Try a search, or jump to one of these:</p>
@@ -1248,7 +1282,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     // Phones and browsers ask for these at the site root regardless of the page's link tags.
     if ((m === 'GET' || m === 'HEAD') && (p === '/apple-touch-icon.png' || p === '/apple-touch-icon-precomposed.png')) return moved('/icons/apple-touch-icon.png');
     if (m === 'GET' && p === `/${INDEXNOW_KEY}.txt`) return send(req, res, 200, INDEXNOW_KEY, { 'Content-Type': 'text/plain; charset=utf-8' });
-    if (m === 'GET' && p === '/robots.txt') return send(req, res, 200, `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /go/\nSitemap: ${cfg.publicUrl}/sitemap.xml\n`, { 'Content-Type': 'text/plain; charset=utf-8' });
+    if (m === 'GET' && p === '/robots.txt') return send(req, res, 200, `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /go/\nDisallow: /download/\nSitemap: ${cfg.publicUrl}/sitemap.xml\n`, { 'Content-Type': 'text/plain; charset=utf-8' });
 
     const appPage = (m === 'GET' || m === 'HEAD') ? appPageFor(p) : null;
     if (appPage) {

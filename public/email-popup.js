@@ -66,7 +66,7 @@
           set(KEY_SUB, '1');
           form.hidden = true; wrap.querySelector('.email-pop-fine').hidden = true;
           wrap.querySelector('.email-pop-no').textContent = 'Close';
-          msg.textContent = "✓ You're in! Watch for tomorrow's email.";
+          msg.textContent = "✓ You're in! Your free 30-Day Practice Program is on its way to your inbox.";
           document.querySelectorAll('[data-sub-top], #homeSub').forEach(function (el) { el.hidden = true; });
         })
         .catch(function (err) { msg.textContent = '⚠ ' + err.message; btn.disabled = false; });
@@ -108,7 +108,7 @@
         .then(function () {
           set('bat_subscribed', '1');
           form.querySelector('input').hidden = true; btn.hidden = true; form.querySelector('.sub-band-fine').hidden = true;
-          msg.textContent = "✓ You're in! Watch your inbox for tomorrow's email.";
+          msg.textContent = "✓ You're in! Your free 30-Day Practice Program is on its way to your inbox.";
           document.querySelectorAll('.email-pop').forEach(function (el) { el.remove(); });
         })
         .catch(function (err) { msg.textContent = '⚠ ' + err.message; btn.disabled = false; });

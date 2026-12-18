@@ -48,6 +48,10 @@ export function getConfig(env = process.env) {
     ebayCampid: /^\d{10}$/.test((env.EBAY_CAMPID || '').trim()) ? env.EBAY_CAMPID.trim() : '',
     // Optional "support the site" page (Buy Me a Coffee, Ko-fi, PayPal.me) and print-on-demand merch store.
     supportUrl: /^https:\/\/\S+$/.test((env.SUPPORT_URL || '').trim()) ? env.SUPPORT_URL.trim() : '',
-    merchUrl: /^https:\/\/\S+$/.test((env.MERCH_URL || '').trim()) ? env.MERCH_URL.trim() : ''
+    merchUrl: /^https:\/\/\S+$/.test((env.MERCH_URL || '').trim()) ? env.MERCH_URL.trim() : '',
+    // Free 30-Day Practice Program: key that unlocks the encrypted PDF, and the email service that sends the download link.
+    practicePdfKey: (env.PRACTICE_PDF_KEY || '').trim(),
+    resendKey: (env.RESEND_API_KEY || '').trim(),
+    mailFrom: (env.MAIL_FROM || '').trim()
   };
 }
