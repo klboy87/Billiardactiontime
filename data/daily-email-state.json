@@ -161,7 +161,9 @@
     "how-to-film-your-pool-stroke",
     "tournament-formats",
     "dead-combination",
-    "start-a-weekly-pool-tournament"
+    "start-a-weekly-pool-tournament",
+    "three-ball-train",
+    "9-ball-strategy"
   ],
   "log": [
     {
@@ -365,6 +367,13 @@
       "picks": [
         "dead-combination",
         "start-a-weekly-pool-tournament"
+      ]
+    },
+    {
+      "date": "2026-12-18",
+      "picks": [
+        "three-ball-train",
+        "9-ball-strategy"
       ]
     }
   ]
