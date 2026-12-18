@@ -1085,6 +1085,7 @@
           ${[['Today', er.today], ['Last 7 days', er.week], ['Last 30 days', er.month], ['All time', er.allTime]].map(([l, v]) => `<tr><td><b>${l}</b></td><td style="text-align:right">${v.clicks}</td><td style="text-align:right">${v.people}</td></tr>`).join('')}
         </tbody></table>
         <p class="muted" style="font-size:.85em;margin:6px 0 0">Every click on a results link in the email counts once, whichever result it was. Bots are ignored.</p>
+        ${sl.liveNow ? `<h3 style="margin:14px 0 6px">🔴 LIVE NOW bar clicks</h3><table class="t"><tbody>${[['Today', sl.liveNow.today], ['Last 7 days', sl.liveNow.week], ['Last 30 days', sl.liveNow.month], ['All time', sl.liveNow.allTime]].map(([l, v]) => `<tr><td><b>${l}</b></td><td style="text-align:right">${v.clicks} clicks</td><td style="text-align:right">${v.people} people</td></tr>`).join('')}</tbody></table>` : ''}
       </section>` : '';
     const weeklyRackHtml = wr ? `
       <section class="card" id="wrAdmin" style="border:2px solid var(--navy3);padding:14px 16px;margin:16px 0">

@@ -303,6 +303,13 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     // Which build is live (Grok item 53): lets routines spot a push that never deployed.
     if (m === 'GET' && p === '/version.json') return json(req, res, 200, BUILD_INFO, { 'Cache-Control': 'no-store' });
 
+    // LIVE NOW streams (content/live-now.json): only the ones still running.
+    if (m === 'GET' && p === '/api/live-now') {
+      let streams = [];
+      try { streams = (JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, '..', 'content', 'live-now.json'), 'utf8')).streams || [])
+        .filter(x => x && x.title && /^https:\/\//.test(x.url || '') && Date.parse(x.until) > Date.now()).map(x => ({ title: String(x.title).slice(0, 140), url: x.url, where: x.where ? String(x.where).slice(0, 80) : null, until: x.until })); } catch {}
+      return json(req, res, 200, { streams }, { 'Cache-Control': 'public, max-age=60' });
+    }
     if (m === 'GET' && p === '/api/config') return json(req, res, 200, { scan: !!cfg.anthropicKey });
 
     // Beacon the browser app sends on each page it shows: {page, ref, utm}. Only whitelisted
@@ -310,7 +317,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     // Outbound clicks on Amazon gear links (sent by /track-out.js): counted with the sponsor ad clicks.
     if (m === 'POST' && p === '/api/track-out') {
       const b = await readJson(req, 2000).catch(() => null);
-      const kind = ['amazon', 'shotline-signup', 'shotline-share', 'newsletter-biz'].includes(b?.kind) ? b.kind : null;   // shotline-signup: a click on a Shot Line sign-up link or button
+      const kind = ['amazon', 'shotline-signup', 'shotline-share', 'newsletter-biz', 'live-now'].includes(b?.kind) ? b.kind : null;   // shotline-signup: a click on a Shot Line sign-up link or button
       if (kind && !isBot(req.headers['user-agent']) && !limitedBy(outHits, clientIp(req), 60, 3_600_000)) {
         try {
           const day = D.todayIso();

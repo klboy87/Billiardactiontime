@@ -1,0 +1,4 @@
+{
+  "note": "LIVE NOW bar at the top of every page (public/live-now.js) and in the daily email. Add a stream when the owner sends a live link: {title, url, until (ISO time, Detroit offset, when to take it down), where (optional)}. Past 'until' it disappears on its own.",
+  "streams": []
+}
