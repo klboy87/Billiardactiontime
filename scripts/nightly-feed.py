@@ -141,7 +141,12 @@ REC = [
     ('playhoboken-com-', 'Competitive Tournament', 6, 3, 'Play! Hoboken', 'Hoboken', 'NJ', None, 75, 'Source: playhoboken.com. Recurring third Sunday, double elimination'),
     ('californiabilliards-com-', 'One Pocket Tournament', 5, 3, 'California Billiards', 'Fremont', 'CA', 'One Pocket', 30, 'Source: californiabilliards.com. Recurring: third Saturday of the month'),
     ('californiabilliards-com-', '9 Ball Tournament', 6, 3, 'California Billiards', 'Fremont', 'CA', '9-Ball', 30, 'Source: californiabilliards.com. Recurring: third Sunday of the month'),
+    ('springfield-tavern-', '9-Ball Luck of the Draw Doubles', 4, None, 'Springfield Tavern', 'Springfield', 'MI', '9-Ball', 15,
+     'Every Friday. $15 per person, 100% payback (1st 50%, 2nd 30%, 3rd 20%). Luck-of-the-draw doubles, alternate shots, 625 max Fargo. '
+     'Call the 9 (cheese/pocket), 9 on the break counts, loser breaks, no 3-foul rule. Double elimination, race to 3 winners side / 2 losers side, 16-team limit. '
+     'Sign-up 6:00 PM, team draw 6:50 PM, play starts 7:00 PM. Valley bar box tables, recently refelted. Source: venue flyer'),
 ]
+REC_ADDR = {'Springfield Tavern': ('30 Ave A', '49037')}
 feed = json.loads(FEED.read_text())
 have = {e['id'] for e in feed['tournaments']}
 for pre, name, wd, nth, venue, city, st, game, fee, notes in REC:
@@ -149,7 +154,7 @@ for pre, name, wd, nth, venue, city, st, game, fee, notes in REC:
     while got < 2 and d < today + dt.timedelta(days=120):
         n = nth_weekday(d, wd)
         if n and (nth is None or (nth == 'not3' and n != 3) or nth == n):
-            e = entry(pre, name, d.isoformat(), venue, city, st, game=game, fee=fee, notes=notes, venue_in_id=False)  # recurring ids have no venue part
+            e = entry(pre, name, d.isoformat(), venue, city, st, *REC_ADDR.get(venue, ('', '')), game=game, fee=fee, notes=notes, venue_in_id=False)  # recurring ids have no venue part
             if e['id'] in have: got += 1  # already listed counts toward the next two
             else: cands.append(e); got += 1
         d += dt.timedelta(days=1)
