@@ -11,6 +11,10 @@ Site: https://billiardactiontime.com (repo `klboy87/billiardactiontime`). Node (
 - Never put the owner's personal name on anything: pages, posts, emails, issue or PR text, commit messages, logs, code or tests.
 - Use **"Billiard Action Time"** as the owner's name everywhere a name is needed.
 
+## Tournament posting: email only (owner instruction, Dec 17, 2026)
+- Nobody posts tournaments on their own. The "Post a Tournament" page (/post) only offers emailing the details to **billiardactiontime@gmail.com**; `POST /api/tournaments` refuses anyone without the admin token.
+- The owner, signed in to admin on that browser, still sees the posting form at /post. Don't bring back public posting.
+
 ## Deploy
 - Deploy branch: **`main`**. Railway (Nixpacks, `railway.json`) auto-deploys every push to `main`. Start: `node server.js`, healthcheck `/api/health`.
 - Workflow: `git pull --rebase origin main`, commit, `git push origin main`.

@@ -492,7 +492,7 @@ function faqFor(db, upcoming, where, scope) {
   if (fees.length >= 3) qa.push([`How much does it cost to enter a pool tournament in ${where}?`, `Most entry fees are around ${money(fees[Math.floor(fees.length / 2)])}. They range from ${money(fees[0])} to ${money(fees[fees.length - 1])}. Many weekly tournaments also charge a small table fee, so check each listing.`]);
   if (topRooms.length) qa.push([`Which pool halls in ${where} run the most tournaments?`, topRooms.map(r => `<a href="${venuePath(db, r.v)}">${esc(r.v.name)}</a> (${plural(r.n, 'upcoming event')})`).join(', ') + '.']);
   if (big) qa.push([`What is the biggest upcoming pool tournament in ${where}?`, `<a href="${tournamentPath(db, big)}">${esc(big.name)}</a> at ${esc(big.venue.name)} on ${esc(longDate(big.date))}, with ${money(big.added)} added.`]);
-  qa.push([`How do I get my tournament listed?`, `Post it free on the <a href="/post">post a tournament</a> page. Weekly events can be posted for several weeks at once.`]);
+  qa.push([`How do I get my tournament listed?`, `Email the details (and the flyer) to <a href="mailto:billiardactiontime@gmail.com">billiardactiontime@gmail.com</a> and we'll post it for you, free. See the <a href="/post">post a tournament</a> page for what to include.`]);
   const strip = h => h.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
   return {
     html: `<section class="sec seo-sec faq"><h2>Questions about pool tournaments in ${esc(where)}</h2>${qa.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${a}</p></details>`).join('')}</section>`,

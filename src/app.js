@@ -540,7 +540,9 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       if (!mm) return json(req, res, 404, { error: 'No flyer' });
       return send(req, res, 200, Buffer.from(mm[2], 'base64'), { 'Content-Type': mm[1], 'Cache-Control': 'public, max-age=3600' });
     }
+    // Owner rule (Dec 2026): nobody posts tournaments on their own. Requests go by email to billiardactiontime@gmail.com.
     if (m === 'POST' && p === '/api/tournaments') {
+      if (!tokenOk(req, cfg.adminToken)) return json(req, res, 403, { error: 'To get a tournament posted, email the details to billiardactiontime@gmail.com.' });
       if (limited(clientIp(req))) return json(req, res, 429, { error: 'Too many submissions. Try again in an hour.' });
       const body = await readJson(req);
       const v = validateSubmission(body);

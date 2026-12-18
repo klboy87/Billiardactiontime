@@ -78,3 +78,19 @@ test('in-person sign-ups join the daily list but are counted on their own', asyn
   assert.equal(v.signups.reduce((a, d) => a + d.signups, 0), 1);
   assert.ok(!v.campaigns.some(c => c.campaign === 'in-person'));
 });
+
+test('only the owner can post a tournament; everyone else is told to email', async () => {
+  const db = openDb(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'post-')), 't.db'));
+  const token = 'owner-token-' + 'x'.repeat(20);
+  const server = createApp(db, getConfig({ ADMIN_TOKEN: token, PUBLIC_URL: 'http://127.0.0.1:3000', PORT: '0' }));
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const body = JSON.stringify({ name: 'Friday 9-Ball', date: '2027-01-08', venue: 'Rack Room', city: 'Detroit', state: 'MI' });
+  try {
+    let r = await fetch(base + '/api/tournaments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+    assert.equal(r.status, 403);
+    assert.match((await r.json()).error, /billiardactiontime@gmail\.com/);
+    r = await fetch(base + '/api/tournaments', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body });
+    assert.notEqual(r.status, 403);   // the owner still can (validation may still ask for fields)
+  } finally { server.close(); }
+});

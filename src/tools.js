@@ -139,7 +139,7 @@ export function toolPage(cfg, slug) {
 export function directorsPage(cfg) {
   const F = [
     ['🔗', 'A free badge for your website', 'Add a "Find pool tournaments" badge or link to your site so your players can find events near them.', '/link-to-us', 'Get the badge'],
-    ['➕', 'Post your tournament free', 'Takes two minutes. Weekly event? Choose "Repeats every week" and post up to 12 weeks at once.', '/post', 'Post a tournament'],
+    ['➕', 'Get your tournament posted free', 'Email the details and the flyer to billiardactiontime@gmail.com and we post it for you. Weekly event? Say so and we list every week.', '/post', 'How to send it'],
     ['📣', 'Ready-made share graphics', 'Every tournament gets its own page plus square, tall and wide graphics for Facebook, Instagram and TikTok.', '/tonight/', 'See examples'],
     ['🖥️', 'A schedule widget for your website', 'One line of code shows your upcoming tournaments on your own site and updates itself. Find it on your room\'s page.', '/pool-halls/', 'Find your room'],
     ['🖨️', 'A printable poster for your wall', 'Your weekly tournament nights in big type, ready to print and tape up by the door or the bar. It updates whenever your schedule does.', '/pool-halls/', 'Find your room'],

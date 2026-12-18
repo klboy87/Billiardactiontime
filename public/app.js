@@ -700,7 +700,10 @@
     } catch (e) { app.innerHTML = errorBox(e.message); }
   };
 
-  routes['/post'] = async () => {
+  // Post a Tournament (owner rule, Dec 2026): nobody posts tournaments on their own. This page only offers
+  // to email the owner at billiardactiontime@gmail.com, with a ready-made email listing what to include.
+  // The original posting form, now for the owner only (signed in to admin).
+  const postFormPage = async () => {
     app.innerHTML = `
       <div class="pagehead"><h1>Post a Tournament</h1><p class="muted">Submitted tournaments are reviewed before they go live.</p></div>
       <form class="card" id="postForm">
@@ -816,12 +819,50 @@
       const msg = document.getElementById('postMsg');
       msg.innerHTML = loading('Submitting…');
       try {
-        const res = await api('/api/tournaments', { method: 'POST', body });
+        const res = await api('/api/tournaments', { method: 'POST', body, headers: { Authorization: 'Bearer ' + adminToken() } });
         recordSubmission({ id: res.id, name: body.name, date: body.date, venue: body.venue, status: res.status, submittedAt: new Date().toISOString() });
         msg.innerHTML = `<div class="loadwrap"><p class="muted">✓ Submitted${res.count > 1 ? ` ${res.count} weekly dates` : ''}! ${res.count > 1 ? 'They' : 'It'} will appear once an admin approves ${res.count > 1 ? 'them' : 'it'}. <a href="#/account">View it on your account</a>.</p></div>`;
         e.target.reset();
         showFlyerPreview(null);
       } catch (err) { msg.innerHTML = errorBox(err.message); }
+    });
+  };
+
+  routes['/post'] = async () => {
+    if (adminToken()) return postFormPage();   // the owner can still post directly
+    const to = 'billiardactiontime@gmail.com';
+    const subject = 'Please post my tournament';
+    const body = ['Hi Billiard Action Time,', '', 'Please post this tournament:', '',
+      'Tournament name:', 'Date(s) and start time:', 'Weekly? (yes/no):', 'Pool hall name:', 'Address (street, city, state):',
+      'Game (8-ball, 9-ball, 10-ball...):', 'Entry fee:', 'Added money:', 'Race / format / handicap:', 'Contact name and phone:', '',
+      'I attached the flyer (if there is one).', '', 'Thanks!'].join('\n');
+    const mailto = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    app.innerHTML = `
+      <div class="pagehead"><h1>Post a Tournament</h1><p class="muted">Want your tournament on Billiard Action Time? Email it to us and we'll post it for you. It's free.</p></div>
+      <div class="card" style="padding:20px 22px;line-height:1.6;max-width:640px;text-align:center">
+        <div style="font-size:48px;line-height:1">📧</div>
+        <h2 style="margin:8px 0 6px">Email us your tournament</h2>
+        <p style="margin:0 0 14px">Send the details (and the flyer, if you have one) to<br><a href="${mailto}" style="font-size:1.15em;font-weight:800;word-break:break-all">${to}</a></p>
+        <div class="actbar" style="justify-content:center;flex-wrap:wrap">
+          <a class="btn btn-green" href="${mailto}">📧 Email Us Your Tournament</a>
+          <button type="button" class="btn btn-out" id="copyPostEmail">Copy Email Address</button>
+        </div>
+        <p class="muted" id="copyPostMsg" style="min-height:1.2em;margin:8px 0 0"></p>
+      </div>
+      <div class="card" style="padding:16px 22px;line-height:1.6;max-width:640px;margin-top:16px">
+        <h2 style="margin-top:0">What to include</h2>
+        <ul style="margin:0;padding-left:20px">
+          <li>Tournament name, date and start time (and if it's every week)</li>
+          <li>Pool hall name and address</li>
+          <li>Game, entry fee, added money and format</li>
+          <li>A contact name and phone number</li>
+          <li>A photo of the flyer, if there is one</li>
+        </ul>
+        <p class="muted" style="margin:10px 0 0">The button above opens an email with all of this ready to fill in.</p>
+      </div>`;
+    document.getElementById('copyPostEmail').addEventListener('click', async () => {
+      const m = document.getElementById('copyPostMsg');
+      try { await navigator.clipboard.writeText(to); m.textContent = '✓ Copied ' + to; } catch { window.prompt('Copy this email address:', to); }
     });
   };
 
@@ -3040,12 +3081,12 @@
       <div class="card">
         <h2>How It Works</h2>
         <ol class="steps3">
-          <li>Upload a flyer or screenshot.</li>
-          <li>We read the information from it.</li>
-          <li>We review and publish it.</li>
+          <li>Take a photo or screenshot of the flyer.</li>
+          <li>Email it to billiardactiontime@gmail.com.</li>
+          <li>We review and post it.</li>
         </ol>
         <div class="actbar">
-          <button class="btn btn-blue" id="scoutUploadBtn">⬆ Upload flyer</button>
+          <a class="btn btn-blue" href="#/post">📧 Email Us a Flyer</a>
           <a class="btn btn-out" href="#/account">View my scouts</a>
         </div>
         <input type="file" id="scoutFlyerInput" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none">
@@ -3057,7 +3098,7 @@
         <div id="badgeGrid" class="badgegrid">${loading('Checking verified count…')}</div>
       </div>`;
 
-    document.getElementById('scoutUploadBtn').addEventListener('click', () => document.getElementById('scoutFlyerInput').click());
+    document.getElementById('scoutUploadBtn')?.addEventListener('click', () => document.getElementById('scoutFlyerInput').click());
     document.getElementById('scoutFlyerInput').addEventListener('change', async e => {
       const file = e.target.files[0];
       const status = document.getElementById('scoutStatus');
