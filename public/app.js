@@ -931,6 +931,46 @@
     });
   }
 
+  // Admin: phone numbers from the in-person sign-up page (/signup), counted separately from email.
+  async function phoneAdmin() {
+    const msg = t => { const el = document.getElementById('phMsg'); if (el) el.textContent = t; };
+    const box = document.getElementById('phList'), count = document.getElementById('phCount');
+    if (!box) return;
+    const fmt = d => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+    let list = [];
+    const show = () => {
+      count.textContent = list.length;
+      box.innerHTML = list.length ? `<table class="t"><thead><tr><th>Phone</th><th>Name</th><th>Email</th><th>Added</th><th></th></tr></thead><tbody>${list.map(x =>
+        `<tr><td>${esc(fmt(x.phone))}</td><td>${esc(x.name || '')}</td><td>${esc(x.email || '')}</td><td>${esc((x.createdAt || '').slice(0, 10))}</td><td><button class="btn btn-out btn-sm" data-ph-remove="${x.id}">Remove</button></td></tr>`).join('')}</tbody></table>`
+        : '<p class="muted">No phone numbers yet. They come from billiardactiontime.com/signup</p>';
+    };
+    try { list = (await api('/api/admin/phones')).phones; show(); }
+    catch (e) { box.textContent = 'Could not load phone numbers: ' + e.message; return; }
+    document.getElementById('phCopy').addEventListener('click', async () => {
+      if (!list.length) return msg('No phone numbers yet.');
+      const text = list.map(x => fmt(x.phone)).join('\n');
+      try { await navigator.clipboard.writeText(text); msg(`✓ Copied ${list.length} numbers.`); }
+      catch { window.prompt('Copy this:', text); }
+    });
+    document.getElementById('phCsv').addEventListener('click', () => {
+      if (!list.length) return msg('No phone numbers yet.');
+      const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = 'phone,name,email,signed_up\n' + list.map(x => [fmt(x.phone), x.name, x.email, x.createdAt].map(q).join(',')).join('\n') + '\n';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = `phone-numbers-${localIso(new Date())}.csv`; document.body.appendChild(a); a.click(); a.remove();
+      msg(`✓ Downloaded ${list.length} numbers.`);
+    });
+    box.addEventListener('click', async e => {
+      const id = e.target.getAttribute && e.target.getAttribute('data-ph-remove');
+      if (!id) return;
+      const x = list.find(r => String(r.id) === id);
+      if (!confirm(`Remove ${x ? fmt(x.phone) : 'this number'} from the list?`)) return;
+      try { await api('/api/admin/phones/remove', { method: 'POST', body: { id: Number(id) } }); list = list.filter(r => String(r.id) !== id); show(); msg('✓ Removed ' + (x ? fmt(x.phone) : 'number')); }
+      catch (err) { msg('⚠ ' + err.message); }
+    });
+  }
+
   // Admin: the weekly email (built by the server from the listings) plus the subscriber list.
   async function newsletterAdmin() {
     const msg = t => { const el = document.getElementById('nlMsg'); if (el) el.textContent = t; };
@@ -1177,6 +1217,7 @@
         <div class="stat"><strong>${summary.subscribers}</strong><span>Subscribers</span></div>
         <div class="stat"><strong>${summary.inPerson ?? 0}</strong><span>In-Person Sign-ups</span></div>
         <div class="stat"><strong>${summary.mailAddresses ?? 0}</strong><span>Mailing Addresses</span></div>
+        <div class="stat"><strong>${summary.phones ?? 0}</strong><span>Phone Numbers</span></div>
       </div>
       <div class="actbar"><button class="btn btn-blue" id="syncBtn">Sync Now</button><span id="syncMsg" class="muted"></span></div>
       <h2>Weekly Email</h2>
@@ -1195,13 +1236,23 @@
       </div>
       <h2>📬 Mailing Addresses</h2>
       <div class="card" style="padding:16px">
-        <p class="muted" style="margin-top:0">Home addresses people added for the monthly recap letter, newest first, from the signup page <a href="/mail-club" target="_blank">billiardactiontime.com/mail-club</a>. These are private: never post or share them.</p>
+        <p class="muted" style="margin-top:0">Home addresses people added for the monthly recap letter, newest first, from <a href="/mail-club" target="_blank">billiardactiontime.com/mail-club</a> and the in-person sign-up page <a href="/signup" target="_blank">billiardactiontime.com/signup</a>. These are private: never post or share them.</p>
         <div class="actbar" style="flex-wrap:wrap">
           <button class="btn btn-blue btn-sm" id="maCopy">Copy Addresses (<span id="maCount">${summary.mailAddresses ?? 0}</span>)</button>
           <button class="btn btn-out btn-sm" id="maCsv">Download Addresses (CSV)</button>
         </div>
         <div id="maMsg" class="muted" style="margin:8px 0;min-height:1.2em"></div>
         <div id="maList" style="max-height:480px;overflow:auto">Loading…</div>
+      </div>
+      <h2>📱 Phone Numbers</h2>
+      <div class="card" style="padding:16px">
+        <p class="muted" style="margin-top:0">Numbers people added for text alerts on the in-person sign-up page <a href="/signup" target="_blank">billiardactiontime.com/signup</a>, newest first. Counted on their own, not with email subscribers. Private: never post or share them.</p>
+        <div class="actbar" style="flex-wrap:wrap">
+          <button class="btn btn-blue btn-sm" id="phCopy">Copy Numbers (<span id="phCount">${summary.phones ?? 0}</span>)</button>
+          <button class="btn btn-out btn-sm" id="phCsv">Download Numbers (CSV)</button>
+        </div>
+        <div id="phMsg" class="muted" style="margin:8px 0;min-height:1.2em"></div>
+        <div id="phList" style="max-height:480px;overflow:auto">Loading…</div>
       </div>
       <h2>⭐ Featured Listings</h2>
       <div class="card" style="padding:12px 16px;margin-bottom:16px">
@@ -1322,6 +1373,7 @@
     });
     newsletterAdmin();
     mailAdmin();
+    phoneAdmin();
     document.getElementById('syncBtn').addEventListener('click', async () => {
       const m = document.getElementById('syncMsg'); m.textContent = 'Syncing…';
       try { const r = await api('/api/admin/sync', { method: 'POST' }); m.textContent = `Done: ${r.status}${r.message ? ' — ' + r.message : ''}`; }

@@ -40,7 +40,7 @@ import { appPageFor, fillShell } from './apppages.js';
 import { FONT_LINKS, socialLinksHtml, youtubeShortsHtml } from './social.js';
 import { buildNewsletter } from './newsletter.js';
 import { mailClubPage, cleanMailAddress, MAIL_CLUB_PATH } from './mailclub.js';
-import { signupPage, signupQrPage, SIGNUP_PATH, SIGNUP_QR_PATH, IN_PERSON } from './signup.js';
+import { signupPage, signupQrPage, cleanSignup, SIGNUP_PATH, SIGNUP_QR_PATH, IN_PERSON } from './signup.js';
 import * as GU from './guides.js';
 import * as BL from './blog.js';
 import { activityPayload } from './activity.js';
@@ -473,9 +473,12 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       if (limitedBy(fastHits, clientIp(req) + ':inperson', 120, 3_600_000)) return json(req, res, 429, { error: 'Too many sign-ups from this device. Try again later.' });
       const b = (await readJson(req)) || {};
       if (clean(b.website)) return json(req, res, 200, { ok: true });   // honeypot filled: a bot
-      const email = clean(b.email).toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return json(req, res, 400, { error: 'Check the email address and try again' });
-      const added = D.addSubscriber(db, email, IN_PERSON);
+      const r = cleanSignup(b);   // one part at a time: email, phone or mailing address
+      if (r.error) return json(req, res, 400, { error: r.error });
+      const v = r.value;
+      if (v.kind === 'phone') { D.addPhone(db, { phone: v.phone, name: v.name }, IN_PERSON); log('in-person phone sign-up'); return json(req, res, 200, { ok: true }, { 'Cache-Control': 'no-store' }); }
+      if (v.kind === 'address') { D.addMailAddress(db, v.address, IN_PERSON); log('in-person mailing address'); return json(req, res, 200, { ok: true }, { 'Cache-Control': 'no-store' }); }
+      const added = D.addSubscriber(db, v.email, IN_PERSON);
       if (added) log('in-person sign-up');
       return json(req, res, 200, { ok: true, already: !added }, { 'Cache-Control': 'no-store' });
     }
@@ -875,6 +878,13 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         const ok = D.removeSubscriber(db, b.email);
         if (ok) log('subscriber removed by admin');
         return json(req, res, ok ? 200 : 404, ok ? { ok: true } : { error: 'That email is not on the list' });
+      }
+      if (m === 'GET' && p === '/api/admin/phones') return json(req, res, 200, { phones: D.listPhones(db) }, { 'Cache-Control': 'no-store' });
+      if (m === 'POST' && p === '/api/admin/phones/remove') {
+        const b = (await readJson(req)) || {};
+        const ok = D.removePhone(db, b.id);
+        if (ok) log('phone number removed by admin');
+        return json(req, res, ok ? 200 : 404, ok ? { ok: true } : { error: 'That number is not on the list' });
       }
       if (m === 'GET' && p === '/api/admin/mail-addresses') return json(req, res, 200, { addresses: D.listMailAddresses(db) }, { 'Cache-Control': 'no-store' });
       if (m === 'POST' && p === '/api/admin/mail-addresses/remove') {

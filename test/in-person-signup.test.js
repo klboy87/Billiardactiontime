@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../src/app.js';
-import { openDb, addSubscriber, listSubscribers, summary, visitBreakdown } from '../src/db.js';
+import { openDb, addSubscriber, listSubscribers, summary, visitBreakdown, listPhones, listMailAddresses } from '../src/db.js';
 import { getConfig } from '../src/config.js';
 import { listLine } from '../src/maillist.js';
 
@@ -19,7 +19,9 @@ test('in-person sign-ups join the daily list but are counted on their own', asyn
     const page = await fetch(base + '/signup');
     assert.equal(page.status, 200);
     const html = await page.text();
-    assert.match(html, /Sign me up/);
+    assert.match(html, /Save email/);
+    assert.match(html, /Save phone number/);
+    assert.match(html, /Save mailing address/);
     assert.match(html, /noindex/);
     assert.ok(!html.includes('email-popup.js'));   // no pop-up on the hand-over page
 
@@ -37,7 +39,16 @@ test('in-person sign-ups join the daily list but are counted on their own', asyn
     let r = await post({ email: ' Pat@Pool.com ' });
     assert.deepEqual(await r.json(), { ok: true, already: false });
     r = await post({ email: 'pat@pool.com' });
-    assert.deepEqual(await r.json(), { ok: true, already: true });
+    assert.equal((await r.json()).already, true);
+    // phone and mailing address each save on their own, no email needed
+    assert.match((await (await post({ kind: 'phone', phone: '555' })).json()).error, /phone/);
+    assert.match((await (await post({ kind: 'address', street: '1 Main St' })).json()).error, /name/);
+    assert.match((await (await post({ kind: 'address', name: 'Sam', street: '1 Main St', city: 'Flint', state: 'MI', zip: '12' })).json()).error, /ZIP/);
+    r = await post({ kind: 'phone', phone: '+1 (313) 555-0199', name: 'Pat Cue' });
+    assert.deepEqual(await r.json(), { ok: true });
+    r = await post({ kind: 'address', name: 'Pat Cue', street: '12 Rack Rd', city: 'Detroit', state: 'MI', zip: '48201' });
+    assert.deepEqual(await r.json(), { ok: true });
+    await post({ kind: 'phone', phone: '313-555-0199' });   // same number again: one row
     r = await post({ email: 'web@x.com' });
     assert.equal((await r.json()).already, true);   // already on the list from the website: stays a website sign-up
     await post({ email: 'bot@spam.com', website: 'http://spam' });   // honeypot
@@ -48,10 +59,19 @@ test('in-person sign-ups join the daily list but are counted on their own', asyn
   assert.ok(emails.includes('pat@pool.com'));   // gets the daily email
   assert.ok(!emails.includes('bot@spam.com'));
   assert.equal(emails.length, 17);
+  assert.ok(!emails.includes('x@pool.com'));   // a failed form saves nothing
   assert.equal(JSON.parse(Buffer.from(listLine(db, '2026-12-17').split(' ')[2], 'base64')).length, 17);
+  const phones = listPhones(db);
+  assert.equal(phones.length, 1);
+  assert.deepEqual([phones[0].phone, phones[0].name, phones[0].email], ['3135550199', 'Pat Cue', null]);
+  const addrs = listMailAddresses(db);
+  assert.equal(addrs.length, 1);
+  assert.equal(addrs[0].city, 'Detroit');
   const s = summary(db);
   assert.equal(s.subscribers, 1);   // website count leaves in-person out
   assert.equal(s.inPerson, 16);
+  assert.equal(s.phones, 1);   // its own count
+  assert.equal(s.mailAddresses, 1);
   const v = visitBreakdown(db, { todayStr: new Date().toISOString().slice(0, 10) });   // sign-up days are stored as UTC dates
   assert.equal(v.subscribers, 1);
   assert.equal(v.inPerson, 16);

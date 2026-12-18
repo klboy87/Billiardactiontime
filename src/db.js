@@ -75,6 +75,11 @@ CREATE TABLE IF NOT EXISTS mail_addresses (
   city TEXT NOT NULL, state TEXT NOT NULL, zip TEXT NOT NULL, email TEXT, campaign TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+-- Phone numbers from the in-person sign-up page (/signup), kept as 10 US digits. Private: admin only.
+CREATE TABLE IF NOT EXISTS phone_numbers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT NOT NULL UNIQUE, email TEXT, name TEXT, campaign TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 -- Mosconi Cup 2026 "Pick the winner": one pick per visitor (salted hash, never a raw IP); email is kept in subscribers.
 CREATE TABLE IF NOT EXISTS mosconi_picks (
   id INTEGER PRIMARY KEY AUTOINCREMENT, visitor TEXT NOT NULL UNIQUE, team TEXT NOT NULL, score TEXT,
@@ -413,6 +418,7 @@ export function summary(db) {
     subscribers: one("SELECT COUNT(*) n FROM subscribers WHERE campaign IS NOT 'in-person'"),
     inPerson: one("SELECT COUNT(*) n FROM subscribers WHERE campaign = 'in-person'"),
     mailAddresses: one('SELECT COUNT(*) n FROM mail_addresses'),
+    phones: one('SELECT COUNT(*) n FROM phone_numbers'),
     recentRuns: db.prepare('SELECT * FROM sync_runs ORDER BY id DESC LIMIT 10').all(),
     claims: db.prepare(`SELECT c.id, c.email, c.name, c.created_at, c.tournament_id, t.name AS tournament FROM claims c JOIN tournaments t ON t.id=c.tournament_id
       WHERE c.status='new' ORDER BY c.id DESC LIMIT 20`).all(),
@@ -446,6 +452,18 @@ export function listMailAddresses(db) {
 }
 export function removeMailAddress(db, id) {
   return db.prepare('DELETE FROM mail_addresses WHERE id = ?').run(Number(id)).changes > 0;
+}
+// ---- phone numbers (in-person sign-up page) ----
+export function addPhone(db, { phone, email = null, name = null }, campaign = null) {
+  db.prepare(`INSERT INTO phone_numbers (phone, email, name, campaign) VALUES (?,?,?,?)
+    ON CONFLICT(phone) DO UPDATE SET email=COALESCE(excluded.email, phone_numbers.email), name=COALESCE(excluded.name, phone_numbers.name)`)
+    .run(phone, email || null, name || null, campaign || null);
+}
+export function listPhones(db) {
+  return db.prepare('SELECT id, phone, email, name, created_at AS createdAt FROM phone_numbers ORDER BY id DESC').all();
+}
+export function removePhone(db, id) {
+  return db.prepare('DELETE FROM phone_numbers WHERE id = ?').run(Number(id)).changes > 0;
 }
 export function addSubscriber(db, email, campaign = null) {
   return db.prepare('INSERT OR IGNORE INTO subscribers (email, campaign) VALUES (?,?)').run(email, campaign || null).changes > 0;

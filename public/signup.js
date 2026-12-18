@@ -1,26 +1,31 @@
-/* In-person sign-up page (/signup): save the email, show a big "You're in!", then clear for the next person. */
+/* In-person sign-up page (/signup): three cards (email, phone, address), each saves on its own.
+   "Done · Next person" clears everything; it also clears itself 2 minutes after the last save. */
 (function () {
-  var box = document.getElementById('box'), f = document.getElementById('f'), input = document.getElementById('email');
-  var btn = document.getElementById('go'), msg = document.getElementById('msg'), title = document.getElementById('doneTitle');
-  var timer = null;
+  var cards = [].slice.call(document.querySelectorAll('form.card')), hp = document.getElementById('website'), idle = null;
+  var DONE = { email: "✓ Email saved. Watch for it tomorrow morning (check spam).", phone: '✓ Phone number saved.', address: "✓ Address saved. Watch your mailbox!" };
   function reset() {
-    clearTimeout(timer); box.classList.remove('shown'); f.reset(); msg.textContent = ''; msg.className = 'msg'; btn.disabled = false;
-    setTimeout(function () { input.focus(); }, 50);
+    clearTimeout(idle);
+    cards.forEach(function (f) { f.reset(); f.classList.remove('saved'); var m = f.querySelector('.msg'); m.textContent = ''; m.className = 'msg'; f.querySelector('button').disabled = false; });
+    window.scrollTo(0, 0);
   }
-  box.addEventListener('click', function () { if (box.classList.contains('shown')) reset(); });
-  f.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var email = input.value.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'Check the email address and try again'; msg.className = 'msg err'; input.focus(); return; }
-    btn.disabled = true; msg.textContent = 'Saving…'; msg.className = 'msg';
-    fetch('/api/signup-in-person', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, website: f.website.value }) })
-      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-      .then(function (x) {
-        if (!x.ok) throw new Error((x.d && x.d.error) || 'Something went wrong');
-        title.textContent = x.d.already ? "You're already on the list!" : "You're in!";
-        input.blur(); box.classList.add('shown');
-        timer = setTimeout(reset, 5000);   // ready for the next person
-      })
-      .catch(function (err) { btn.disabled = false; msg.textContent = err.message || 'No connection. Try again.'; msg.className = 'msg err'; });
+  document.getElementById('next').addEventListener('click', reset);
+  cards.forEach(function (f) {
+    var kind = f.getAttribute('data-kind'), msg = f.querySelector('.msg'), btn = f.querySelector('button');
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var body = { kind: kind, website: hp.value };
+      [].forEach.call(f.elements, function (el) { if (el.name) body[el.name] = el.value; });
+      btn.disabled = true; msg.textContent = 'Saving…'; msg.className = 'msg';
+      fetch('/api/signup-in-person', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (x) {
+          if (!x.ok) throw new Error((x.d && x.d.error) || 'Something went wrong');
+          msg.textContent = kind === 'email' && x.d.already ? "✓ You're already on the email list!" : DONE[kind];
+          if (document.activeElement) document.activeElement.blur();
+          f.classList.add('saved');
+          clearTimeout(idle); idle = setTimeout(reset, 120000);
+        })
+        .catch(function (err) { btn.disabled = false; msg.textContent = err.message || 'No connection. Try again.'; msg.className = 'msg err'; });
+    });
   });
 })();
