@@ -1,5 +1,5 @@
 // Builds the daily subscriber email: two picks (new articles first, then a rotating mix of
-// practice drills and guides), this week's tournament results, plus a link to tonight's tournaments. Run by the nightly update:
+// practice drills and guides), today's pro streams, this week's tournament results, plus a link to tonight's tournaments. Run by the nightly update:
 //   node scripts/daily-email.mjs            -> prints {subject, html, text, picks} as JSON
 //   node scripts/daily-email.mjs --commit   -> same, and records the picks in data/daily-email-state.json
 //   --picks a,b,c   send these slugs instead of the rotation     --intro   add the welcome note
@@ -98,6 +98,25 @@ const rankedText = ranked.length ? [`TOURNAMENT RESULTS: ${rangeLabel.toUpperCas
     '  ' + finishers(r).map(f => `${placeName(f.n)} ${f.names}${f.pay ? ' ' + f.pay : ''}`).join(' · '), `  ${SITE}/r/${r.id}`]), '', `All results: ${resultsLink}`, ''] : [];
 const resultsOnly = flag('--results-only');
 
+// "Watch live today": pro events being played today (from content/pro-events.json, which is in the repo, so this
+// works even when the email task can't reach the site). Nothing live today: the next event starting within 14 days.
+const PRO = new URL('../content/pro-events.json', import.meta.url);
+const proEvents = existsSync(PRO) ? (JSON.parse(readFileSync(PRO, 'utf8')).events || []) : [];
+const todayD = detroitDay(0);
+const dayNo = e => Math.round((Date.parse(todayD) - Date.parse(e.start)) / 864e5) + 1;
+const daysOf = e => Math.round((Date.parse(e.end) - Date.parse(e.start)) / 864e5) + 1;
+const shortD = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const liveNow = proEvents.filter(e => e.start <= todayD && e.end >= todayD);
+const soon = liveNow.length ? [] : proEvents.filter(e => e.start > todayD && e.start <= detroitDay(14)).slice(0, 1);
+const proLink = link('/pro-events', 'watchlive');
+const liveHtml = liveNow.length || soon.length ? `<div style="margin:18px 0;padding:14px 16px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;line-height:1.5">
+<p style="margin:0 0 6px;font-size:18px;font-weight:800">📺 ${liveNow.length ? 'Watch live today' : 'Next big stream'}</p>
+${(liveNow.length ? liveNow : soon).map(e => `<p style="margin:0 0 8px"><b>${esc(e.name)}</b> <span style="color:#6b7280">· ${esc(e.city)} · ${liveNow.length ? (daysOf(e) > 1 ? `day ${dayNo(e)} of ${daysOf(e)}` : 'today') : `${esc(shortD(e.start))}–${esc(shortD(e.end))}`}</span><br>Watch: ${e.watchUrl ? `<a href="${esc(e.watchUrl)}" style="color:#c2410c;font-weight:700">${esc(e.watch)}</a>` : esc(e.watch || 'stream to be announced')}</p>`).join('')}
+<a href="${proLink}" style="color:#1d4ed8;font-weight:700">Schedules, players and how to watch &rarr;</a></div>` : '';
+const liveText = liveNow.length || soon.length ? [liveNow.length ? 'WATCH LIVE TODAY' : 'NEXT BIG STREAM',
+  ...(liveNow.length ? liveNow : soon).map(e => `${e.name} (${e.city}, ${liveNow.length ? (daysOf(e) > 1 ? `day ${dayNo(e)} of ${daysOf(e)}` : 'today') : `${shortD(e.start)}-${shortD(e.end)}`}). Watch: ${e.watch || 'to be announced'}${e.watchUrl ? ' ' + e.watchUrl : ''}`),
+  `How to watch: ${proLink}`, ''] : [];
+
 const subject = resultsOnly ? `Tournament results: ${ranked.length} tournaments (${rangeLabel})`
   : chosen.length === 1 ? chosen[0].title
   : intro ? `New on Billiard Action Time: ${chosen[0].title.split(':')[0]} and more`
@@ -114,7 +133,7 @@ const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px
 <p style="margin:0 0 14px;color:#6b7280;font-size:13px">${esc(date)}</p>
 ${resultsOnly ? `<p style="line-height:1.5">Here are today's tournament results: who finished on top and what they won.</p>${rankedHtml}${resultsHtml}` : `${intro ? `<p style="line-height:1.5">${esc(introText)}</p>` : '<p style="line-height:1.5">Your two picks for today:</p>'}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${chosen.map(card).join('')}</table>
-${resultsHtml}${rankedHtml}`}
+${liveHtml}${resultsHtml}${rankedHtml}`}
 <p style="margin:18px 0;padding:12px 14px;background:#f0fdf4;border-radius:8px;line-height:1.5">🏆 <b>Want to play tonight?</b> <a href="${link('/tonight/', 'tonight')}" style="color:#15803d;font-weight:700">See every tournament near you tonight</a> or <a href="${link('/this-weekend/', 'weekend')}" style="color:#15803d;font-weight:700">this weekend</a>.</p>
 <p style="margin:18px 0;padding:12px 14px;background:#fefce8;border:1px solid #fde68a;border-radius:8px;line-height:1.5">📬 <b>Want real mail from us?</b> Add your address and we'll mail you our monthly recap letter. <a href="${link('/mail-club', 'mailclub')}" style="color:#1d4ed8;font-weight:700">Add my mailing address &rarr;</a></p>
 <p style="line-height:1.5">See you at the table,<br>The Billiard Action Time team</p>
@@ -123,7 +142,7 @@ ${resultsHtml}${rankedHtml}`}
 const text = [
   'Billiard Action Time', date, '',
   ...(resultsOnly ? ["Here are today's tournament results: who finished on top and what they won.", '', ...rankedText, ...resultsText]
-    : [intro ? introText : 'Your two picks for today:', '', ...chosen.flatMap((i, n) => [`${isDrill(i) ? 'PRACTICE DRILL' : 'READ'}: ${i.title}`, i.desc, link(i.path, 'pick' + (n + 1)), '']), ...resultsText, ...rankedText]),
+    : [intro ? introText : 'Your two picks for today:', '', ...chosen.flatMap((i, n) => [`${isDrill(i) ? 'PRACTICE DRILL' : 'READ'}: ${i.title}`, i.desc, link(i.path, 'pick' + (n + 1)), '']), ...liveText, ...resultsText, ...rankedText]),
   `Want to play tonight? ${link('/tonight/', 'tonight')}`, '',
   `Want real mail from us? Add your address and we'll mail you our monthly recap letter: ${link('/mail-club', 'mailclub')}`, '',
   'See you at the table,', 'The Billiard Action Time team', '',
