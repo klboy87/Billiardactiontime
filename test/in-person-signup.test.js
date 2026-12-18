@@ -29,6 +29,10 @@ test('in-person sign-ups join the daily list but are counted on their own', asyn
     for (const f of ['/signup-qr.svg', '/signup-app.json', '/signup.js', '/signup-qr.js']) assert.equal((await fetch(base + f)).status, 200, f);
     assert.equal((await (await fetch(base + '/signup-app.json')).json()).start_url, '/signup/qr');
 
+    assert.match(html, /rel="manifest" href="\/signup-email-app\.json"/);   // its own home-screen app
+    assert.equal((await (await fetch(base + '/signup-email-app.json')).json()).start_url, '/signup?app=email');
+    assert.equal((await fetch(base + '/signup?app=email')).status, 200);
+
     assert.equal((await post({ email: 'nope' })).status, 400);
     let r = await post({ email: ' Pat@Pool.com ' });
     assert.deepEqual(await r.json(), { ok: true, already: false });

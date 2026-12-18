@@ -15,6 +15,12 @@ export function signupPage() {
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0b3d2e">
 <link rel="icon" href="/favicon.ico">
+<link rel="manifest" href="/signup-email-app.json">
+<link rel="apple-touch-icon" href="/icons/signup-email-apple.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BAT Email">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
@@ -73,7 +79,7 @@ export function signupQrPage() {
 <meta name="theme-color" content="#0b3d2e">
 <link rel="manifest" href="/signup-app.json">
 <link rel="icon" href="/favicon.ico">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/icons/signup-qr-apple.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BAT Sign-up">
