@@ -76,15 +76,17 @@
   setTimeout(show, DELAY);
 })();
 
-/* Email sign-up banner, the same on every page, right above the footer (owner, Dec 18, 2026): more tournaments,
-   live stream alerts and more pool in your inbox. Hidden for anyone already signed up on this device. */
+/* Email sign-up banner, the same on every page, at the TOP of the page right under the header and sponsor banners
+   (owner, Dec 18, 2026): more tournaments, live stream alerts and results in your inbox. It replaces the older small
+   sign-up box. Hidden for anyone already signed up on this device. */
 (function () {
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   if (window.top !== window.self || /^\/(admin|embed|print)\b/.test(location.pathname)) return;
   function add() {
     if (get('bat_subscribed') || document.querySelector('.sub-band')) return;
-    var footer = document.querySelector('footer.ftr'); if (!footer) return;
+    var main = document.querySelector('main#app, main#main'); if (!main) return;
+    document.documentElement.classList.add('has-sub-band');   // hides the older small sign-up boxes
     var band = document.createElement('section');
     band.className = 'sub-band'; band.setAttribute('aria-labelledby', 'subBandTitle');
     band.innerHTML = '<div class="wrap sub-band-in">' +
@@ -95,7 +97,7 @@
       '<input id="subBandEmail" type="email" name="email" required placeholder="you@email.com" autocomplete="email">' +
       '<button class="btn btn-gold" type="submit">Sign me up</button>' +
       '<p class="sub-band-fine">Free. One email a day. Unsubscribe any time.</p><p class="sub-band-msg" aria-live="polite"></p></form></div>';
-    footer.parentNode.insertBefore(band, footer);
+    main.parentNode.insertBefore(band, main);
     var form = band.querySelector('form'), msg = band.querySelector('.sub-band-msg');
     form.addEventListener('submit', function (e) {
       e.preventDefault();
