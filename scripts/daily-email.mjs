@@ -117,6 +117,17 @@ const liveText = liveNow.length || soon.length ? [liveNow.length ? 'WATCH LIVE T
   ...(liveNow.length ? liveNow : soon).map(e => `${e.name} (${e.city}, ${liveNow.length ? (daysOf(e) > 1 ? `day ${dayNo(e)} of ${daysOf(e)}` : 'today') : `${shortD(e.start)}-${shortD(e.end)}`}). Watch: ${e.watch || 'to be announced'}${e.watchUrl ? ' ' + e.watchUrl : ''}`),
   `How to watch: ${proLink}`, ''] : [];
 
+// "The Weekly Rack by mail" card: asks readers for their mailing address so we can mail them the printed
+// weekly newsletter. Email can't hold a form that works everywhere, so the button opens the address page.
+const mailLink = link('/mail-club', 'mailclub');
+const mailHtml = `<div style="margin:18px 0;padding:18px 16px;background:#0b3d2e;border-radius:12px;color:#ffffff;text-align:center;line-height:1.5">
+<p style="margin:0 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f2c94c;font-weight:700">📬 Free pool newsletter by mail</p>
+<p style="margin:0 0 6px;font-size:20px;font-weight:800;color:#ffffff">Get The Weekly Rack in your mailbox</p>
+<p style="margin:0 0 12px;color:#d6e9df">Our printed newsletter, mailed to you every week: the big tournament results, who won what, and the events coming up. Free. Just add your mailing address.</p>
+<a href="${mailLink}" style="display:inline-block;background:#f2c94c;color:#111111;font-weight:800;font-size:17px;text-decoration:none;padding:12px 20px;border-radius:10px">Add my mailing address &rarr;</a>
+<p style="margin:10px 0 0;font-size:12px;color:#b9d3c6">US addresses only. We never sell or share it.</p></div>`;
+const mailText = ['GET THE WEEKLY RACK IN YOUR MAILBOX (FREE)', 'Our printed newsletter, mailed to you every week: the big tournament results, who won what, and the events coming up. Just add your mailing address:', mailLink, ''];
+
 const subject = resultsOnly ? `Tournament results: ${ranked.length} tournaments (${rangeLabel})`
   : chosen.length === 1 ? chosen[0].title
   : intro ? `New on Billiard Action Time: ${chosen[0].title.split(':')[0]} and more`
@@ -131,20 +142,18 @@ const card = (i, n) => `<tr><td style="padding:14px 0;border-top:1px solid #e5e7
 const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#111827">
 <p style="margin:0 0 4px;font-size:20px;font-weight:800;color:#1d4ed8">🎱 Billiard Action Time</p>
 <p style="margin:0 0 14px;color:#6b7280;font-size:13px">${esc(date)}</p>
-${resultsOnly ? `<p style="line-height:1.5">Here are today's tournament results: who finished on top and what they won.</p>${rankedHtml}${resultsHtml}` : `${intro ? `<p style="line-height:1.5">${esc(introText)}</p>` : '<p style="line-height:1.5">Your two picks for today:</p>'}
+${resultsOnly ? `<p style="line-height:1.5">Here are today's tournament results: who finished on top and what they won.</p>${rankedHtml}${mailHtml}${resultsHtml}` : `${intro ? `<p style="line-height:1.5">${esc(introText)}</p>` : '<p style="line-height:1.5">Your two picks for today:</p>'}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${chosen.map(card).join('')}</table>
-${liveHtml}${resultsHtml}${rankedHtml}`}
+${mailHtml}${liveHtml}${resultsHtml}${rankedHtml}`}
 <p style="margin:18px 0;padding:12px 14px;background:#f0fdf4;border-radius:8px;line-height:1.5">🏆 <b>Want to play tonight?</b> <a href="${link('/tonight/', 'tonight')}" style="color:#15803d;font-weight:700">See every tournament near you tonight</a> or <a href="${link('/this-weekend/', 'weekend')}" style="color:#15803d;font-weight:700">this weekend</a>.</p>
-<p style="margin:18px 0;padding:12px 14px;background:#fefce8;border:1px solid #fde68a;border-radius:8px;line-height:1.5">📬 <b>Want real mail from us?</b> Add your address and we'll mail you our monthly recap letter. <a href="${link('/mail-club', 'mailclub')}" style="color:#1d4ed8;font-weight:700">Add my mailing address &rarr;</a></p>
 <p style="line-height:1.5">See you at the table,<br>The Billiard Action Time team</p>
 <p style="font-size:12px;color:#6b7280;line-height:1.5">You're getting this because you signed up at billiardactiontime.com. Don't want these emails? Just reply "unsubscribe" and we'll take you off the list.</p></div>`;
 
 const text = [
   'Billiard Action Time', date, '',
-  ...(resultsOnly ? ["Here are today's tournament results: who finished on top and what they won.", '', ...rankedText, ...resultsText]
-    : [intro ? introText : 'Your two picks for today:', '', ...chosen.flatMap((i, n) => [`${isDrill(i) ? 'PRACTICE DRILL' : 'READ'}: ${i.title}`, i.desc, link(i.path, 'pick' + (n + 1)), '']), ...liveText, ...resultsText, ...rankedText]),
+  ...(resultsOnly ? ["Here are today's tournament results: who finished on top and what they won.", '', ...rankedText, ...mailText, ...resultsText]
+    : [intro ? introText : 'Your two picks for today:', '', ...chosen.flatMap((i, n) => [`${isDrill(i) ? 'PRACTICE DRILL' : 'READ'}: ${i.title}`, i.desc, link(i.path, 'pick' + (n + 1)), '']), ...mailText, ...liveText, ...resultsText, ...rankedText]),
   `Want to play tonight? ${link('/tonight/', 'tonight')}`, '',
-  `Want real mail from us? Add your address and we'll mail you our monthly recap letter: ${link('/mail-club', 'mailclub')}`, '',
   'See you at the table,', 'The Billiard Action Time team', '',
   'Don\'t want these emails? Just reply "unsubscribe" and we\'ll take you off the list.'
 ].join('\n');

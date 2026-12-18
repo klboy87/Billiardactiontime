@@ -258,7 +258,7 @@
       <p class="muted" style="text-align:center;margin:10px 0 0">🎱 New to pool? <a href="/learn-pool/"><b>Start here → Learn Pool</b></a></p>
       <section class="subtop home-sub" id="homeSub"><div class="subtop-in"><p class="subtop-txt"><b>📬 More tournaments, live streams and results.</b> <span>Sign up for free email notifications: tournaments near you, live stream alerts and the latest results. Unsubscribe any time.</span></p>
         <form class="sub-form subtop-form" id="homeSubForm"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-green btn-sm" type="submit">Sign up</button></form><p class="sub-msg" id="homeSubMsg" aria-live="polite"></p></div></section>
-      <p class="muted" style="text-align:center;margin:10px 0 0">📬 Want real mail? <a href="/mail-club"><b>Get our monthly recap letter in your mailbox →</b></a></p>
+      <p class="muted" style="text-align:center;margin:10px 0 0">📬 Want real mail? <a href="/mail-club"><b>Get The Weekly Rack newsletter in your mailbox →</b></a></p>
       <section class="sec tiles">
         <a class="tile t-blue" href="#/search"><div class="ic">🔍</div><h3>Find a Tournament</h3></a>
         <a class="tile t-orange" href="#/calendar"><div class="ic">📅</div><h3>Find by Date</h3></a>
@@ -892,7 +892,7 @@
     });
   };
 
-  // Admin: home mailing addresses for the monthly recap letter (signups from /mail-club).
+  // Admin: home mailing addresses for The Weekly Rack printed newsletter (signups from /mail-club).
   async function mailAdmin() {
     const msg = t => { const el = document.getElementById('maMsg'); if (el) el.textContent = t; };
     const box = document.getElementById('maList'), count = document.getElementById('maCount');
@@ -1236,7 +1236,7 @@
       </div>
       <h2>📬 Mailing Addresses</h2>
       <div class="card" style="padding:16px">
-        <p class="muted" style="margin-top:0">Home addresses people added for the monthly recap letter, newest first, from <a href="/mail-club" target="_blank">billiardactiontime.com/mail-club</a> and the in-person sign-up page <a href="/signup" target="_blank">billiardactiontime.com/signup</a>. These are private: never post or share them.</p>
+        <p class="muted" style="margin-top:0">Home addresses people added for The Weekly Rack printed newsletter, newest first, from <a href="/mail-club" target="_blank">billiardactiontime.com/mail-club</a> and the in-person sign-up page <a href="/signup" target="_blank">billiardactiontime.com/signup</a>. These are private: never post or share them.</p>
         <div class="actbar" style="flex-wrap:wrap">
           <button class="btn btn-blue btn-sm" id="maCopy">Copy Addresses (<span id="maCount">${summary.mailAddresses ?? 0}</span>)</button>
           <button class="btn btn-out btn-sm" id="maCsv">Download Addresses (CSV)</button>

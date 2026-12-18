@@ -42,7 +42,7 @@
   });
 })();
 
-/* Monthly recap by mail signup (/mail-club). */
+/* The Weekly Rack by mail signup (/mail-club). */
 (function () {
   var f = document.querySelector('form[data-mail]');
   if (!f || !window.fetch) return;
@@ -58,7 +58,7 @@
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong'); return j; }); })
       .then(function (j) {
         f.hidden = true;
-        if (msg) msg.textContent = "✓ You're on the list! Watch your mailbox for the next monthly recap." + (j.subscribed ? ' The daily email starts tomorrow morning.' : '');
+        if (msg) msg.textContent = "✓ You're on the list! Watch your mailbox for the next Weekly Rack." + (j.subscribed ? ' The daily email starts tomorrow morning.' : '');
         if (j.subscribed) { try { localStorage.setItem('bat_subscribed', '1'); } catch (e) {} }
       })
       .catch(function (err) { if (msg) msg.textContent = '⚠ ' + err.message; btn.disabled = false; });

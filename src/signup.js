@@ -1,6 +1,6 @@
 // In-person sign-up (/signup): a big, simple page the owner pulls up on a phone at a pool hall or tournament
 // (or people reach by scanning the QR code). Three parts, each with its own Save button and none needing the
-// others: daily email, text alerts (phone) and the monthly recap by mail (address). It stands alone (no menu,
+// others: daily email, text alerts (phone) and The Weekly Rack by mail (address). It stands alone (no menu,
 // pop-up, banner or ads), and "Done · Next person" (or 2 idle minutes after a save) clears it.
 // Emails join the daily list with campaign 'in-person' and are counted apart from website sign-ups; phone
 // numbers and mailing addresses have their own lists and counts on the admin page.
@@ -112,8 +112,8 @@ export function signupPage() {
   </form>
 
   <form class="card" data-kind="address" autocomplete="off" novalidate>
-    <h2>📬 Monthly recap by mail</h2>
-    <p class="what">A letter each month with the big results and what's coming up.</p>
+    <h2>📬 The Weekly Rack by mail</h2>
+    <p class="what">Our printed pool newsletter in your mailbox every week: big results and what's coming up.</p>
     <div class="fields">
       <input name="name" maxlength="80" placeholder="Full name" aria-label="Full name" autocapitalize="words">
       <input name="street" maxlength="120" placeholder="Street address" aria-label="Street address">

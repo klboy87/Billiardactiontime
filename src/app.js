@@ -443,7 +443,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       if (r.value.subscribe) D.addSubscriber(db, r.value.email, 'watch-party');
       return json(req, res, 201, { ok: true, subscribed: r.value.subscribe });
     }
-    // Monthly recap by mail: saves a home mailing address (private, admin-only). Optional email can join the daily list.
+    // The Weekly Rack by mail: saves a home mailing address (private, admin-only). Optional email can join the daily list.
     if (m === 'POST' && p === '/api/mail-club') {
       if (limitedBy(joinHits, clientIp(req) + ':mail', 8, 3_600_000)) return json(req, res, 429, { error: 'Too many tries. Try again later.' });
       const b = (await readJson(req)) || {};

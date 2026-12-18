@@ -1,4 +1,4 @@
-// Monthly recap by mail: a public signup page (/mail-club) that saves a home mailing address, and the
+// The Weekly Rack by mail (our printed weekly newsletter): a public signup page (/mail-club) that saves a home mailing address, and the
 // check for what people type. Addresses are private: they are only shown in the admin panel.
 import { layout } from './seo.js';
 import { STATE_NAMES, normalizeState, clean } from './normalize.js';
@@ -25,12 +25,12 @@ export function mailClubPage(cfg) {
   const states = Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1]))
     .map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
   const field = (label, input) => `<label style="display:grid;gap:4px;font-weight:600">${label}${input}</label>`;
-  const body = `<div class="pagehead"><h1>📬 The Monthly Recap, by Mail</h1><p>Real mail for pool players. Add your address and we'll send you the Billiard Action Time recap letter each month.</p></div>
+  const body = `<div class="pagehead"><h1>📬 The Weekly Rack, by Mail</h1><p>Real mail for pool players. Add your address and we'll mail you The Weekly Rack, our printed pool newsletter, every week. Free.</p></div>
   <article class="card" style="padding:20px 22px;line-height:1.6;max-width:640px">
   <h2 style="margin-top:0">What you'll get</h2>
   <ul>
-  <li>The month's biggest tournament results and money-match action</li>
-  <li>Big tournaments coming up next month</li>
+  <li>The week's biggest tournament results and who won what</li>
+  <li>Big tournaments and pro events coming up</li>
   <li>A practice drill or tip you can take to the table</li>
   </ul>
   <form data-mail style="display:grid;gap:12px;margin-top:16px" autocomplete="on">
@@ -45,10 +45,10 @@ export function mailClubPage(cfg) {
     ${field('Email <span class="muted" style="font-weight:400">(optional, in case your letter comes back)</span>', '<input name="email" type="email" maxlength="200" autocomplete="email">')}
     <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" name="subscribe" style="width:auto;margin-top:4px"> Also send me the daily pool tip and tournaments email</label>
     <div style="position:absolute;left:-9999px" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
-    <button class="btn btn-green" type="submit">Send Me the Monthly Recap</button>
+    <button class="btn btn-green" type="submit">Mail Me The Weekly Rack</button>
   </form>
   <p class="mail-msg" aria-live="polite" style="margin:10px 0 0;min-height:1.2em;font-weight:600"></p>
-  <p class="muted" style="font-size:14px;margin-top:14px">US addresses only. We use your address only to mail the recap. We never sell it, share it or show it on the site. To stop getting mail, email <a href="mailto:billiardactiontime@gmail.com">billiardactiontime@gmail.com</a>. See our <a href="/privacy">Privacy Policy</a>.</p>
+  <p class="muted" style="font-size:14px;margin-top:14px">US addresses only. We use your address only to mail you the newsletter. We never sell it, share it or show it on the site. To stop getting mail, email <a href="mailto:billiardactiontime@gmail.com">billiardactiontime@gmail.com</a>. See our <a href="/privacy">Privacy Policy</a>.</p>
   </article>`;
-  return layout(cfg, { title: 'Get the Monthly Pool Recap by Mail | Billiard Action Time', description: 'Add your mailing address to get the Billiard Action Time monthly recap letter: big tournament results, upcoming events and a practice tip.', path: MAIL_CLUB_PATH, body });
+  return layout(cfg, { title: 'Get The Weekly Rack Pool Newsletter by Mail | Billiard Action Time', description: 'Add your mailing address to get The Weekly Rack, the Billiard Action Time printed newsletter, every week: big tournament results, upcoming events and a practice tip.', path: MAIL_CLUB_PATH, body });
 }

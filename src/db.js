@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS reports (
 CREATE TABLE IF NOT EXISTS subscribers (
   id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
--- Mailing list for the monthly recap letter (/mail-club). One row per name + street + ZIP; a repeat signup updates it.
+-- Mailing list for The Weekly Rack printed newsletter (/mail-club, /signup). One row per name + street + ZIP; a repeat signup updates it.
 CREATE TABLE IF NOT EXISTS mail_addresses (
   id INTEGER PRIMARY KEY AUTOINCREMENT, addr_key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, street TEXT NOT NULL, street2 TEXT,
   city TEXT NOT NULL, state TEXT NOT NULL, zip TEXT NOT NULL, email TEXT, campaign TEXT,
@@ -439,7 +439,7 @@ export function listSubscribers(db) {
 export function removeSubscriber(db, email) {
   return db.prepare('DELETE FROM subscribers WHERE email = ?').run(String(email || '').trim().toLowerCase()).changes > 0;
 }
-// ---- monthly recap mailing list (home addresses) ----
+// ---- The Weekly Rack mailing list (home addresses) ----
 export function addMailAddress(db, a, campaign = null) {
   const key = [a.name, a.street, a.street2 || '', a.zip.slice(0, 5)].map(x => String(x).toLowerCase().replace(/[^a-z0-9]/g, '')).join('|');
   db.prepare(`INSERT INTO mail_addresses (addr_key, name, street, street2, city, state, zip, email, campaign) VALUES (?,?,?,?,?,?,?,?,?)
