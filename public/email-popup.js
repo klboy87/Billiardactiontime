@@ -36,8 +36,8 @@
     wrap.innerHTML = '<div class="email-pop-box" role="dialog" aria-modal="true" aria-labelledby="emailPopTitle">' +
       '<button type="button" class="email-pop-x" aria-label="Close">×</button>' +
       '<div class="email-pop-ic">🎱</div>' +
-      '<h2 id="emailPopTitle">Never miss a tournament</h2>' +
-      '<p class="muted">Get a free daily pool tip plus the best tournaments near you. Unsubscribe any time.</p>' +
+      '<h2 id="emailPopTitle">Want more pool?</h2>' +
+      '<p class="muted">Sign up for free email notifications: more tournaments near you, live stream alerts and the latest results. Unsubscribe any time.</p>' +
       '<form class="email-pop-form"><input type="email" name="email" required placeholder="you@email.com" aria-label="Your email" autocomplete="email"><button class="btn btn-green" type="submit">Sign me up</button></form>' +
       '<p class="email-pop-msg" aria-live="polite"></p>' +
       '<button type="button" class="email-pop-no">No thanks</button>' +
