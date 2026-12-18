@@ -75,3 +75,42 @@
   }
   setTimeout(show, DELAY);
 })();
+
+/* Email sign-up banner, the same on every page, right above the footer (owner, Dec 18, 2026): more tournaments,
+   live stream alerts and more pool in your inbox. Hidden for anyone already signed up on this device. */
+(function () {
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  if (window.top !== window.self || /^\/(admin|embed|print)\b/.test(location.pathname)) return;
+  function add() {
+    if (get('bat_subscribed') || document.querySelector('.sub-band')) return;
+    var footer = document.querySelector('footer.ftr'); if (!footer) return;
+    var band = document.createElement('section');
+    band.className = 'sub-band'; band.setAttribute('aria-labelledby', 'subBandTitle');
+    band.innerHTML = '<div class="wrap sub-band-in">' +
+      '<div class="sub-band-txt"><p class="sub-band-kick">📬 Free email notifications</p>' +
+      '<h2 id="subBandTitle">Want more pool? Get it in your inbox.</h2>' +
+      '<ul class="sub-band-list"><li><b>🎱 More tournaments</b> near you, every day</li><li><b>📺 Live stream alerts</b> when the big matches go live</li><li><b>🏆 Results and more pool</b> at a moment’s notice</li></ul></div>' +
+      '<form class="sub-band-form"><label class="sr-only" for="subBandEmail">Your email</label>' +
+      '<input id="subBandEmail" type="email" name="email" required placeholder="you@email.com" autocomplete="email">' +
+      '<button class="btn btn-gold" type="submit">Sign me up</button>' +
+      '<p class="sub-band-fine">Free. One email a day. Unsubscribe any time.</p><p class="sub-band-msg" aria-live="polite"></p></form></div>';
+    footer.parentNode.insertBefore(band, footer);
+    var form = band.querySelector('form'), msg = band.querySelector('.sub-band-msg');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var btn = form.querySelector('button'), email = form.querySelector('input').value;
+      btn.disabled = true; msg.textContent = '';
+      fetch('/api/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, source: 'banner' }) })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong'); }); })
+        .then(function () {
+          set('bat_subscribed', '1');
+          form.querySelector('input').hidden = true; btn.hidden = true; form.querySelector('.sub-band-fine').hidden = true;
+          msg.textContent = "✓ You're in! Watch your inbox for tomorrow's email.";
+          document.querySelectorAll('.email-pop').forEach(function (el) { el.remove(); });
+        })
+        .catch(function (err) { msg.textContent = '⚠ ' + err.message; btn.disabled = false; });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
+})();
