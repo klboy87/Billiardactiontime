@@ -912,7 +912,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         const opens = db.prepare(`SELECT kind, sent, SUM(opens) opens, COUNT(DISTINCT visitor || day) people FROM email_opens GROUP BY kind, sent ORDER BY sent DESC, kind LIMIT 60`).all();
         const salesViews = db.prepare(`SELECT COALESCE(SUM(views),0) views, COUNT(*) visitors FROM page_time WHERE page LIKE '/year-in-review%'`).get();
         return json(req, res, 200, { ready: yirReady(), pdfReady: !!(yirPdf || (yirPdf = PP.loadPdf(yirFile, cfg.yirPdfKey))), emailOn: !!ppMailer,
-          stats: Y.orderStats(db), orders: Y.listOrders(db), banner: clicks('yir-banner'), email: clicks('yir-email'), popup: { shown: clicks('yir-popup-view'), clicked: clicks('yir-popup'), closed: clicks('yir-popup-close') }, opens, salesViews }, { 'Cache-Control': 'no-store' });
+          stats: Y.orderStats(db), orders: Y.listOrders(db), banner: clicks('yir-banner'), email: clicks('yir-email'), social: clicks('yir-social'), popup: { shown: clicks('yir-popup-view'), clicked: clicks('yir-popup'), closed: clicks('yir-popup-close') }, opens, salesViews }, { 'Cache-Control': 'no-store' });
       }
       if (m === 'GET' && p === '/api/admin/page-views') {
         flushPageviews();
@@ -1089,6 +1089,16 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       if (r.status === 'used') return page(410, 'All downloads used', `This link has been used ${Y.DOWNLOAD_LIMIT} times. Need another copy? Write to <a href="mailto:billiardactiontime@gmail.com">billiardactiontime@gmail.com</a>.`);
       log('year in review downloaded');
       return send(req, res, 200, yirPdf, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="Weekly-Rack-2026-Year-in-Review.pdf"', 'Cache-Control': 'no-store, private', 'X-Robots-Tag': 'noindex' });
+    }
+    // Short links for social posts and bios: billiardactiontime.com/yir, or /yir/fb, /yir/ig, /yir/tt, /yir/yt, /yir/x, /yir/threads
+    // so the admin can see which platform sends people. Counts the click, then opens the sales page.
+    if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/yir(?:\/(fb|ig|tt|yt|x|threads))?\/?$/))) {
+      const NAMES = { fb: 'facebook', ig: 'instagram', tt: 'tiktok', yt: 'youtube', x: 'x', threads: 'threads' };
+      const src = NAMES[x[1]] || 'social';
+      if (m === 'GET' && !isBot(req.headers['user-agent']) && !limitedBy(outHits, clientIp(req), 60, 3_600_000)) {
+        try { const day = D.todayIso(); D.recordSponsorClick(db, { day, visitor: visitorId(req, day), sponsor: 'yir-social', page: src }); } catch {}
+      }
+      res.writeHead(302, { Location: `${Y.PATH}?utm_source=${src}&utm_medium=social&utm_campaign=yir2026`, 'Cache-Control': 'no-store' }); return res.end();
     }
     // Year in Review box in emails: counts the click, then opens the sales page.
     if ((m === 'GET' || m === 'HEAD') && p === '/go/yir') {

@@ -1061,6 +1061,8 @@
       <table class="t"><thead><tr><th></th><th style="text-align:right">Shown</th><th style="text-align:right">Clicked</th><th style="text-align:right">Closed</th><th style="text-align:right">Click rate</th></tr></thead><tbody>
         ${[['Today', 'today'], ['Last 7 days', 'week'], ['Last 30 days', 'month'], ['All time', 'allTime']].map(([l, k]) => { const s = d.popup.shown[k].clicks, c = d.popup.clicked[k].clicks; return `<tr><td><b>${l}</b></td><td style="text-align:right">${s}</td><td style="text-align:right">${c}</td><td style="text-align:right">${d.popup.closed[k].clicks}</td><td style="text-align:right">${s ? Math.round(c * 100 / s) + '%' : '–'}</td></tr>`; }).join('')}
       </tbody></table>
+      <h3 style="margin:14px 0 6px">Social link clicks <span class="muted" style="font-size:.75em;font-weight:400">billiardactiontime.com/yir links in your posts and bios</span></h3>${clickTable(d.social)}
+      ${d.social.byPage.length ? `<table class="t"><thead><tr><th>Platform</th><th style="text-align:right">Clicks</th></tr></thead><tbody>${d.social.byPage.map(r => `<tr><td>${esc(r.page)}</td><td style="text-align:right">${r.clicks}</td></tr>`).join('')}</tbody></table>` : ''}
       <h3 style="margin:14px 0 6px">Email box clicks</h3>${clickTable(d.email)}
       ${d.email.byPage.length ? `<details style="margin:6px 0"><summary>Clicks by email</summary><table class="t"><tbody>${d.email.byPage.map(r => `<tr><td>${esc(r.page)}</td><td style="text-align:right">${r.clicks}</td></tr>`).join('')}</tbody></table></details>` : ''}
       <h3 style="margin:14px 0 6px">Email opens</h3>

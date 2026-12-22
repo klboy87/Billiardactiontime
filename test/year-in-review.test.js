@@ -96,11 +96,14 @@ test('email box clicks and opens are counted for the admin', async () => {
   try {
     const r = await fetch(base + '/go/yir?src=email-daily', { headers: UA, redirect: 'manual' });
     assert.equal(r.status, 302); assert.match(r.headers.get('location'), /^\/year-in-review\?/);
+    const sl = await fetch(base + '/yir/fb', { headers: UA, redirect: 'manual' });
+    assert.equal(sl.status, 302); assert.match(sl.headers.get('location'), /utm_source=facebook/);
+    assert.equal((await fetch(base + '/yir', { headers: UA, redirect: 'manual' })).status, 302);
     const px = await fetch(base + '/e/o.gif?m=daily&d=2026-12-22', { headers: UA });
     assert.equal(px.headers.get('content-type'), 'image/gif');
     await fetch(base + '/api/track-out', { method: 'POST', headers: UA, body: JSON.stringify({ kind: 'yir-banner', page: '/' }) });
     const a = await (await fetch(base + '/api/admin/yir', { headers: { ...UA, authorization: 'Bearer admintok' } })).json();
-    assert.equal(a.email.allTime.clicks, 1); assert.equal(a.banner.allTime.clicks, 1);
+    assert.equal(a.email.allTime.clicks, 1); assert.equal(a.banner.allTime.clicks, 1); assert.equal(a.social.allTime.clicks, 2);
     assert.equal(a.opens[0].kind, 'daily'); assert.equal(a.opens[0].opens, 1);
     assert.equal((await fetch(base + '/api/admin/yir', { headers: UA })).status, 401);
     const pv = await (await fetch(base + '/api/admin/page-views', { headers: { ...UA, authorization: 'Bearer admintok' } })).json();
