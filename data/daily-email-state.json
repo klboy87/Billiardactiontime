@@ -165,7 +165,9 @@
     "three-ball-train",
     "9-ball-strategy",
     "throw-shot",
-    "pool-cue-care"
+    "pool-cue-care",
+    "rail-cut",
+    "money-game-spots"
   ],
   "log": [
     {
@@ -383,6 +385,13 @@
       "picks": [
         "throw-shot",
         "pool-cue-care"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "picks": [
+        "rail-cut",
+        "money-game-spots"
       ]
     }
   ]
