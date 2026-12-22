@@ -52,6 +52,10 @@ export function getConfig(env = process.env) {
     // Free 30-Day Practice Program: key that unlocks the encrypted PDF, and the email service that sends the download link.
     practicePdfKey: (env.PRACTICE_PDF_KEY || '').trim(),
     resendKey: (env.RESEND_API_KEY || '').trim(),
-    mailFrom: (env.MAIL_FROM || '').trim()
+    mailFrom: (env.MAIL_FROM || '').trim(),
+    // 2026 Year in Review store: Stripe secret key (sk_live_... or sk_test_...), optional webhook signing secret, and the PDF key.
+    stripeKey: (env.STRIPE_SECRET_KEY || '').trim(),
+    stripeWebhookSecret: (env.STRIPE_WEBHOOK_SECRET || '').trim(),
+    yirPdfKey: (env.YIR_PDF_KEY || '').trim()
   };
 }

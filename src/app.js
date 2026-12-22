@@ -41,6 +41,8 @@ import { FONT_LINKS, socialLinksHtml, youtubeShortsHtml } from './social.js';
 import { buildNewsletter } from './newsletter.js';
 import { mailClubPage, cleanMailAddress, MAIL_CLUB_PATH } from './mailclub.js';
 import * as PP from './practiceprogram.js';
+import * as Y from './yearinreview.js';
+import * as YP from './yirpages.js';
 import { signupPage, signupQrPage, cleanSignup, SIGNUP_PATH, SIGNUP_QR_PATH, IN_PERSON } from './signup.js';
 import * as GU from './guides.js';
 import * as BL from './blog.js';
@@ -147,6 +149,18 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
   };
   const addSub = (email, campaign) => { const added = D.addSubscriber(db, email, campaign); if (added) welcome(email); return added; };
   if (ppMailer) setInterval(() => PP.sendPending(db, ppMailer, cfg.publicUrl).catch(() => {}), 5 * 60_000).unref();
+  // 2026 Year in Review ($19.99 PDF): orders, Stripe checkout and download links (see yearinreview.js).
+  Y.initTables(db);
+  db.exec(`CREATE TABLE IF NOT EXISTS email_opens (day TEXT NOT NULL, kind TEXT NOT NULL, sent TEXT NOT NULL, visitor TEXT NOT NULL, opens INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (day, kind, sent, visitor))`);
+  const yirFile = fileURLToPath(new URL('../content/yir/year-in-review-2026.pdf.enc', import.meta.url));
+  let yirPdf;   // loaded on first download
+  const yirReady = () => /^(sk|rk)_(live|test)_\w+$/.test(cfg.stripeKey || '');
+  const yirPaid = async (session) => {
+    const order = Y.markPaid(db, session);
+    if (order && !order.emailed_at) Y.sendOrderEmail(db, ppMailer, cfg.publicUrl, order.id).then(ok => log(ok ? 'year in review emailed' : 'year in review email waiting')).catch(() => {});
+    return order;
+  };
+  if (ppMailer) setInterval(() => Y.sendPending(db, ppMailer, cfg.publicUrl).catch(() => {}), 5 * 60_000).unref();
   const hits = new Map();
   const limited = ip => {
     const now = Date.now(), list = (hits.get(ip) || []).filter(t => now - t < 3_600_000);
@@ -330,7 +344,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     // Outbound clicks on Amazon gear links (sent by /track-out.js): counted with the sponsor ad clicks.
     if (m === 'POST' && p === '/api/track-out') {
       const b = await readJson(req, 2000).catch(() => null);
-      const kind = ['amazon', 'shotline-signup', 'shotline-share', 'newsletter-biz', 'live-now'].includes(b?.kind) ? b.kind : null;   // shotline-signup: a click on a Shot Line sign-up link or button
+      const kind = ['amazon', 'shotline-signup', 'shotline-share', 'newsletter-biz', 'live-now', 'yir-banner'].includes(b?.kind) ? b.kind : null;   // shotline-signup: a click on a Shot Line sign-up link or button
       if (kind && !isBot(req.headers['user-agent']) && !limitedBy(outHits, clientIp(req), 60, 3_600_000)) {
         try {
           const day = D.todayIso();
@@ -886,6 +900,29 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         log(`practice program: ${made.length} owner links made`);
         return json(req, res, 200, { made }, { 'Cache-Control': 'no-store' });
       }
+      if (m === 'GET' && p === '/api/admin/yir') {
+        flushPageviews();
+        const clicks = sponsor => {
+          const q = (from) => db.prepare('SELECT COALESCE(SUM(clicks),0) clicks, COUNT(DISTINCT day || visitor) people FROM sponsor_clicks WHERE sponsor = ? AND day >= ?').get(sponsor, from);
+          const ago = n => { const d = new Date(D.todayIso() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+          const out = { today: q(D.todayIso()), week: q(ago(6)), month: q(ago(29)), allTime: q('0000') };
+          out.byPage = db.prepare('SELECT page, SUM(clicks) clicks FROM sponsor_clicks WHERE sponsor = ? GROUP BY page ORDER BY clicks DESC LIMIT 40').all(sponsor);
+          return out;
+        };
+        const opens = db.prepare(`SELECT kind, sent, SUM(opens) opens, COUNT(DISTINCT visitor || day) people FROM email_opens GROUP BY kind, sent ORDER BY sent DESC, kind LIMIT 60`).all();
+        const salesViews = db.prepare(`SELECT COALESCE(SUM(views),0) views, COUNT(*) visitors FROM page_time WHERE page LIKE '/year-in-review%'`).get();
+        return json(req, res, 200, { ready: yirReady(), pdfReady: !!(yirPdf || (yirPdf = PP.loadPdf(yirFile, cfg.yirPdfKey))), emailOn: !!ppMailer,
+          stats: Y.orderStats(db), orders: Y.listOrders(db), banner: clicks('yir-banner'), email: clicks('yir-email'), opens, salesViews }, { 'Cache-Control': 'no-store' });
+      }
+      if (m === 'GET' && p === '/api/admin/page-views') {
+        flushPageviews();
+        const ago = n => { const d = new Date(D.todayIso() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+        const rows = db.prepare(`SELECT page, SUM(views) views, COUNT(*) visitors,
+          SUM(CASE WHEN day >= ? THEN views ELSE 0 END) week, SUM(CASE WHEN day = ? THEN views ELSE 0 END) today
+          FROM page_time WHERE day >= ? GROUP BY page ORDER BY views DESC LIMIT 1000`).all(ago(6), D.todayIso(), ago(29));
+        const since = db.prepare('SELECT MIN(day) d FROM page_time').get().d || null;
+        return json(req, res, 200, { pages: rows, since }, { 'Cache-Control': 'no-store' });
+      }
       if (m === 'GET' && p === '/api/admin/going') return json(req, res, 200, { top: D.goingTop(db) }, { 'Cache-Control': 'no-store' });
       if (m === 'GET' && p === '/api/admin/pageviews') {
         flushPageviews();
@@ -1003,6 +1040,76 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       return send(req, res, 200, png, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600', ...dl });
     }
     // ---- search-engine pages (see seo.js) ----
+    // ---- 2026 Year in Review store (see yearinreview.js, yirpages.js) ----
+    if ((m === 'GET' || m === 'HEAD') && (p === Y.PATH || p === Y.PATH + '/')) {
+      if (p !== Y.PATH) { res.writeHead(301, { Location: Y.PATH }); return res.end(); }
+      SEO.ensureFooter(db); trackVisit(req, 'year-in-review');
+      return send(req, res, 200, YP.salesPage(cfg), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
+    }
+    if ((m === 'GET' || m === 'HEAD') && p === Y.PATH + '/checkout') {
+      SEO.ensureFooter(db); trackVisit(req, 'year-in-review');
+      return send(req, res, 200, YP.checkoutPage(cfg, { canceled: url.searchParams.has('canceled'), ready: yirReady() }), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    }
+    if (m === 'POST' && p === '/api/yir/order') {
+      if (limitedBy(joinHits, clientIp(req) + ':yir', 20, 3_600_000)) return json(req, res, 429, { error: 'Too many tries. Please wait a bit and try again.' });
+      const v = Y.validateOrder(await readJson(req, 5000));
+      if (v.error) return json(req, res, 400, { error: 'Please fill in your email and full address (name, street, city, state and 5-digit ZIP).', missing: v.error });
+      const id = Y.saveOrder(db, v.value);   // saved before payment, whatever happens next
+      log(`year in review: order request #${id}`);
+      if (!yirReady()) return json(req, res, 200, { saved: true, waiting: true });
+      try { return json(req, res, 200, { url: await Y.startCheckout(db, fetchFn, cfg.stripeKey, cfg.publicUrl, Y.getOrder(db, id)) }); }
+      catch (e) { console.warn('stripe checkout failed:', e.message); return json(req, res, 502, { error: 'Checkout is having trouble right now. Your details are saved; please try again in a minute.' }); }
+    }
+    if ((m === 'GET' || m === 'HEAD') && p === Y.PATH + '/thanks') {
+      SEO.ensureFooter(db);
+      const sid = url.searchParams.get('session_id') || '';
+      const page = (st, h, msg) => send(req, res, st, YP.messagePage(cfg, h, msg), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      if (!yirReady() || !/^cs_\w+$/.test(sid)) return page(404, 'Order not found', 'We couldn’t find that order. If you paid, check your email for your download link, or write to <a href="mailto:billiardactiontime@gmail.com">billiardactiontime@gmail.com</a>.');
+      let order = null;
+      try { order = await yirPaid(await Y.getSession(fetchFn, cfg.stripeKey, sid)); } catch (e) { console.warn('stripe session check failed:', e.message); }
+      if (!order) return page(402, 'Payment not finished yet', 'Stripe hasn’t confirmed this payment yet. Refresh this page in a minute. If you were charged and still see this, write to <a href="mailto:billiardactiontime@gmail.com">billiardactiontime@gmail.com</a>.');
+      return send(req, res, 200, YP.thanksPage(cfg, order, Y.downloadUrl(cfg.publicUrl, order.token)), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store, private', 'X-Robots-Tag': 'noindex' });
+    }
+    if (m === 'POST' && p === '/api/stripe/webhook') {
+      const chunks = []; let size = 0;
+      for await (const c of req) { size += c.length; if (size > 1_000_000) return send(req, res, 413, ''); chunks.push(c); }
+      const raw = Buffer.concat(chunks);
+      if (!Y.verifyWebhook(raw, req.headers['stripe-signature'], cfg.stripeWebhookSecret)) return send(req, res, 400, 'bad signature');
+      let ev; try { ev = JSON.parse(raw.toString('utf8')); } catch { return send(req, res, 400, 'bad json'); }
+      if (['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(ev.type)) { const o = await yirPaid(ev.data?.object); if (o) log(`year in review: order #${o.id} paid`); }
+      return json(req, res, 200, { received: true });
+    }
+    if ((m === 'GET' || m === 'HEAD') && p === '/download/year-in-review') {
+      const page = (st, h, msg) => send(req, res, st, YP.messagePage(cfg, h, msg), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      if (isBot(req.headers['user-agent']) || m === 'HEAD') return page(200, '2026 Year in Review', 'Open this link in your browser to download your copy.');
+      if (!yirPdf) yirPdf = PP.loadPdf(yirFile, cfg.yirPdfKey);
+      if (!yirPdf) return page(503, 'Almost ready', 'The download isn’t available for a moment. Please try your link again shortly; it still works.');
+      const r = Y.useDownload(db, url.searchParams.get('t'));
+      if (r.status === 'missing') return page(404, 'Link not found', 'This download link isn’t valid. Use the link from your email, or write to <a href="mailto:billiardactiontime@gmail.com">billiardactiontime@gmail.com</a>.');
+      if (r.status === 'used') return page(410, 'All downloads used', `This link has been used ${Y.DOWNLOAD_LIMIT} times. Need another copy? Write to <a href="mailto:billiardactiontime@gmail.com">billiardactiontime@gmail.com</a>.`);
+      log('year in review downloaded');
+      return send(req, res, 200, yirPdf, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="Weekly-Rack-2026-Year-in-Review.pdf"', 'Cache-Control': 'no-store, private', 'X-Robots-Tag': 'noindex' });
+    }
+    // Year in Review box in emails: counts the click, then opens the sales page.
+    if ((m === 'GET' || m === 'HEAD') && p === '/go/yir') {
+      const src = String(url.searchParams.get('src') || 'email').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40) || 'email';
+      if (m === 'GET' && !isBot(req.headers['user-agent']) && !limitedBy(outHits, clientIp(req), 60, 3_600_000)) {
+        try { const day = D.todayIso(); D.recordSponsorClick(db, { day, visitor: visitorId(req, day), sponsor: 'yir-email', page: src }); } catch {}
+      }
+      res.writeHead(302, { Location: `${Y.PATH}?utm_source=${encodeURIComponent(src)}&utm_medium=email&utm_campaign=yir2026`, 'Cache-Control': 'no-store' }); return res.end();
+    }
+    // Email open pixel: <img src="/e/o.gif?m=daily&d=2026-12-22">. Counts loads per email; picture-blocking mail apps don't count, and some
+    // (like Apple Mail) load every picture, so this is a rough number.
+    if ((m === 'GET' || m === 'HEAD') && p === '/e/o.gif') {
+      if (m === 'GET') try {
+        const kind = String(url.searchParams.get('m') || 'email').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30) || 'email';
+        const sent = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('d') || '') ? url.searchParams.get('d') : '';
+        const day = D.todayIso();
+        if (!limitedBy(outHits, clientIp(req) + ':open', 200, 3_600_000))
+          db.prepare('INSERT INTO email_opens (day, kind, sent, visitor) VALUES (?,?,?,?) ON CONFLICT(day, kind, sent, visitor) DO UPDATE SET opens = opens + 1').run(day, kind, sent, visitorId(req, day));
+      } catch {}
+      return send(req, res, 200, Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'), { 'Content-Type': 'image/gif', 'Cache-Control': 'no-store, no-cache, must-revalidate, private', 'X-Robots-Tag': 'noindex' });
+    }
     if ((m === 'GET' || m === 'HEAD') && p === '/download/practice-program') {
       const page = (status, h1, msg) => send(req, res, status, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>30-Day Pool Practice Program</title><link rel="stylesheet" href="/styles.css"></head><body><main style="max-width:560px;margin:40px auto;padding:0 16px"><h1>${h1}</h1><p>${msg}</p><p><a class="btn btn-gold" href="/">Go to Billiard Action Time</a></p></main></body></html>`, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       if (isBot(req.headers['user-agent']) || m === 'HEAD') return page(200, '30-Day Pool Practice Program', 'Open this link in your browser to download your program.');
@@ -1213,7 +1320,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     }
     if (m === 'GET' && (p === '/state' || p === '/state/')) return moved('/tournaments/');
     if (m === 'GET' && p === '/sitemap.xml') return send(req, res, 200, SEO.sitemapXml(db, cfg, (() => {
-      return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: SHOT_LINE_PATH, pri: '0.7' }, { path: '/gear/', pri: '0.7' }, { path: GIFT_GUIDE_PATH, pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: SHOT_LAB_PATH, pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: '/terms', pri: '0.3' },];
+      return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: SHOT_LINE_PATH, pri: '0.7' }, { path: '/gear/', pri: '0.7' }, { path: GIFT_GUIDE_PATH, pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: SHOT_LAB_PATH, pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: Y.PATH, pri: '0.8' }, { path: '/terms', pri: '0.3' },];
     })()), { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
     if (m === 'GET' && p === '/ads.txt' && !fs.existsSync(path.join(PUBLIC_DIR, 'ads.txt'))) {  // public/ads.txt wins when present
       const txt = SEO.adsTxt(cfg);

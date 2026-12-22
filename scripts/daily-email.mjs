@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { GUIDES } from '../src/guides.js';
 import { SHOTS } from '../src/trickshots.js';
+import { emailPromoHtml, emailPromoText, openPixel } from '../src/yirpromo.js';
 
 const SITE = 'https://billiardactiontime.com';
 const STATE = new URL('../data/daily-email-state.json', import.meta.url);
@@ -97,6 +98,11 @@ const rankedText = ranked.length ? [`TOURNAMENT RESULTS: ${rangeLabel.toUpperCas
     `${r.name} · ${r.venue}, ${r.city} · ${r.game ? r.game + ' · ' : ''}${r.players} ${teamWord(r)}`,
     '  ' + finishers(r).map(f => `${placeName(f.n)} ${f.names}${f.pay ? ' ' + f.pay : ''}`).join(' · '), `  ${SITE}/r/${r.id}`]), '', `All results: ${resultsLink}`, ''] : [];
 const resultsOnly = flag('--results-only');
+// Every email carries the 2026 Year in Review box (clicks counted through /go/yir) and an open-counting pixel.
+const sentDay = detroitDay(0);
+const yirHtml = emailPromoHtml(SITE, resultsOnly ? 'email-results' : 'email-daily');
+const yirText = [emailPromoText(SITE, resultsOnly ? 'email-results' : 'email-daily'), ''];
+const pixel = openPixel(SITE, resultsOnly ? 'results' : 'daily', sentDay);
 
 // "Watch live today": pro events being played today (from content/pro-events.json, which is in the repo, so this
 // works even when the email task can't reach the site). Nothing live today: the next event starting within 14 days.
@@ -142,15 +148,17 @@ const card = (i, n) => `<tr><td style="padding:14px 0;border-top:1px solid #e5e7
 const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#111827">
 <p style="margin:0 0 4px;font-size:20px;font-weight:800;color:#1d4ed8">🎱 Billiard Action Time</p>
 <p style="margin:0 0 14px;color:#6b7280;font-size:13px">${esc(date)}</p>
+${yirHtml}
 ${resultsOnly ? `<p style="line-height:1.5">Here are today's tournament results: who finished on top and what they won.</p>${rankedHtml}${mailHtml}${resultsHtml}` : `${intro ? `<p style="line-height:1.5">${esc(introText)}</p>` : '<p style="line-height:1.5">Your two picks for today:</p>'}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${chosen.map(card).join('')}</table>
 ${mailHtml}${liveHtml}${resultsHtml}${rankedHtml}`}
 <p style="margin:18px 0;padding:12px 14px;background:#f0fdf4;border-radius:8px;line-height:1.5">🏆 <b>Want to play tonight?</b> <a href="${link('/tonight/', 'tonight')}" style="color:#15803d;font-weight:700">See every tournament near you tonight</a> or <a href="${link('/this-weekend/', 'weekend')}" style="color:#15803d;font-weight:700">this weekend</a>.</p>
 <p style="line-height:1.5">See you at the table,<br>The Billiard Action Time team</p>
-<p style="font-size:12px;color:#6b7280;line-height:1.5">You're getting this because you signed up at billiardactiontime.com. Don't want these emails? Just reply "unsubscribe" and we'll take you off the list.</p></div>`;
+<p style="font-size:12px;color:#6b7280;line-height:1.5">You're getting this because you signed up at billiardactiontime.com. Don't want these emails? Just reply "unsubscribe" and we'll take you off the list.</p>${pixel}</div>`;
 
 const text = [
   'Billiard Action Time', date, '',
+  ...yirText,
   ...(resultsOnly ? ["Here are today's tournament results: who finished on top and what they won.", '', ...rankedText, ...mailText, ...resultsText]
     : [intro ? introText : 'Your two picks for today:', '', ...chosen.flatMap((i, n) => [`${isDrill(i) ? 'PRACTICE DRILL' : 'READ'}: ${i.title}`, i.desc, link(i.path, 'pick' + (n + 1)), '']), ...mailText, ...liveText, ...resultsText, ...rankedText]),
   `Want to play tonight? ${link('/tonight/', 'tonight')}`, '',

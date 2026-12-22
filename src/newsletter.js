@@ -5,6 +5,7 @@ import * as SEO from './seo.js';
 import { todayIso, goingTop, featuredIds, topArticles } from './db.js';
 import { GUIDES } from './guides.js';
 import { STATE_NAMES } from './normalize.js';
+import { emailPromoHtml, emailPromoText, openPixel } from './yirpromo.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = n => '$' + Number(n).toLocaleString('en-US');
@@ -62,6 +63,7 @@ export function buildNewsletter(db, cfg) {
 
   const body = [
     P('Hey,'),
+    emailPromoHtml(cfg.publicUrl, 'email-weekly'),
     weekend.length
       ? P(`There are <b>${weekend.length} tournaments</b> on the board this weekend (${esc(range)}). Here's what stands out.`)
       : P(`Not much is posted for this weekend (${esc(range)}) yet. Here's what's coming up.`),
@@ -90,10 +92,12 @@ export function buildNewsletter(db, cfg) {
   const html = `<div style="max-width:600px;margin:0 auto;background:#fff;padding:8px 4px">
 <div style="background:#0f1b2d;border-radius:8px;padding:16px 18px;margin-bottom:18px"><span style="font:800 22px Arial,Helvetica,sans-serif;color:#fff;letter-spacing:.5px">BILLIARD <span style="color:#3b8cff">ACTION</span> TIME</span><br><span style="font:14px Arial,Helvetica,sans-serif;color:#b9c4d6">This weekend's pool tournaments · ${esc(range)}</span></div>
 ${body}
+${openPixel(cfg.publicUrl, 'weekly', new Date().toISOString().slice(0, 10))}
 </div>`;
 
   const text = [
     'Hey,', '',
+    emailPromoText(cfg.publicUrl, 'email-weekly'), '',
     weekend.length ? `There are ${weekend.length} tournaments on the board this weekend (${range}). Here's what stands out.` : `Here's what's coming up.`, '',
     ...(featured.length ? ['FEATURED TOURNAMENTS', ...featured.map(t => `- ${md(t.date)}: ${t.name}, ${t.venue.name}, ${t.venue.city}, ${t.venue.state}${price(t) ? ' (' + price(t) + ')' : ''}`), ''] : []),
     ...(big.length ? ['BIG ONES THIS WEEKEND', ...big.map(t => `- ${t.name}: ${t.venue.name}, ${t.venue.city}, ${t.venue.state}. ${day(t.date)}${price(t) ? ', ' + price(t) : ''}`), ''] : []),

@@ -1036,6 +1036,59 @@
 
   // Admin: the free 30-Day Practice Program. New subscribers are emailed a one-time link automatically; the owner
   // makes one-time links for people already on the list and sends them personally.
+  // Admin: 2026 Year in Review store. Banner and email clicks, email opens, and every order request (email and
+  // address are saved when the buyer presses the checkout button, paid or not).
+  async function yirAdmin() {
+    const box = document.getElementById('yirBox'); if (!box) return;
+    let d; try { d = await api('/api/admin/yir'); } catch (e) { box.innerHTML = '<p class="muted">Year in Review stats unavailable.</p>'; return; }
+    const when = t => t ? new Date(t.replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? '' : 'Z')).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+    const row = (l, v) => `<tr><td><b>${l}</b></td><td style="text-align:right">${v.clicks}</td><td style="text-align:right">${v.people}</td></tr>`;
+    const clickTable = c => `<table class="t"><thead><tr><th></th><th style="text-align:right">Clicks</th><th style="text-align:right">People</th></tr></thead><tbody>${row('Today', c.today)}${row('Last 7 days', c.week)}${row('Last 30 days', c.month)}${row('All time', c.allTime)}</tbody></table>`;
+    const st = d.stats;
+    const addr = o => [o.line1, o.line2, `${o.city}, ${o.state} ${o.zip}`].filter(Boolean).join(', ');
+    const status = o => o.paidAt ? `✅ Paid $${(o.amount / 100).toFixed(2)} ${when(o.paidAt)} · ${o.downloads} download${o.downloads === 1 ? '' : 's'}${o.emailedAt ? ' · emailed' : o.emailError ? ' · email failed' : ' · email waiting'}` : o.checkoutAt ? '🟡 Went to payment, not paid' : '⚪ Saved, not paid';
+    box.innerHTML = `<h2 style="margin-top:0">📘 2026 Year in Review <span class="muted" style="font-size:.7em;font-weight:400">$19.99 PDF · <a href="/year-in-review" target="_blank" rel="noopener">sales page</a></span></h2>
+      <p style="margin:0 0 10px">${d.ready ? '🟢 Payments are on (Stripe connected).' : '🟠 Payments are off until the Stripe key is added in Railway. Buyers can still reserve a copy, and their email and address are saved.'} ${d.pdfReady ? '🟢 PDF ready.' : '🟠 PDF key missing.'} ${d.emailOn ? '🟢 Emails on.' : '🟠 Email service not connected: buyers get their link on the thank-you page.'}</p>
+      <div class="stats">
+        <div class="stat"><strong>${st.paid}</strong><span>Sold</span></div>
+        <div class="stat"><strong>$${st.revenue.toFixed(2)}</strong><span>Sales</span></div>
+        <div class="stat"><strong>${st.requests}</strong><span>Order requests saved</span></div>
+        <div class="stat"><strong>${d.salesViews.views}</strong><span>Store page views</span></div>
+      </div>
+      <h3 style="margin:14px 0 6px">Banner clicks (on the website)</h3>${clickTable(d.banner)}
+      ${d.banner.byPage.length ? `<details style="margin:6px 0"><summary>Clicks by page</summary><table class="t"><tbody>${d.banner.byPage.map(r => `<tr><td style="word-break:break-all">${esc(r.page === '/' ? 'Home page' : r.page)}</td><td style="text-align:right">${r.clicks}</td></tr>`).join('')}</tbody></table></details>` : ''}
+      <h3 style="margin:14px 0 6px">Email box clicks</h3>${clickTable(d.email)}
+      ${d.email.byPage.length ? `<details style="margin:6px 0"><summary>Clicks by email</summary><table class="t"><tbody>${d.email.byPage.map(r => `<tr><td>${esc(r.page)}</td><td style="text-align:right">${r.clicks}</td></tr>`).join('')}</tbody></table></details>` : ''}
+      <h3 style="margin:14px 0 6px">Email opens</h3>
+      ${d.opens.length ? `<table class="t"><thead><tr><th>Email</th><th>Sent</th><th style="text-align:right">Opens</th><th style="text-align:right">People (about)</th></tr></thead><tbody>${d.opens.map(o => `<tr><td>${esc(o.kind)}</td><td>${esc(o.sent || '')}</td><td style="text-align:right">${o.opens}</td><td style="text-align:right">${o.people}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No opens counted yet. Opens start counting with the next email sent.</p>'}
+      <p class="muted" style="font-size:.85em;margin:4px 0 0">Opens are a rough count: some mail apps block pictures (not counted) and some open every email automatically (counted).</p>
+      <h3 style="margin:14px 0 6px">Order requests <span class="muted" style="font-size:.75em;font-weight:400">${st.people} people · saved even if they don't pay</span></h3>
+      ${d.orders.length ? `<p><button class="btn btn-out btn-sm" id="yirCsv">⬇ Download all (CSV)</button></p><div style="overflow-x:auto"><table class="t"><thead><tr><th>#</th><th>Saved</th><th>Name</th><th>Email</th><th>Address</th><th>Status</th></tr></thead><tbody>${d.orders.map(o => `<tr><td>${o.id}</td><td style="white-space:nowrap">${esc(when(o.createdAt))}</td><td>${esc(o.name)}</td><td>${esc(o.email)}</td><td>${esc(addr(o))}</td><td>${esc(status(o))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No order requests yet.</p>'}`;
+    const csv = document.getElementById('yirCsv');
+    if (csv) csv.onclick = () => {
+      const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [['Order', 'Saved', 'Name', 'Email', 'Street', 'Apt', 'City', 'State', 'ZIP', 'Paid', 'Amount', 'Downloads'].map(q).join(',')]
+        .concat(d.orders.map(o => [o.id, o.createdAt, o.name, o.email, o.line1, o.line2, o.city, o.state, o.zip, o.paidAt || '', o.amount ? (o.amount / 100).toFixed(2) : '', o.downloads].map(q).join(',')));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+      a.download = `year-in-review-orders-${localIso(new Date())}.csv`; document.body.appendChild(a); a.click(); a.remove();
+    };
+  }
+  // Admin: how many times each page of the site was looked at (real visitors, last 30 days).
+  async function pageViewsAdmin() {
+    const box = document.getElementById('pvAllBox'); if (!box) return;
+    let d; try { d = await api('/api/admin/page-views'); } catch { box.innerHTML = '<p class="muted">Page views unavailable.</p>'; return; }
+    const name = pg => pg === '/' ? 'Home page' : pg;
+    const draw = filter => {
+      const rows = d.pages.filter(r => !filter || r.page.toLowerCase().includes(filter));
+      box.querySelector('[data-pv-rows]').innerHTML = rows.map(r => `<tr><td style="word-break:break-all"><a href="${esc(r.page)}" target="_blank" rel="noopener">${esc(name(r.page))}</a></td><td style="text-align:right">${r.today}</td><td style="text-align:right">${r.week}</td><td style="text-align:right"><b>${r.views}</b></td><td style="text-align:right">${r.visitors}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No pages match.</td></tr>';
+    };
+    box.innerHTML = `<h2 style="margin-top:0">👀 Views of every page <span class="muted" style="font-size:.7em;font-weight:400">real visitors, last 30 days${d.since ? ', counting since ' + esc(d.since) : ''} · ${d.pages.length} pages</span></h2>
+      <input type="search" placeholder="Filter pages, e.g. /guides or year-in-review" aria-label="Filter pages" data-pv-filter style="width:100%;max-width:420px;padding:8px 10px;font-size:16px;margin:0 0 8px">
+      <div style="overflow-x:auto;max-height:520px;overflow-y:auto"><table class="t"><thead><tr><th>Page</th><th style="text-align:right">Today</th><th style="text-align:right">7 days</th><th style="text-align:right">30 days</th><th style="text-align:right">Visitors</th></tr></thead><tbody data-pv-rows></tbody></table></div>
+      <p class="muted" style="font-size:.85em;margin:6px 0 0">Every time a page is opened counts as a view. Bots are ignored.</p>`;
+    box.querySelector('[data-pv-filter]').addEventListener('input', e => draw(e.target.value.trim().toLowerCase()));
+    draw('');
+  }
   async function practiceAdmin() {
     const box = document.getElementById('ppBox'); if (!box) return;
     const when = t => t ? new Date(t.replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? '' : 'Z')).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
@@ -1312,11 +1365,13 @@
         <div class="stat"><strong>${pv.monthly}</strong><span>Last 30 Days</span></div>
         <div class="stat"><strong>${pv.total}</strong><span>All-Time</span></div>
       </div>
+      <section class="card" id="yirBox" style="border:2px solid #1e7b3f;padding:14px 16px;margin:16px 0"><p class="muted" style="margin:0">Loading Year in Review…</p></section>
       ${engageHtml}
       ${shotLineHtml}
       ${emailResultsHtml}
       ${weeklyRackHtml}
       ${trafficHtml}
+      <section class="card" id="pvAllBox" style="padding:14px 16px;margin:16px 0"><p class="muted" style="margin:0">Loading page views…</p></section>
       <h2>Listings</h2>
       <div class="stats">
         <div class="stat"><strong>${summary.published}</strong><span>Published</span></div>
@@ -1486,6 +1541,8 @@
     });
     newsletterAdmin();
     practiceAdmin();
+    yirAdmin();
+    pageViewsAdmin();
     mailAdmin();
     phoneAdmin();
     postFormPage(document.getElementById('adminPost'));

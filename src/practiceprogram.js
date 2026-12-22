@@ -8,6 +8,7 @@
 // - Email goes out through Resend (RESEND_API_KEY, MAIL_FROM). Without them, links wait and send once they're set.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { emailPromoHtml, emailPromoText, openPixel } from './yirpromo.js';
 
 export const GRACE_MS = 10 * 60 * 1000;
 const REPLY_TO = 'billiardactiontime@gmail.com';
@@ -65,6 +66,7 @@ export function useLink(db, token, now = Date.now()) {
 export function linkUrl(publicUrl, token) { return `${publicUrl}/download/practice-program?t=${token}`; }
 
 export function emailContent(url) {
+  const site = (() => { try { return new URL(url).origin; } catch { return 'https://billiardactiontime.com'; } })();
   const subject = 'Your free 30-Day Pool Practice Program 🎱';
   const text = `Thanks for signing up with Billiard Action Time!
 
@@ -77,6 +79,8 @@ IMPORTANT: this is a ONE-TIME download link. It works once, so save the PDF to y
 
 Every morning we'll also send you tournaments, results and live streams.
 
+${emailPromoText(site, 'email-practice')}
+
 See you on the table,
 The Billiard Action Time team
 https://billiardactiontime.com`;
@@ -87,7 +91,9 @@ https://billiardactiontime.com`;
 <p style="text-align:center;margin:24px 0"><a href="${url}" style="background:#0f7a3d;color:#fff;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:8px;display:inline-block">Download my 30-Day Program (PDF)</a></p>
 <p style="background:#fff4d6;border:1px solid #f0c24b;border-radius:8px;padding:12px"><b>⚠️ One-time download:</b> this link works <b>once</b>. Save the PDF to your phone or computer as soon as it opens.</p>
 <p>Every morning we'll also send you tournaments, results and live streams.</p>
+${emailPromoHtml(site, 'email-practice')}
 <p>See you on the table,<br>The Billiard Action Time team<br><a href="https://billiardactiontime.com">billiardactiontime.com</a></p>
+${openPixel(site, 'practice', new Date().toISOString().slice(0, 10))}
 </div>`;
   return { subject, text, html };
 }
