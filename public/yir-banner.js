@@ -3,6 +3,13 @@
    Not shown on the store pages themselves, downloads or the admin. Clicks are counted
    (admin dashboard: "Year in Review"); nothing personal is sent. */
 (function () {
+  // The page a click came from. The site's app pages share the home address and differ after '#'
+  // (e.g. /#/search), so those are reported separately: only '/' with no app page counts as the home page.
+  function pageName() {
+    var h = location.hash || '';
+    if (h.indexOf('#/') === 0 && h.length > 2) return ('/#' + h.slice(1).split('?')[0]).slice(0, 120);
+    return location.pathname.slice(0, 120) || '/';
+  }
   if (window.top !== window.self) return;
   var path = location.pathname;
   function skip() { return /^\/(year-in-review|download|admin|go\/|e\/)/.test(location.pathname) || /^#\/admin/.test(location.hash); }
@@ -26,7 +33,7 @@
       '<span class="yirb-p">The whole 2026 pool season in one digital magazine. Instant download, $19.99.</span></span>' +
       '<span class="yirb-btn">Unlock all 50 pages →</span>';
     a.addEventListener('click', function () {
-      var body = JSON.stringify({ kind: 'yir-banner', page: location.pathname.slice(0, 120) || '/' });
+      var body = JSON.stringify({ kind: 'yir-banner', page: pageName() });
       try { if (navigator.sendBeacon && navigator.sendBeacon('/api/track-out', new Blob([body], { type: 'application/json' }))) return; } catch (e) {}
       try { fetch('/api/track-out', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }); } catch (e) {}
     });

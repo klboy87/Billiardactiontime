@@ -1055,7 +1055,9 @@
         <div class="stat"><strong>${st.requests}</strong><span>Order requests saved</span></div>
         <div class="stat"><strong>${d.salesViews.views}</strong><span>Store page views</span></div>
       </div>
-      <h3 style="margin:14px 0 6px">Banner clicks (on the website)</h3>${clickTable(d.banner)}
+      <h3 style="margin:14px 0 6px">Banner clicks: home page <span class="muted" style="font-size:.75em;font-weight:400">the banner on billiardactiontime.com's front page, above Shot Line</span></h3>${clickTable(d.bannerHome)}
+      <h3 style="margin:14px 0 6px">Banner clicks: every other page</h3>${clickTable(d.bannerOther)}
+      <h3 style="margin:14px 0 6px">Banner clicks: all pages together</h3>${clickTable(d.banner)}
       ${d.banner.byPage.length ? `<details style="margin:6px 0"><summary>Clicks by page</summary><table class="t"><tbody>${d.banner.byPage.map(r => `<tr><td style="word-break:break-all">${esc(r.page === '/' ? 'Home page' : r.page)}</td><td style="text-align:right">${r.clicks}</td></tr>`).join('')}</tbody></table></details>` : ''}
       <h3 style="margin:14px 0 6px">Pop-up</h3>
       <table class="t"><thead><tr><th></th><th style="text-align:right">Shown</th><th style="text-align:right">Clicked</th><th style="text-align:right">Closed</th><th style="text-align:right">Click rate</th></tr></thead><tbody>

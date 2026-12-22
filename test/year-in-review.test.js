@@ -103,7 +103,7 @@ test('email box clicks and opens are counted for the admin', async () => {
     assert.equal(px.headers.get('content-type'), 'image/gif');
     await fetch(base + '/api/track-out', { method: 'POST', headers: UA, body: JSON.stringify({ kind: 'yir-banner', page: '/' }) });
     const a = await (await fetch(base + '/api/admin/yir', { headers: { ...UA, authorization: 'Bearer admintok' } })).json();
-    assert.equal(a.email.allTime.clicks, 1); assert.equal(a.banner.allTime.clicks, 1); assert.equal(a.social.allTime.clicks, 2);
+    assert.equal(a.email.allTime.clicks, 1); assert.equal(a.banner.allTime.clicks, 1); assert.equal(a.bannerHome.allTime.clicks, 1); assert.equal(a.bannerOther.allTime.clicks, 0); assert.equal(a.social.allTime.clicks, 2);
     assert.equal(a.opens[0].kind, 'daily'); assert.equal(a.opens[0].opens, 1);
     assert.equal((await fetch(base + '/api/admin/yir', { headers: UA })).status, 401);
     const pv = await (await fetch(base + '/api/admin/page-views', { headers: { ...UA, authorization: 'Bearer admintok' } })).json();

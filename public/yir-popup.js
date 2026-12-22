@@ -5,6 +5,13 @@
    - Never shows again for someone who reached the thank-you page (they bought it).
    - Counts how often it is shown, clicked and closed (admin: "Year in Review"); nothing personal is sent. */
 (function () {
+  // The page a click came from. The site's app pages share the home address and differ after '#'
+  // (e.g. /#/search), so those are reported separately: only '/' with no app page counts as the home page.
+  function pageName() {
+    var h = location.hash || '';
+    if (h.indexOf('#/') === 0 && h.length > 2) return ('/#' + h.slice(1).split('?')[0]).slice(0, 120);
+    return location.pathname.slice(0, 120) || '/';
+  }
   if (window.top !== window.self) return;
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -24,7 +31,7 @@
   sset('bat_yir_start', String(start));
 
   function beacon(kind) {
-    var body = JSON.stringify({ kind: kind, page: location.pathname.slice(0, 120) || '/' });
+    var body = JSON.stringify({ kind: kind, page: pageName() });
     try { if (navigator.sendBeacon && navigator.sendBeacon('/api/track-out', new Blob([body], { type: 'application/json' }))) return; } catch (e) {}
     try { fetch('/api/track-out', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }); } catch (e) {}
   }

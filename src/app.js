@@ -902,8 +902,10 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       }
       if (m === 'GET' && p === '/api/admin/yir') {
         flushPageviews();
-        const clicks = sponsor => {
-          const q = (from) => db.prepare('SELECT COALESCE(SUM(clicks),0) clicks, COUNT(DISTINCT day || visitor) people FROM sponsor_clicks WHERE sponsor = ? AND day >= ?').get(sponsor, from);
+        // page: '=' + path for one page only, '!' + path for every page except it
+        const clicks = (sponsor, page = '') => {
+          const pf = page[0] === '=' ? ' AND page = ?' : page[0] === '!' ? ' AND page != ?' : '';
+          const q = (from) => db.prepare('SELECT COALESCE(SUM(clicks),0) clicks, COUNT(DISTINCT day || visitor) people FROM sponsor_clicks WHERE sponsor = ? AND day >= ?' + pf).get(sponsor, from, ...(pf ? [page.slice(1)] : []));
           const ago = n => { const d = new Date(D.todayIso() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
           const out = { today: q(D.todayIso()), week: q(ago(6)), month: q(ago(29)), allTime: q('0000') };
           out.byPage = db.prepare('SELECT page, SUM(clicks) clicks FROM sponsor_clicks WHERE sponsor = ? GROUP BY page ORDER BY clicks DESC LIMIT 40').all(sponsor);
@@ -912,7 +914,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         const opens = db.prepare(`SELECT kind, sent, SUM(opens) opens, COUNT(DISTINCT visitor || day) people FROM email_opens GROUP BY kind, sent ORDER BY sent DESC, kind LIMIT 60`).all();
         const salesViews = db.prepare(`SELECT COALESCE(SUM(views),0) views, COUNT(*) visitors FROM page_time WHERE page LIKE '/year-in-review%'`).get();
         return json(req, res, 200, { ready: yirReady(), pdfReady: !!(yirPdf || (yirPdf = PP.loadPdf(yirFile, cfg.yirPdfKey))), emailOn: !!ppMailer,
-          stats: Y.orderStats(db), orders: Y.listOrders(db), banner: clicks('yir-banner'), email: clicks('yir-email'), social: clicks('yir-social'), popup: { shown: clicks('yir-popup-view'), clicked: clicks('yir-popup'), closed: clicks('yir-popup-close') }, opens, salesViews }, { 'Cache-Control': 'no-store' });
+          stats: Y.orderStats(db), orders: Y.listOrders(db), banner: clicks('yir-banner'), bannerHome: clicks('yir-banner', '=/'), bannerOther: clicks('yir-banner', '!/'), email: clicks('yir-email'), social: clicks('yir-social'), popup: { shown: clicks('yir-popup-view'), clicked: clicks('yir-popup'), closed: clicks('yir-popup-close') }, opens, salesViews }, { 'Cache-Control': 'no-store' });
       }
       if (m === 'GET' && p === '/api/admin/page-views') {
         flushPageviews();
