@@ -1057,6 +1057,10 @@
       </div>
       <h3 style="margin:14px 0 6px">Banner clicks (on the website)</h3>${clickTable(d.banner)}
       ${d.banner.byPage.length ? `<details style="margin:6px 0"><summary>Clicks by page</summary><table class="t"><tbody>${d.banner.byPage.map(r => `<tr><td style="word-break:break-all">${esc(r.page === '/' ? 'Home page' : r.page)}</td><td style="text-align:right">${r.clicks}</td></tr>`).join('')}</tbody></table></details>` : ''}
+      <h3 style="margin:14px 0 6px">Pop-up</h3>
+      <table class="t"><thead><tr><th></th><th style="text-align:right">Shown</th><th style="text-align:right">Clicked</th><th style="text-align:right">Closed</th><th style="text-align:right">Click rate</th></tr></thead><tbody>
+        ${[['Today', 'today'], ['Last 7 days', 'week'], ['Last 30 days', 'month'], ['All time', 'allTime']].map(([l, k]) => { const s = d.popup.shown[k].clicks, c = d.popup.clicked[k].clicks; return `<tr><td><b>${l}</b></td><td style="text-align:right">${s}</td><td style="text-align:right">${c}</td><td style="text-align:right">${d.popup.closed[k].clicks}</td><td style="text-align:right">${s ? Math.round(c * 100 / s) + '%' : '–'}</td></tr>`; }).join('')}
+      </tbody></table>
       <h3 style="margin:14px 0 6px">Email box clicks</h3>${clickTable(d.email)}
       ${d.email.byPage.length ? `<details style="margin:6px 0"><summary>Clicks by email</summary><table class="t"><tbody>${d.email.byPage.map(r => `<tr><td>${esc(r.page)}</td><td style="text-align:right">${r.clicks}</td></tr>`).join('')}</tbody></table></details>` : ''}
       <h3 style="margin:14px 0 6px">Email opens</h3>

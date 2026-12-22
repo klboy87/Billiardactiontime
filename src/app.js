@@ -344,7 +344,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     // Outbound clicks on Amazon gear links (sent by /track-out.js): counted with the sponsor ad clicks.
     if (m === 'POST' && p === '/api/track-out') {
       const b = await readJson(req, 2000).catch(() => null);
-      const kind = ['amazon', 'shotline-signup', 'shotline-share', 'newsletter-biz', 'live-now', 'yir-banner'].includes(b?.kind) ? b.kind : null;   // shotline-signup: a click on a Shot Line sign-up link or button
+      const kind = ['amazon', 'shotline-signup', 'shotline-share', 'newsletter-biz', 'live-now', 'yir-banner', 'yir-popup', 'yir-popup-view', 'yir-popup-close'].includes(b?.kind) ? b.kind : null;   // shotline-signup: a click on a Shot Line sign-up link or button
       if (kind && !isBot(req.headers['user-agent']) && !limitedBy(outHits, clientIp(req), 60, 3_600_000)) {
         try {
           const day = D.todayIso();
@@ -912,7 +912,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         const opens = db.prepare(`SELECT kind, sent, SUM(opens) opens, COUNT(DISTINCT visitor || day) people FROM email_opens GROUP BY kind, sent ORDER BY sent DESC, kind LIMIT 60`).all();
         const salesViews = db.prepare(`SELECT COALESCE(SUM(views),0) views, COUNT(*) visitors FROM page_time WHERE page LIKE '/year-in-review%'`).get();
         return json(req, res, 200, { ready: yirReady(), pdfReady: !!(yirPdf || (yirPdf = PP.loadPdf(yirFile, cfg.yirPdfKey))), emailOn: !!ppMailer,
-          stats: Y.orderStats(db), orders: Y.listOrders(db), banner: clicks('yir-banner'), email: clicks('yir-email'), opens, salesViews }, { 'Cache-Control': 'no-store' });
+          stats: Y.orderStats(db), orders: Y.listOrders(db), banner: clicks('yir-banner'), email: clicks('yir-email'), popup: { shown: clicks('yir-popup-view'), clicked: clicks('yir-popup'), closed: clicks('yir-popup-close') }, opens, salesViews }, { 'Cache-Control': 'no-store' });
       }
       if (m === 'GET' && p === '/api/admin/page-views') {
         flushPageviews();
