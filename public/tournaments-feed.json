@@ -71747,13 +71747,17 @@
     },
     {
       "id": "pl-barsity-kickoff-tournament-magoo-s-2027-01-10",
-      "name": "Barsity Kickoff Tournament",
+      "name": "Barsity Kickoff Tournament (8-Ball)",
       "date": "2027-01-10",
-      "venue": "Magoo's",
+      "venue": "Magoo's Sports Bar & Billiards",
       "address": "5002 S Memorial Dr",
       "city": "Tulsa",
       "state": "OK",
-      "notes": "4:00 PM · Free for Barsity members · $500 prize pot · hosted by the Barsity Sports pool league. Call ahead to confirm."
+      "notes": "4:00 PM CT · $500 guaranteed payout · Entry included with the $20/year Barsity Sports membership (members only) · 8-ball, open to all skill levels with equalizers · Hosted by Barsity Sports ahead of their 10-week Sunday league starting Jan 17 at Magoo's. Questions: hello@playbarsity.com",
+      "zip": "74145",
+      "game": "8 Ball",
+      "time": "4:00 PM",
+      "source_url": "https://playbarsity.com/kickoff"
     },
     {
       "id": "pl-friday-night-open-9-ball-deep-pockets-billiard-bar-bistro-2026-12-25",
