@@ -154,7 +154,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
   db.exec(`CREATE TABLE IF NOT EXISTS email_opens (day TEXT NOT NULL, kind TEXT NOT NULL, sent TEXT NOT NULL, visitor TEXT NOT NULL, opens INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (day, kind, sent, visitor))`);
   const yirFile = fileURLToPath(new URL('../content/yir/year-in-review-2026.pdf.enc', import.meta.url));
   let yirPdf;   // loaded on first download
-  const yirReady = () => /^(sk|rk)_(live|test)_\w+$/.test(cfg.stripeKey || '');
+  const yirReady = () => /^(sk|rk)_(live|test)_[A-Za-z0-9_-]{10,}$/.test(cfg.stripeKey || '');   // newer Stripe keys contain dashes
   const yirPaid = async (session) => {
     const order = Y.markPaid(db, session);
     if (order && !order.emailed_at) Y.sendOrderEmail(db, ppMailer, cfg.publicUrl, order.id).then(ok => log(ok ? 'year in review emailed' : 'year in review email waiting')).catch(() => {});

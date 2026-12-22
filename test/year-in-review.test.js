@@ -50,7 +50,7 @@ test('order is saved before payment, even when payments are off', async () => {
 test('with Stripe on: checkout, paid confirmation, then 5 downloads', async () => {
   const key = crypto.randomBytes(32).toString('hex');
   const calls = [];
-  const { server, db, base } = await start({ STRIPE_SECRET_KEY: 'sk_test_abc', YIR_PDF_KEY: key }, calls);
+  const { server, db, base } = await start({ STRIPE_SECRET_KEY: 'rk_test_51Abc-DEF_ghi-123', YIR_PDF_KEY: key }, calls);
   try {
     // the real encrypted file needs the real key; for the test, swap in a small PDF encrypted with this key
     const encFile = new URL('../content/yir/year-in-review-2026.pdf.enc', import.meta.url);
@@ -65,7 +65,7 @@ test('with Stripe on: checkout, paid confirmation, then 5 downloads', async () =
       assert.equal(body.get('line_items[0][price_data][unit_amount]'), '1999');
       assert.equal(body.get('customer_email'), 'pat@example.com');
       assert.equal(body.get('metadata[order]'), '1');
-      assert.equal(calls[0].auth, 'Bearer sk_test_abc');
+      assert.equal(calls[0].auth, 'Bearer rk_test_51Abc-DEF_ghi-123');
       const thanks = await (await fetch(base + '/year-in-review/thanks?session_id=cs_test_123', { headers: UA })).text();
       assert.match(thanks, /Your Year in Review is ready/);
       const o = Y.getOrder(db, 1);
