@@ -146,10 +146,10 @@ https://billiardactiontime.com`;
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#1a1a1a;line-height:1.5">
 <h1 style="font-size:22px;margin:0 0 12px">Thanks for your order, ${esc(first)}! 🎱</h1>
 <p>Your copy of <b>The Weekly Rack: 2026 Year in Review</b> is ready.</p>
-<p style="text-align:center;margin:24px 0"><a href="${esc(url)}" style="background:#0f7a3d;color:#fff;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:8px;display:inline-block">Download my Year in Review (PDF)</a></p>
-<p style="background:#fff4d6;border:1px solid #f0c24b;border-radius:8px;padding:12px"><b>Save it:</b> this link works for up to ${DOWNLOAD_LIMIT} downloads. Save the PDF to your phone or computer when it opens.</p>
+<p style="text-align:center;margin:24px 0"><a href="${esc(url)}" style="background-color:#0f7a3d;color:#fff;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:8px;display:inline-block">Download my Year in Review (PDF)</a></p>
+<p style="background-color:#fff4d6;border:1px solid #f0c24b;border-radius:8px;padding:12px"><b>Save it:</b> this link works for up to ${DOWNLOAD_LIMIT} downloads. Save the PDF to your phone or computer when it opens.</p>
 <p>Order #${order.id} · $${(order.amount || PRICE_CENTS) / 100}</p>
-<p style="background:#f0f7f2;border-radius:8px;padding:12px"><b>Any problems with your order?</b> Just reply, or reach out to the team at <a href="mailto:billiardactiontime@gmail.com">billiardactiontime@gmail.com</a>.</p>
+<p style="background-color:#f0f7f2;border-radius:8px;padding:12px"><b>Any problems with your order?</b> Just reply, or reach out to the team at <a href="mailto:billiardactiontime@gmail.com">billiardactiontime@gmail.com</a>.</p>
 <p>See you on the table,<br>The Billiard Action Time team<br><a href="https://billiardactiontime.com">billiardactiontime.com</a></p>
 </div>`;
   return { subject, text, html };

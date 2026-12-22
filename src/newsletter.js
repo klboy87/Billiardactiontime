@@ -58,7 +58,7 @@ export function buildNewsletter(db, cfg) {
   const A = (href, text, style = '') => `<a href="${esc(href)}" style="color:#1d5fd1;text-decoration:none;font-weight:600;${style}">${esc(text)}</a>`;
   const H = text => `<h2 style="font:700 19px Arial,Helvetica,sans-serif;color:#0f1b2d;margin:26px 0 10px">${text}</h2>`;
   const P = (html, style = '') => `<p style="font:16px/1.5 Arial,Helvetica,sans-serif;color:#222;margin:0 0 12px;${style}">${html}</p>`;
-  const btn = (href, text) => `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 4px"><tr><td style="background:#144b2e;border-radius:6px"><a href="${esc(href)}" style="display:inline-block;padding:12px 20px;font:700 16px Arial,Helvetica,sans-serif;color:#fff;text-decoration:none">${esc(text)}</a></td></tr></table>`;
+  const btn = (href, text) => `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 4px"><tr><td style="background-color:#144b2e;border-radius:6px"><a href="${esc(href)}" style="display:inline-block;padding:12px 20px;font:700 16px Arial,Helvetica,sans-serif;color:#fff;text-decoration:none">${esc(text)}</a></td></tr></table>`;
   const item = t => `<li style="margin:0 0 10px;font:16px/1.45 Arial,Helvetica,sans-serif;color:#222">${A(link(SEO.tournamentPath(db, t)), t.name)}<br><span style="color:#555">${esc(t.venue.name)}, ${esc(t.venue.city)}, ${esc(t.venue.state)} · ${esc(day(t.date))}${price(t) ? ' · ' + esc(price(t)) : ''}</span></li>`;
 
   const body = [
@@ -89,8 +89,8 @@ export function buildNewsletter(db, cfg) {
     P(`You're getting this because you signed up at ${A(link('/', 'footer'), 'billiardactiontime.com', 'font-weight:400')}. Don't want these emails? Reply with "unsubscribe" and we'll take you off the list.`, 'font-size:13px;color:#666')
   ].join('\n');
 
-  const html = `<div style="max-width:600px;margin:0 auto;background:#fff;padding:8px 4px">
-<div style="background:#0f1b2d;border-radius:8px;padding:16px 18px;margin-bottom:18px"><span style="font:800 22px Arial,Helvetica,sans-serif;color:#fff;letter-spacing:.5px">BILLIARD <span style="color:#3b8cff">ACTION</span> TIME</span><br><span style="font:14px Arial,Helvetica,sans-serif;color:#b9c4d6">This weekend's pool tournaments · ${esc(range)}</span></div>
+  const html = `<div style="max-width:600px;margin:0 auto;background-color:#fff;padding:8px 4px">
+<div style="background-color:#0f1b2d;border-radius:8px;padding:16px 18px;margin-bottom:18px"><span style="font:800 22px Arial,Helvetica,sans-serif;color:#fff;letter-spacing:.5px">BILLIARD <span style="color:#3b8cff">ACTION</span> TIME</span><br><span style="font:14px Arial,Helvetica,sans-serif;color:#b9c4d6">This weekend's pool tournaments · ${esc(range)}</span></div>
 ${body}
 ${openPixel(cfg.publicUrl, 'weekly', new Date().toISOString().slice(0, 10))}
 </div>`;

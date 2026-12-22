@@ -88,8 +88,8 @@ https://billiardactiontime.com`;
 <h1 style="font-size:22px;margin:0 0 12px">Your free 30-Day Pool Practice Program 🎱</h1>
 <p>Thanks for signing up with Billiard Action Time!</p>
 <p>Here's your program: <b>30 days of drills</b> with table diagrams, a test every week to track your progress, and a certificate for when you finish.</p>
-<p style="text-align:center;margin:24px 0"><a href="${url}" style="background:#0f7a3d;color:#fff;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:8px;display:inline-block">Download my 30-Day Program (PDF)</a></p>
-<p style="background:#fff4d6;border:1px solid #f0c24b;border-radius:8px;padding:12px"><b>⚠️ One-time download:</b> this link works <b>once</b>. Save the PDF to your phone or computer as soon as it opens.</p>
+<p style="text-align:center;margin:24px 0"><a href="${url}" style="background-color:#0f7a3d;color:#fff;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:8px;display:inline-block">Download my 30-Day Program (PDF)</a></p>
+<p style="background-color:#fff4d6;border:1px solid #f0c24b;border-radius:8px;padding:12px"><b>⚠️ One-time download:</b> this link works <b>once</b>. Save the PDF to your phone or computer as soon as it opens.</p>
 <p>Every morning we'll also send you tournaments, results and live streams.</p>
 ${emailPromoHtml(site, 'email-practice')}
 <p>See you on the table,<br>The Billiard Action Time team<br><a href="https://billiardactiontime.com">billiardactiontime.com</a></p>

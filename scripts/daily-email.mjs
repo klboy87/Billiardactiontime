@@ -61,12 +61,12 @@ const resultsLink = `${SITE}/r/all`;   // counted as an email results click, the
 const fmtN = n => Number(n || 0).toLocaleString('en-US');
 const shortDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const weekLine = week && week.count ? `${fmtN(week.count)} tournament results from ${fmtN(week.states)} states came in this week.` : 'New tournament results come in every day.';
-const resultsHtml = `<div style="margin:18px 0;padding:14px 16px;background:#0f1b2d;border-radius:10px;color:#ffffff;line-height:1.5">
+const resultsHtml = `<div style="margin:18px 0;padding:14px 16px;background-color:#0f1b2d;border-radius:10px;color:#ffffff;line-height:1.5">
 <p style="margin:0 0 4px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:#f3c34a;font-weight:700">🏆 Tournament results</p>
 <p style="margin:0 0 6px;font-size:18px;font-weight:700;color:#ffffff">Check out the results from tournaments in your state</p>
 <p style="margin:0 0 8px;color:#c9d8ec">${esc(weekLine)} See who won, the payouts and the full brackets, by state and by month.</p>
 ${week && week.top && week.top.length ? `<ul style="margin:0 0 10px;padding-left:18px;color:#ffffff">${week.top.map(r => `<li style="margin:0 0 4px"><b>${esc(r.winner)}</b> won ${esc(r.name)} <span style="color:#c9d8ec">(${esc(r.city)}, ${esc(r.state)} · ${esc(shortDay(r.date))}${r.players ? ` · ${r.players} ${/&| and |\//.test(r.winner || '') ? 'teams' : 'players'}` : ''})</span></li>`).join('')}</ul>` : ''}
-<a href="${resultsLink}" style="display:inline-block;background:#f3c34a;color:#0f1b2d;font-weight:700;text-decoration:none;padding:9px 14px;border-radius:8px">See this week's results &rarr;</a></div>`;
+<a href="${resultsLink}" style="display:inline-block;background-color:#f3c34a;color:#0f1b2d;font-weight:700;text-decoration:none;padding:9px 14px;border-radius:8px">See this week's results &rarr;</a></div>`;
 const resultsText = ['CHECK OUT THE RESULTS FROM TOURNAMENTS IN YOUR STATE', weekLine,
   ...(week && week.top ? week.top.map(r => `- ${r.winner} won ${r.name} (${r.city}, ${r.state}, ${shortDay(r.date)})`) : []), resultsLink, ''];
 
@@ -90,7 +90,7 @@ const byState = ranked.slice().sort((a, b) => a.state.localeCompare(b.state) || 
 const medalLine = r => finishers(r).map(f => `${['', '🥇', '🥈', '🥉'][f.n]} ${esc(f.names)}${f.pay ? ` <b style="color:#15803d">${esc(f.pay)}</b>` : ''}`).join(' &nbsp;·&nbsp; ');
 const rankedHtml = ranked.length ? `<p style="margin:22px 0 4px;font-size:18px;font-weight:800">🏆 Tournament results: ${esc(rangeLabel)}</p>
 <p style="margin:0 0 8px;color:#4b5563;font-size:13px;line-height:1.4">${ranked.length} tournament${ranked.length === 1 ? '' : 's'}, by state. Tap a tournament to see the full result.</p>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:13px;line-height:1.35">${byState.map((r, k) => `${k === 0 || byState[k - 1].state !== r.state ? `<tr><td colspan="2" style="background:#0f1b2d;color:#f3c34a;font-weight:800;padding:4px 8px;font-size:12px;letter-spacing:.06em">${esc(stName(r.state))}</td></tr>` : ''}<tr style="background:${k % 2 ? '#f8fafc' : '#ffffff'}"><td style="padding:5px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:13px;line-height:1.35">${byState.map((r, k) => `${k === 0 || byState[k - 1].state !== r.state ? `<tr><td colspan="2" style="background-color:#0f1b2d;color:#f3c34a;font-weight:800;padding:4px 8px;font-size:12px;letter-spacing:.06em">${esc(stName(r.state))}</td></tr>` : ''}<tr style="background-color:${k % 2 ? '#f8fafc' : '#ffffff'}"><td style="padding:5px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top">
 <a href="${SITE}/r/${esc(r.id)}" style="color:#1d4ed8;font-weight:700;text-decoration:none">${esc(r.name)}</a> <span style="color:#6b7280">· ${esc(r.venue)}, ${esc(r.city)} · ${r.game ? esc(r.game) + ' · ' : ''}${r.players} ${teamWord(r)}${r.entry ? ` · ${esc(r.entry)}` : ''}</span><br>${medalLine(r)}</td></tr>`).join('')}</table>
 <p style="margin:10px 0 0"><a href="${resultsLink}" style="color:#1d4ed8;font-weight:700">See every result, by state and month &rarr;</a></p>` : '';
 const rankedText = ranked.length ? [`TOURNAMENT RESULTS: ${rangeLabel.toUpperCase()} (${ranked.length} tournaments, by state)`, '',
@@ -115,7 +115,7 @@ const shortD = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { mon
 const liveNow = proEvents.filter(e => e.start <= todayD && e.end >= todayD);
 const soon = liveNow.length ? [] : proEvents.filter(e => e.start > todayD && e.start <= detroitDay(14)).slice(0, 1);
 const proLink = link('/pro-events', 'watchlive');
-const liveHtml = liveNow.length || soon.length ? `<div style="margin:18px 0;padding:14px 16px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;line-height:1.5">
+const liveHtml = liveNow.length || soon.length ? `<div style="margin:18px 0;padding:14px 16px;background-color:#fff7ed;border:1px solid #fed7aa;border-radius:10px;line-height:1.5">
 <p style="margin:0 0 6px;font-size:18px;font-weight:800">📺 ${liveNow.length ? 'Watch live today' : 'Next big stream'}</p>
 ${(liveNow.length ? liveNow : soon).map(e => `<p style="margin:0 0 8px"><b>${esc(e.name)}</b> <span style="color:#6b7280">· ${esc(e.city)} · ${liveNow.length ? (daysOf(e) > 1 ? `day ${dayNo(e)} of ${daysOf(e)}` : 'today') : `${esc(shortD(e.start))}–${esc(shortD(e.end))}`}</span><br>Watch: ${e.watchUrl ? `<a href="${esc(e.watchUrl)}" style="color:#c2410c;font-weight:700">${esc(e.watch)}</a>` : esc(e.watch || 'stream to be announced')}</p>`).join('')}
 <a href="${proLink}" style="color:#1d4ed8;font-weight:700">Schedules, players and how to watch &rarr;</a></div>` : '';
@@ -126,11 +126,11 @@ const liveText = liveNow.length || soon.length ? [liveNow.length ? 'WATCH LIVE T
 // "The Weekly Rack by mail" card: asks readers for their mailing address so we can mail them the printed
 // weekly newsletter. Email can't hold a form that works everywhere, so the button opens the address page.
 const mailLink = link('/mail-club', 'mailclub');
-const mailHtml = `<div style="margin:18px 0;padding:18px 16px;background:#0b3d2e;border-radius:12px;color:#ffffff;text-align:center;line-height:1.5">
+const mailHtml = `<div style="margin:18px 0;padding:18px 16px;background-color:#0b3d2e;border-radius:12px;color:#ffffff;text-align:center;line-height:1.5">
 <p style="margin:0 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f2c94c;font-weight:700">📬 Free pool newsletter by mail</p>
 <p style="margin:0 0 6px;font-size:20px;font-weight:800;color:#ffffff">Get The Weekly Rack in your mailbox</p>
 <p style="margin:0 0 12px;color:#d6e9df">Our printed newsletter, mailed to you every week: the big tournament results, who won what, and the events coming up. Free. Just add your mailing address.</p>
-<a href="${mailLink}" style="display:inline-block;background:#f2c94c;color:#111111;font-weight:800;font-size:17px;text-decoration:none;padding:12px 20px;border-radius:10px">Add my mailing address &rarr;</a>
+<a href="${mailLink}" style="display:inline-block;background-color:#f2c94c;color:#111111;font-weight:800;font-size:17px;text-decoration:none;padding:12px 20px;border-radius:10px">Add my mailing address &rarr;</a>
 <p style="margin:10px 0 0;font-size:12px;color:#b9d3c6">US addresses only. We never sell or share it.</p></div>`;
 const mailText = ['GET THE WEEKLY RACK IN YOUR MAILBOX (FREE)', 'Our printed newsletter, mailed to you every week: the big tournament results, who won what, and the events coming up. Just add your mailing address:', mailLink, ''];
 
@@ -152,7 +152,7 @@ ${yirHtml}
 ${resultsOnly ? `<p style="line-height:1.5">Here are today's tournament results: who finished on top and what they won.</p>${rankedHtml}${mailHtml}${resultsHtml}` : `${intro ? `<p style="line-height:1.5">${esc(introText)}</p>` : '<p style="line-height:1.5">Your two picks for today:</p>'}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${chosen.map(card).join('')}</table>
 ${mailHtml}${liveHtml}${resultsHtml}${rankedHtml}`}
-<p style="margin:18px 0;padding:12px 14px;background:#f0fdf4;border-radius:8px;line-height:1.5">🏆 <b>Want to play tonight?</b> <a href="${link('/tonight/', 'tonight')}" style="color:#15803d;font-weight:700">See every tournament near you tonight</a> or <a href="${link('/this-weekend/', 'weekend')}" style="color:#15803d;font-weight:700">this weekend</a>.</p>
+<p style="margin:18px 0;padding:12px 14px;background-color:#f0fdf4;border-radius:8px;line-height:1.5">🏆 <b>Want to play tonight?</b> <a href="${link('/tonight/', 'tonight')}" style="color:#15803d;font-weight:700">See every tournament near you tonight</a> or <a href="${link('/this-weekend/', 'weekend')}" style="color:#15803d;font-weight:700">this weekend</a>.</p>
 <p style="line-height:1.5">See you at the table,<br>The Billiard Action Time team</p>
 <p style="font-size:12px;color:#6b7280;line-height:1.5">You're getting this because you signed up at billiardactiontime.com. Don't want these emails? Just reply "unsubscribe" and we'll take you off the list.</p>${pixel}</div>`;
 
