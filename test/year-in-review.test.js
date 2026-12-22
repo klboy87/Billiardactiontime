@@ -64,6 +64,7 @@ test('with Stripe on: checkout, paid confirmation, then 5 downloads', async () =
       const body = new URLSearchParams(calls[0].body);
       assert.equal(body.get('line_items[0][price_data][unit_amount]'), '1999');
       assert.equal(body.get('customer_email'), 'pat@example.com');
+      assert.equal(body.get('line_items[0][price_data][product_data][tax_code]'), 'txcd_10303100');
       assert.equal(body.get('metadata[order]'), '1');
       assert.equal(calls[0].auth, 'Bearer rk_test_51Abc-DEF_ghi-123');
       const thanks = await (await fetch(base + '/year-in-review/thanks?session_id=cs_test_123', { headers: UA })).text();

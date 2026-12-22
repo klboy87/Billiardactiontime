@@ -68,6 +68,8 @@ export async function startCheckout(db, fetchFn, key, publicUrl, order) {
     'line_items[0][price_data][unit_amount]': String(PRICE_CENTS),
     'line_items[0][price_data][product_data][name]': PRODUCT_NAME,
     'line_items[0][price_data][product_data][description]': '50-page digital magazine, instant download',
+    // Stripe tax category (required by Stripe Managed Payments, which handles sales tax): downloadable digital magazine, one-time, permanent rights
+    'line_items[0][price_data][product_data][tax_code]': 'txcd_10303100',
     customer_email: order.email,
     client_reference_id: String(order.id),
     'metadata[order]': String(order.id),
