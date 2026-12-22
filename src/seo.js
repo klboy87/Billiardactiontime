@@ -178,6 +178,10 @@ export function privacyPage(cfg) {
 <p>When you post a tournament, money match, staking listing, comment or Calcutta, or sign up for alerts or our newsletter, we store what you enter (for example your name or nickname, email address and any contact details you choose to share). Anything you post publicly is visible to everyone who visits the site. We use your email only to send what you asked for, and you can unsubscribe at any time.</p>
 <h2>Mailing addresses</h2>
 <p>If you sign up for The Weekly Rack by mail, we store the name and mailing address you give us (and your email, if you add one). We use it only to mail you the newsletter and related Billiard Action Time mail. We never sell or share it, and it is never shown on the site. To stop getting mail or have your address deleted, email us at <a href="mailto:billiardactiontime@gmail.com">billiardactiontime@gmail.com</a>.</p>
+<h2>Orders from our store</h2>
+<p>When you order a digital product such as The Weekly Rack 2026 Year in Review, we store the email address and the name and address you enter on our checkout page as soon as you press the checkout button, even if you don't finish paying, so we can deliver your order, help with problems and follow up about it. Payments are handled by Stripe; we never see or store your card number. We never sell or share your order details.</p>
+<h2>Email opens and clicks</h2>
+<p>Our emails contain a small image and tracked links so we can count how many times an email is opened and how many people click the links in it. These counts use the same temporary, anonymous daily identifier as our visit counts.</p>
 <h2>Phone numbers</h2>
 <p>If you add your phone number for text alerts, we store the number (and your name, if you add it). We use it only to send you occasional Billiard Action Time texts. We never sell or share it, and it is never shown on the site. Reply STOP to any text to stop, or email us to have your number deleted.</p>
 <h2>Visit counts</h2>
