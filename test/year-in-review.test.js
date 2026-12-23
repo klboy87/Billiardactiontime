@@ -110,3 +110,31 @@ test('email box clicks and opens are counted for the admin', async () => {
     assert.ok(Array.isArray(pv.pages));
   } finally { server.close(); }
 });
+
+test('launch deal: $15.99 only through the deal link, first 20 paid orders only', async () => {
+  const calls = [];
+  const { server, db, base } = await start({ STRIPE_SECRET_KEY: 'rk_test_51Abc-DEF_ghi-123' }, calls);
+  try {
+    // the email link carries the deal to the sales page
+    let r = await fetch(base + '/go/yir?src=email-launch&deal=first20', { headers: UA, redirect: 'manual' });
+    assert.match(r.headers.get('location'), /^\/year-in-review\?deal=first20&utm_source=email-launch/);
+    let page = await (await fetch(base + '/year-in-review?deal=first20', { headers: UA })).text();
+    assert.match(page, /20 of 20 left/); assert.match(page, /\$15\.99/); assert.match(page, /checkout\?deal=first20/);
+    assert.doesNotMatch(await (await fetch(base + '/year-in-review', { headers: UA })).text(), /15\.99/);
+    assert.match(await (await fetch(base + '/year-in-review/checkout?deal=first20', { headers: UA })).text(), /name="deal" value="first20"/);
+    // deal order -> Stripe gets 1599; normal order -> 1999
+    await fetch(base + '/api/yir/order', { method: 'POST', headers: UA, body: JSON.stringify({ ...GOOD, deal: 'first20' }) });
+    await fetch(base + '/api/yir/order', { method: 'POST', headers: UA, body: JSON.stringify(GOOD) });
+    assert.equal(new URLSearchParams(calls[0].body).get('line_items[0][price_data][unit_amount]'), '1599');
+    assert.equal(new URLSearchParams(calls[0].body).get('metadata[deal]'), 'first20');
+    assert.equal(new URLSearchParams(calls[1].body).get('line_items[0][price_data][unit_amount]'), '1999');
+    // 20 paid deal orders close it
+    for (let i = 0; i < 20; i++) db.prepare("INSERT INTO yir_orders (email,name,line1,city,state,zip,promo,paid_at,amount) VALUES ('a@b.co','A','1 St','X','MI','48000','first20',datetime('now'),1599)").run();
+    assert.equal(Y.dealLeft(db), 0); assert.equal(Y.dealOpen(db), false);
+    page = await (await fetch(base + '/year-in-review?deal=first20', { headers: UA })).text();
+    assert.match(page, /launch deal is over/);
+    await fetch(base + '/api/yir/order', { method: 'POST', headers: UA, body: JSON.stringify({ ...GOOD, deal: 'first20' }) });
+    assert.equal(new URLSearchParams(calls[2].body).get('line_items[0][price_data][unit_amount]'), '1999');
+    assert.equal(Y.dealOpen(db, Date.parse('2027-01-02T00:00:00Z')), false);
+  } finally { server.close(); }
+});

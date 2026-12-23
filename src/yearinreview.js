@@ -14,6 +14,14 @@ export const HELP = 'Any problems with your order? Reach out to the team at bill
 export const PRODUCT = 'yir2026';
 export const PRODUCT_NAME = 'The Weekly Rack: 2026 Year in Review (PDF)';
 export const PATH = '/year-in-review';
+// Launch deal for email subscribers: $15.99 for the first 20 paid orders, until Dec 31, 2026, 11:59 PM Eastern.
+// It only applies to people who arrive through a deal link (?deal=first20). Counted from paid orders, so the 20th sale closes it.
+export const DEAL = { code: 'first20', cents: 1599, limit: 20, ends: '2027-01-01T05:00:00Z', endsLabel: 'December 31' };
+export function dealLeft(db) {
+  const n = db.prepare("SELECT COUNT(*) n FROM yir_orders WHERE promo = ? AND paid_at IS NOT NULL AND amount = ?").get(DEAL.code, DEAL.cents).n;
+  return Math.max(0, DEAL.limit - n);
+}
+export const dealOpen = (db, now = Date.now()) => now < Date.parse(DEAL.ends) && dealLeft(db) > 0;
 const REPLY_TO = 'billiardactiontime@gmail.com';
 
 export const STATES = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
@@ -28,13 +36,15 @@ export function initTables(db) {
   );
   CREATE INDEX IF NOT EXISTS yir_orders_email ON yir_orders(email);
   CREATE INDEX IF NOT EXISTS yir_orders_session ON yir_orders(session_id);`);
+  try { db.exec('ALTER TABLE yir_orders ADD COLUMN promo TEXT'); } catch {}   // which deal link the buyer came through
 }
 
 const s = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 // Checks the checkout form. Every field but line2 is required.
 export function validateOrder(b) {
   const o = { email: s(b?.email, 200).toLowerCase(), name: s(b?.name, 100), line1: s(b?.line1, 150), line2: s(b?.line2, 150),
-    city: s(b?.city, 80), state: s(b?.state, 2).toUpperCase(), zip: s(b?.zip, 10) };
+    city: s(b?.city, 80), state: s(b?.state, 2).toUpperCase(), zip: s(b?.zip, 10),
+    promo: String(b?.deal || '').toLowerCase() === DEAL.code ? DEAL.code : null };
   const missing = [];
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(o.email)) missing.push('email');
   for (const k of ['name', 'line1', 'city']) if (o[k].length < 2) missing.push(k);
@@ -44,8 +54,8 @@ export function validateOrder(b) {
 }
 
 export function saveOrder(db, o) {
-  return Number(db.prepare('INSERT INTO yir_orders (email, name, line1, line2, city, state, zip) VALUES (?,?,?,?,?,?,?)')
-    .run(o.email, o.name, o.line1, o.line2 || null, o.city, o.state, o.zip).lastInsertRowid);
+  return Number(db.prepare('INSERT INTO yir_orders (email, name, line1, line2, city, state, zip, promo) VALUES (?,?,?,?,?,?,?,?)')
+    .run(o.email, o.name, o.line1, o.line2 || null, o.city, o.state, o.zip, o.promo && dealOpen(db) ? o.promo : null).lastInsertRowid);
 }
 export const getOrder = (db, id) => db.prepare('SELECT * FROM yir_orders WHERE id = ?').get(Number(id) || 0);
 
@@ -61,23 +71,26 @@ async function stripe(fetchFn, key, method, path, body) {
 
 // Starts Stripe Checkout for a saved order and returns the page to send the buyer to.
 export async function startCheckout(db, fetchFn, key, publicUrl, order) {
+  const deal = order.promo === DEAL.code && dealOpen(db);
+  if (order.promo && !deal) db.prepare('UPDATE yir_orders SET promo = NULL WHERE id = ?').run(order.id);
   const session = await stripe(fetchFn, key, 'POST', '/checkout/sessions', {
     mode: 'payment',
     'line_items[0][quantity]': '1',
     'line_items[0][price_data][currency]': 'usd',
-    'line_items[0][price_data][unit_amount]': String(PRICE_CENTS),
+    'line_items[0][price_data][unit_amount]': String(deal ? DEAL.cents : PRICE_CENTS),
     'line_items[0][price_data][product_data][name]': PRODUCT_NAME,
-    'line_items[0][price_data][product_data][description]': '50-page digital magazine, instant download',
+    'line_items[0][price_data][product_data][description]': deal ? '50-page digital magazine, instant download. Launch price for the first 20 buyers.' : '50-page digital magazine, instant download',
     // Stripe tax category (required by Stripe Managed Payments, which handles sales tax): downloadable digital magazine, one-time, permanent rights
     'line_items[0][price_data][product_data][tax_code]': 'txcd_10303100',
     customer_email: order.email,
     client_reference_id: String(order.id),
     'metadata[order]': String(order.id),
     'metadata[product]': PRODUCT,
+    ...(deal ? { 'metadata[deal]': DEAL.code } : {}),
     'payment_intent_data[description]': PRODUCT_NAME,
     allow_promotion_codes: 'true',
     success_url: `${publicUrl}${PATH}/thanks?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${publicUrl}${PATH}/checkout?canceled=1`
+    cancel_url: `${publicUrl}${PATH}/checkout?canceled=1${deal ? '&deal=' + DEAL.code : ''}`
   });
   db.prepare("UPDATE yir_orders SET session_id = ?, checkout_at = datetime('now') WHERE id = ?").run(session.id, order.id);
   return session.url;
@@ -180,10 +193,11 @@ export async function sendPending(db, mailer, publicUrl) {
 
 export function listOrders(db) {
   return db.prepare(`SELECT id, email, name, line1, line2, city, state, zip, created_at AS createdAt, checkout_at AS checkoutAt, paid_at AS paidAt,
-    amount, downloads, emailed_at AS emailedAt, email_error AS emailError FROM yir_orders ORDER BY id DESC LIMIT 2000`).all();
+    amount, promo, downloads, emailed_at AS emailedAt, email_error AS emailError FROM yir_orders ORDER BY id DESC LIMIT 2000`).all();
 }
 export function orderStats(db) {
   const r = db.prepare(`SELECT COUNT(*) requests, COUNT(DISTINCT email) people, SUM(checkout_at IS NOT NULL) toStripe, SUM(paid_at IS NOT NULL) paid,
     COALESCE(SUM(CASE WHEN paid_at IS NOT NULL THEN amount END), 0) cents, SUM(downloads) downloads FROM yir_orders`).get();
-  return { requests: Number(r.requests), people: Number(r.people), toStripe: Number(r.toStripe || 0), paid: Number(r.paid || 0), revenue: Number(r.cents) / 100, downloads: Number(r.downloads || 0) };
+  return { requests: Number(r.requests), people: Number(r.people), toStripe: Number(r.toStripe || 0), paid: Number(r.paid || 0), revenue: Number(r.cents) / 100, downloads: Number(r.downloads || 0),
+    deal: { left: dealLeft(db), open: dealOpen(db), limit: DEAL.limit, price: DEAL.cents / 100, ends: DEAL.endsLabel } };
 }

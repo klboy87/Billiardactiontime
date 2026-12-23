@@ -1046,9 +1046,10 @@
     const clickTable = c => `<table class="t"><thead><tr><th></th><th style="text-align:right">Clicks</th><th style="text-align:right">People</th></tr></thead><tbody>${row('Today', c.today)}${row('Last 7 days', c.week)}${row('Last 30 days', c.month)}${row('All time', c.allTime)}</tbody></table>`;
     const st = d.stats;
     const addr = o => [o.line1, o.line2, `${o.city}, ${o.state} ${o.zip}`].filter(Boolean).join(', ');
-    const status = o => o.paidAt ? `✅ Paid $${(o.amount / 100).toFixed(2)} ${when(o.paidAt)} · ${o.downloads} download${o.downloads === 1 ? '' : 's'}${o.emailedAt ? ' · emailed' : o.emailError ? ' · email failed' : ' · email waiting'}` : o.checkoutAt ? '🟡 Went to payment, not paid' : '⚪ Saved, not paid';
+    const status = o => o.paidAt ? `✅ Paid $${(o.amount / 100).toFixed(2)}${o.promo ? ' (launch deal)' : ''} ${when(o.paidAt)} · ${o.downloads} download${o.downloads === 1 ? '' : 's'}${o.emailedAt ? ' · emailed' : o.emailError ? ' · email failed' : ' · email waiting'}` : o.checkoutAt ? '🟡 Went to payment, not paid' : '⚪ Saved, not paid';
     box.innerHTML = `<h2 style="margin-top:0">📘 2026 Year in Review <span class="muted" style="font-size:.7em;font-weight:400">$19.99 PDF · <a href="/year-in-review" target="_blank" rel="noopener">sales page</a></span></h2>
       <p style="margin:0 0 10px">${d.ready ? '🟢 Payments are on (Stripe connected).' : '🟠 Payments are off until the Stripe key is added in Railway. Buyers can still reserve a copy, and their email and address are saved.'} ${d.pdfReady ? '🟢 PDF ready.' : '🟠 PDF key missing.'} ${d.emailOn ? '🟢 Emails on.' : '🟠 Email service not connected: buyers get their link on the thank-you page.'}</p>
+      ${st.deal ? `<p style="margin:0 0 10px">🔥 Launch deal ($${st.deal.price.toFixed(2)}, first ${st.deal.limit} buyers, ends ${esc(st.deal.ends)}): <b>${st.deal.limit - st.deal.left} sold, ${st.deal.left} left</b>${st.deal.open ? '' : ' · closed'}</p>` : ''}
       <div class="stats">
         <div class="stat"><strong>${st.paid}</strong><span>Sold</span></div>
         <div class="stat"><strong>$${st.revenue.toFixed(2)}</strong><span>Sales</span></div>

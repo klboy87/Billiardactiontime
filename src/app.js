@@ -1043,14 +1043,17 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     }
     // ---- search-engine pages (see seo.js) ----
     // ---- 2026 Year in Review store (see yearinreview.js, yirpages.js) ----
+    // Launch deal: only for visitors who came through a ?deal=first20 link. null = no deal, { left } = open, { gone } = over.
+    const yirDeal = u => String(u.searchParams.get('deal') || '').toLowerCase() !== Y.DEAL.code ? null : Y.dealOpen(db) ? { left: Y.dealLeft(db) } : { gone: true };
     if ((m === 'GET' || m === 'HEAD') && (p === Y.PATH || p === Y.PATH + '/')) {
       if (p !== Y.PATH) { res.writeHead(301, { Location: Y.PATH }); return res.end(); }
       SEO.ensureFooter(db); trackVisit(req, 'year-in-review');
-      return send(req, res, 200, YP.salesPage(cfg), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
+      const deal = yirDeal(url);
+      return send(req, res, 200, YP.salesPage(cfg, deal), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': deal ? 'no-store' : 'public, max-age=300' });
     }
     if ((m === 'GET' || m === 'HEAD') && p === Y.PATH + '/checkout') {
       SEO.ensureFooter(db); trackVisit(req, 'year-in-review');
-      return send(req, res, 200, YP.checkoutPage(cfg, { canceled: url.searchParams.has('canceled'), ready: yirReady() }), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return send(req, res, 200, YP.checkoutPage(cfg, { canceled: url.searchParams.has('canceled'), ready: yirReady(), deal: yirDeal(url) }), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     }
     if (m === 'POST' && p === '/api/yir/order') {
       if (limitedBy(joinHits, clientIp(req) + ':yir', 20, 3_600_000)) return json(req, res, 429, { error: 'Too many tries. Please wait a bit and try again.' });
@@ -1108,7 +1111,8 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       if (m === 'GET' && !isBot(req.headers['user-agent']) && !limitedBy(outHits, clientIp(req), 60, 3_600_000)) {
         try { const day = D.todayIso(); D.recordSponsorClick(db, { day, visitor: visitorId(req, day), sponsor: 'yir-email', page: src }); } catch {}
       }
-      res.writeHead(302, { Location: `${Y.PATH}?utm_source=${encodeURIComponent(src)}&utm_medium=email&utm_campaign=yir2026`, 'Cache-Control': 'no-store' }); return res.end();
+      const dealQ = String(url.searchParams.get('deal') || '').toLowerCase() === Y.DEAL.code ? `deal=${Y.DEAL.code}&` : '';
+      res.writeHead(302, { Location: `${Y.PATH}?${dealQ}utm_source=${encodeURIComponent(src)}&utm_medium=email&utm_campaign=yir2026`, 'Cache-Control': 'no-store' }); return res.end();
     }
     // Email open pixel: <img src="/e/o.gif?m=daily&d=2026-12-22">. Counts loads per email; picture-blocking mail apps don't count, and some
     // (like Apple Mail) load every picture, so this is a rough number.

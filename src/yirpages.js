@@ -85,16 +85,27 @@ const TEASE = [
 const TROPHY = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg>';
 const LOCK = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 
-export function salesPage(cfg) {
-  const body = `${CSS}<div class="yir">
+// deal: null (normal page), { left } while the launch deal is open for a deal-link visitor, or { gone: true } once it's over.
+const DEALCSS = `<style>.ydeal{background:#fff4d6;border:2px solid #e0a21b;border-radius:12px;padding:14px 16px;margin:0 0 18px;color:#0e1a33;text-align:center;font-weight:700}
+.ydeal b{color:#b45309}.ydeal small{display:block;font-weight:400;color:#374151;margin-top:4px}.yir .was{text-decoration:line-through;color:#9ca3af;font-size:.6em;margin-left:8px}</style>`;
+function dealBits(deal) {
+  if (!deal) return { buy: BUY, price: '$19.99', priceHtml: '<strong>$19.99</strong>', banner: '' };
+  if (deal.gone) return { buy: BUY, price: '$19.99', priceHtml: '<strong>$19.99</strong>', banner: `${DEALCSS}<div class="ydeal">The $${(Y.DEAL.cents / 100).toFixed(2)} launch deal is over: all ${Y.DEAL.limit} copies were claimed or the time ran out. You can still get the issue for $19.99.</div>` };
+  return { buy: `${BUY}?deal=${Y.DEAL.code}`, price: `$${(Y.DEAL.cents / 100).toFixed(2)}`, priceHtml: `<strong>$${(Y.DEAL.cents / 100).toFixed(2)}<span class="was">$19.99</span></strong>`,
+    banner: `${DEALCSS}<div class="ydeal">🔥 Launch deal: <b>$${(Y.DEAL.cents / 100).toFixed(2)}</b> for the first ${Y.DEAL.limit} buyers · <b>${deal.left} of ${Y.DEAL.limit} left</b><small>Ends ${Y.DEAL.endsLabel} at 11:59 PM Eastern, or when the ${Y.DEAL.limit} copies are gone.</small></div>` };
+}
+
+export function salesPage(cfg, deal = null) {
+  const d = dealBits(deal);
+  const body = `${CSS}<div class="yir">${d.banner}
   <div class="yhero">
     <div>${MOCK()}</div>
     <div>
       <div class="kick">New · Digital magazine · Instant download</div>
       <h1>Relive every rack of 2026</h1>
       <p class="lede">The Weekly Rack's 2026 Year in Review is the whole pool season in one place: the world titles, the upsets, the hill-hill finals and the local heroes from your own tour, told month by month across 50 full-color pages.</p>
-      <div class="price"><strong>$19.99</strong><small>One-time purchase · yours to keep</small></div>
-      <a class="yb big" href="${BUY}">Get my copy now</a>
+      <div class="price">${d.priceHtml}<small>One-time purchase · yours to keep</small></div>
+      <a class="yb big" href="${d.buy}">Get my copy now</a>
       <ul class="trust"><li>Download in seconds, right after you pay</li><li>Secure checkout by Stripe: card, Apple Pay or Google Pay</li><li>Read it on your phone, tablet or computer, or print it</li></ul>
     </div>
   </div>
@@ -103,12 +114,12 @@ export function salesPage(cfg) {
     <div class="teasers">${TEASE.map(([m, h, p]) => `<article><div class="mo">${esc(m)}</div><h3>${esc(h)}</h3><p>${esc(p)}</p></article>`).join('')}</div></div>
   <div class="ysec lockband">
     <div class="locks" aria-hidden="true"><img src="/img/yir/lock31.jpg" alt="" width="340" height="440"><img src="/img/yir/lock42.jpg" alt="" width="340" height="440"><img src="/img/yir/lock48.jpg" alt="" width="340" height="440"></div>
-    <div>${LOCK}<h2>50 pages, locked until you're in</h2><p>Big-event coverage, the regional tours from Maine to Washington, the winners tables, the year's paydays and our full 2026 champions list.</p><a class="yb" href="${BUY}">Unlock all 50 pages for $19.99</a></div>
+    <div>${LOCK}<h2>50 pages, locked until you're in</h2><p>Big-event coverage, the regional tours from Maine to Washington, the winners tables, the year's paydays and our full 2026 champions list.</p><a class="yb" href="${d.buy}">Unlock all 50 pages for ${d.price}</a></div>
   </div>
   <div class="ysec awards"><div><h2>Our 2026 awards</h2><p class="sub">Six picks, six arguments waiting to happen at your pool room. The winners are revealed inside.</p></div>
     <ul class="aw">${['Player of the Year', 'Woman of the Year', 'American of the Year', 'Breakthrough of the Year', 'Match of the Year', 'League Team of the Year'].map(a => `<li>${TROPHY}${a}<span>Inside</span></li>`).join('')}</ul></div>
   <div class="ysec"><h2>Made for</h2><div class="for">${[['Players', 'See where your tour, your rivals and your room fit into the year.'], ['League teams', 'The APA, VNEA, BCA and Ultimate Pool champions, all in one place.'], ['Room owners', 'Leave a copy on the counter. Your regulars will read it cover to cover.'], ['Fans', 'Every major, every world title, every big payday of 2026.']].map(([b, p]) => `<div><b>${b}</b><p>${p}</p></div>`).join('')}</div></div>
-  <div class="ysec gift"><div><h2>Need a last-minute gift?</h2><p>No shipping, no waiting. Buy it now, and the download link is in your inbox in seconds, ready to forward or print for the pool player in your life.</p></div><a class="yb gold" href="${BUY}">Buy it as a gift</a></div>
+  <div class="ysec gift"><div><h2>Need a last-minute gift?</h2><p>No shipping, no waiting. Buy it now, and the download link is in your inbox in seconds, ready to forward or print for the pool player in your life.</p></div><a class="yb gold" href="${d.buy}">Buy it as a gift</a></div>
   <div class="ysec"><h2>Good to know</h2><div class="yfaq">
     <div><h3>How do I get it?</h3><p>Right after you pay, you land on a page with your download button, and we email the same link to the address you entered.</p></div>
     <div><h3>Can I download it again?</h3><p>Yes. Your link works for up to ${Y.DOWNLOAD_LIMIT} downloads, so you can save it to your phone and your computer.</p></div>
@@ -117,20 +128,21 @@ export function salesPage(cfg) {
     <div><h3>Who makes it?</h3><p>The Billiard Action Time team, who track thousands of pool tournaments across the country.</p></div>
     <div><h3>Problems with an order?</h3><p>Reach out to the team at <a href="mailto:billiardactiontime@gmail.com">billiardactiontime@gmail.com</a> and we'll make it right.</p></div>
   </div></div>
-  <div class="ysec final"><h2>The 2026 season only happens once</h2><p>Keep it, print it, settle arguments with it.</p><a class="yb big" href="${BUY}">Get the Year in Review for $19.99</a></div>
-  <div class="stick"><span><b>2026 Year in Review</b> · $19.99</span><a class="yb" href="${BUY}">Buy now</a></div>
+  <div class="ysec final"><h2>The 2026 season only happens once</h2><p>Keep it, print it, settle arguments with it.</p><a class="yb big" href="${d.buy}">Get the Year in Review for ${d.price}</a></div>
+  <div class="stick"><span><b>2026 Year in Review</b> · ${d.price}</span><a class="yb" href="${d.buy}">Buy now</a></div>
 </div>`;
   const jsonld = [{ '@context': 'https://schema.org', '@type': 'Product', name: 'The Weekly Rack: 2026 Year in Review', description: '50-page digital magazine covering the 2026 pool season, month by month.', brand: { '@type': 'Brand', name: 'Billiard Action Time' },
     offers: { '@type': 'Offer', price: '19.99', priceCurrency: 'USD', availability: 'https://schema.org/InStock', url: cfg.publicUrl + Y.PATH } }];
   return layout(cfg, { title: 'The Weekly Rack: 2026 Year in Review (50-page PDF) | Billiard Action Time', description: 'The whole 2026 pool season in one 50-page digital magazine: world titles, upsets, hill-hill finals and local tours, month by month. $19.99, instant download.', path: Y.PATH, body, jsonld });
 }
 
-export function checkoutPage(cfg, { canceled = false, ready = true } = {}) {
+export function checkoutPage(cfg, { canceled = false, ready = true, deal = null } = {}) {
+  const d = dealBits(deal);
   const body = `${CSS}<div class="yir"><div class="panel">
-  <h1>Checkout</h1>
+  <h1>Checkout</h1>${d.banner}
   ${canceled ? '<p class="callout">Your payment wasn\'t finished, so you haven\'t been charged. You can try again below.</p>' : ''}
-  <div class="sumrow"><span><b>The Weekly Rack: 2026 Year in Review</b><br><span style="color:#cdd5e6;font-size:14px">50-page PDF · instant download</span></span><b style="font-size:22px">$19.99</b></div>
-  <form id="yirForm" novalidate>
+  <div class="sumrow"><span><b>The Weekly Rack: 2026 Year in Review</b><br><span style="color:#cdd5e6;font-size:14px">50-page PDF · instant download</span></span><b style="font-size:22px">${d.price}</b></div>
+  <form id="yirForm" novalidate>${deal && !deal.gone ? `<input type="hidden" name="deal" value="${Y.DEAL.code}">` : ''}
     <div class="grp">Contact</div>
     <label for="em">Email <span class="yreq">*</span> <span style="font-weight:400;color:var(--ym)">(your download link is sent here)</span></label>
     <input id="em" name="email" type="email" autocomplete="email" required>
