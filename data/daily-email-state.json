@@ -167,7 +167,9 @@
     "throw-shot",
     "pool-cue-care",
     "rail-cut",
-    "money-game-spots"
+    "money-game-spots",
+    "ninety-degree-carom",
+    "how-to-rack-pool-balls"
   ],
   "log": [
     {
@@ -392,6 +394,13 @@
       "picks": [
         "rail-cut",
         "money-game-spots"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "picks": [
+        "ninety-degree-carom",
+        "how-to-rack-pool-balls"
       ]
     }
   ]
