@@ -88,7 +88,7 @@ export function mapRecord(rec, fieldMap = {}) {
     registrationUrl: safeUrl(get('registrationUrl')),
     website: safeUrl(get('website')),
     sourceUrl: safeUrl(get('sourceUrl')),
-    notes: clean(get('notes')) || null,
+    notes: String(get('notes') ?? '').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim() || null,   // keeps the organizer's line breaks
     flyerUrl: safeUrl(get('flyerUrl')),
     updatedAt: clean(get('updatedAt')) || null,
     removed: /^(1|true|yes)$/i.test(String(get('deleted') ?? '')) || /^(cancel|delet|remov)/.test(status),

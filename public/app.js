@@ -640,10 +640,16 @@
   }
 
   // Notes as text, with "Source: findtourneys.com" turned into a link to the event's page there (or its home page).
+  // RackRadar listings link to the event's page there. Line breaks in the organizer's notes are kept.
   function notesHtml(t) {
     const url = /^https:\/\/www\.findtourneys\.com\//.test(t.sourceUrl || '') ? t.sourceUrl : 'https://www.findtourneys.com';
-    return esc(t.notes).replace(/source:\s*findtourneys\.com/i, () => `Source: <a href="${esc(url)}" target="_blank" rel="noopener">FindTourneys</a>`);
+    const rr = /^https:\/\/rackradar\.com\/tournament\//.test(t.sourceUrl || '') ? t.sourceUrl : 'https://rackradar.com';
+    return esc(t.notes).replace(/source:\s*findtourneys\.com/i, () => `Source: <a href="${esc(url)}" target="_blank" rel="noopener">FindTourneys</a>`)
+      .replace(/source:\s*rackradar\.com/i, () => `Source: <a href="${esc(rr)}" target="_blank" rel="noopener">RackRadar</a>`).replace(/\n/g, '<br>');
   }
+  // The organizer's flyer: our uploaded copy, or the picture the listing source links to.
+  const flyerImg = t => t.hasFlyer ? `<img class="previewimg" src="/api/tournaments/${t.id}/flyer" alt="Tournament flyer">`
+    : /^https:\/\/[^\s"']+\.(jpe?g|png|webp)(\?|$)/i.test(t.flyerUrl || '') ? `<a href="${esc(t.flyerUrl)}" target="_blank" rel="noopener"><img class="previewimg" src="${esc(t.flyerUrl)}" alt="Flyer for ${esc(t.name)}" loading="lazy" referrerpolicy="no-referrer"></a>` : '';
 
   routes['/t'] = async (params, id) => {
     app.innerHTML = loading('Loading tournament…');
@@ -668,7 +674,7 @@
           ${t.limit ? `<tr><th>Player/Team Limit</th><td>${esc(t.limit)}</td></tr>` : ''}
           ${t.director.name ? `<tr><th>Director</th><td>${esc(t.director.name)} ${t.director.phone ? '· ' + esc(t.director.phone) : ''} ${t.director.email ? '· ' + esc(t.director.email) : ''}</td></tr>` : ''}
         </tbody></table>
-        ${t.hasFlyer ? `<img class="previewimg" src="/api/tournaments/${t.id}/flyer" alt="Tournament flyer">` : ''}
+        ${flyerImg(t)}
         ${t.notes ? `<p>${notesHtml(t)}</p>` : ''}
         <div class="actbar">
           ${t.registrationUrl ? `<a class="btn btn-blue" href="${esc(t.registrationUrl)}" target="_blank" rel="noopener">Register</a>` : ''}

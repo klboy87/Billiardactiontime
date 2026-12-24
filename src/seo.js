@@ -332,7 +332,7 @@ const GUIDE_FOR_GAME = { '8-Ball': ['8-ball-rules', '8-Ball rules'], '9-Ball': [
 // search results so the index is made of pages with real detail.
 export function isThinListing(t) {
   const notes = String(t.notes || '').replace(/source:\s*[\w.-]+/gi, '').replace(/recurring[^.]*/gi, '').replace(/[\s.]+/g, ' ').trim();
-  return t.entry == null && !t.added && !t.time && !t.race && !t.format && !t.registrationUrl && !t.hasFlyer && !notes && !t.venue?.address;
+  return t.entry == null && !t.added && !t.time && !t.race && !t.format && !t.registrationUrl && !t.hasFlyer && !flyerSrc(t) && !notes && !t.venue?.address;
 }
 
 // Listings from FindTourneys credit it with a real link: the event's own page there, or its home page when we don't have one.
@@ -340,6 +340,14 @@ export function findTourneysUrl(t) {
   if (!/source:\s*findtourneys\.com/i.test(t.notes || '')) return null;
   return /^https:\/\/www\.findtourneys\.com\//.test(t.sourceUrl || '') ? t.sourceUrl : 'https://www.findtourneys.com';
 }
+
+// RackRadar listings link to the event's own page there.
+export function rackRadarUrl(t) {
+  if (!/source:\s*rackradar\.com/i.test(t.notes || '')) return null;
+  return /^https:\/\/rackradar\.com\/tournament\//.test(t.sourceUrl || '') ? t.sourceUrl : 'https://rackradar.com';
+}
+// A flyer picture the listing source links to (shown when we don't have our own uploaded copy).
+export const flyerSrc = t => /^https:\/\/[^\s"']+\.(jpe?g|png|webp)(\?|$)/i.test(t.flyerUrl || '') ? t.flyerUrl : null;
 
 // For the admin Featured tools: resolve an id, slug or full URL to a listed tournament.
 export function tournamentRef(db, ref) {
@@ -403,9 +411,10 @@ export function tournamentPage(db, cfg, t) {
       <button type="button" class="btn btn-green" data-save-t="${t.id}" hidden>☆ Save</button><a class="btn btn-out" href="/#/t/${t.id}">Open in the App</a>${ended ? '' : (() => { const n = D.goingCount(db, t.id); return `<button type="button" class="btn btn-out going-btn" data-going="${t.id}" data-count="${n}">👍 I'm going${n ? ` · ${n}` : ''}</button>`; })()}</div>
     <p class="save-note muted" hidden style="font-size:13.5px;margin:6px 0 0">⭐ Saved on this phone. See all your saved tournaments in <a href="/account">My Account</a>.</p>
     ${ended ? '' : `<div class="actbar cal-bar" style="margin-top:8px"><span class="muted" style="align-self:center;font-size:14px">Add to calendar:</span><a class="btn btn-out" href="${esc(googleCalUrl(cfg, db, t))}" rel="noopener nofollow" target="_blank">Google</a><a class="btn btn-out" href="/t/${t.id}/event.ics" rel="nofollow" download>Apple / Outlook (.ics)</a></div><p class="muted" style="font-size:13.5px;margin:6px 0 0">Go every week? <a href="${venuePath(db, v)}">Subscribe to all tournaments at ${esc(v.name)}</a>.</p>`}
-    ${t.hasFlyer ? `<img class="previewimg" src="/api/tournaments/${t.id}/flyer" alt="Flyer for ${esc(t.name)}" loading="lazy"><p class="muted" style="font-size:13.5px;margin:6px 0 0">Not sure what it all means? <a href="/guides/how-to-read-a-tournament-flyer">How to read a tournament flyer</a>.</p>` : ''}
-    ${t.notes && !/^source:/i.test(t.notes) ? `<p style="margin-top:12px">${esc(t.notes.replace(/\s*Source:.*$/i, ''))}</p>` : ''}
+    ${t.hasFlyer || flyerSrc(t) ? `<img class="previewimg" src="${t.hasFlyer ? `/api/tournaments/${t.id}/flyer` : esc(flyerSrc(t))}" alt="Flyer for ${esc(t.name)}" loading="lazy" referrerpolicy="no-referrer"><p class="muted" style="font-size:13.5px;margin:6px 0 0">Not sure what it all means? <a href="/guides/how-to-read-a-tournament-flyer">How to read a tournament flyer</a>.</p>` : ''}
+    ${t.notes && !/^source:/i.test(t.notes) ? `<h2 class="seo-h2">From the organizer</h2><p style="margin-top:6px">${esc(t.notes.replace(/\s*Source:[^\n]*$/i, '')).replace(/\n/g, '<br>')}</p>` : ''}
     ${findTourneysUrl(t) ? `<p class="muted" style="font-size:13.5px;margin-top:12px">Source: <a href="${esc(findTourneysUrl(t))}" target="_blank" rel="noopener">FindTourneys</a></p>` : ''}
+    ${rackRadarUrl(t) ? `<p class="muted" style="font-size:13.5px;margin-top:12px">Source: <a href="${esc(rackRadarUrl(t))}" target="_blank" rel="noopener">RackRadar</a></p>` : ''}
     <p class="muted" style="font-size:13px;margin-top:14px">Details can change. Confirm with the room before you go. Run this event? <a href="/#/claim/${t.id}">Claim it</a> · <a href="/#/report/${t.id}">Report a problem</a></p>
   </article>
   <section class="card" style="margin-top:16px;padding:14px 18px"><h2 class="seo-h2" style="margin-top:0">New to tournaments?</h2>

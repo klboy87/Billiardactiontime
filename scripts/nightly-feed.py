@@ -59,6 +59,39 @@ def parse_fee(v):
     n = float(m.group(1))
     return int(n) if 0 < n < 10000 else None
 
+# Plus codes ("773M+R8, 900 Gallatin Pike S") are map codes, not street addresses: drop them.
+def strip_plus_code(a): return re.sub(r'^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3},?\s*', '', (a or '').strip(), flags=re.I)
+
+def tidy_text(t):
+    """Organizer notes: "$$" (escaped dollar) -> "$", trimmed lines, no blank lines."""
+    t = str(t or '').replace('$$', '$').replace('\\n', '\n')
+    return '\n'.join(l.strip(' -•\t') for l in t.splitlines() if l.strip(' -•\t'))
+
+def details(text):
+    """Pull structured fields out of a flyer / organizer write-up: start time, added money, race, player cap, table size."""
+    s = str(text or ''); low = s.lower(); d = {}
+    m = re.search(r'\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*([ap])\.?m\b', low)
+    if m: d['time'] = f"{int(m.group(1))}:{m.group(2) or '00'} {m.group(3).upper()}M"
+    m = re.search(r'\$\s?([\d,]{2,7})\s*(?:guaranteed\s+)?(?:added|gtd added|guaranteed)', low)
+    if m:
+        n = int(m.group(1).replace(',', ''))
+        if 0 < n < 1000000: d['added'] = n
+    m = re.search(r'races?\s+to\s+(\d{1,2})(?:\s*(?:/|&|and)\s*(\d{1,2}))?', low)
+    if m: d['race'] = f"Race to {m.group(1)}" + (f" / {m.group(2)}" if m.group(2) and m.group(2) != m.group(1) else '')
+    m = re.search(r'(\d{2,3})\s*(?:players?|entry|entries|teams?)\s*(?:max|cap|limit)\b', low) or re.search(r'(?:max(?:imum)?|cap(?:ped)?(?: at)?|limit(?:ed)? to)\s*(?:of\s*)?(\d{2,3})\s*(?:players|entries|teams)', low)
+    if m:
+        n = int(m.group(1))
+        if 4 <= n <= 1024: d['player_limit'] = n
+    if re.search(r'\b(bar ?box|7\s?(?:ft|foot|\'))', low): d['table_size'] = '7 ft (bar box)'
+    elif re.search(r'\b9\s?(?:ft|foot|\')', low): d['table_size'] = '9 ft'
+    return d
+
+def date_range(a, b):
+    """'Jan 13–17, 2027' style text for a multi-day event."""
+    x, y = dt.date.fromisoformat(a), dt.date.fromisoformat(b)
+    mo = lambda d: d.strftime('%b')
+    return f"{mo(x)} {x.day}–{y.day}, {y.year}" if x.month == y.month else f"{mo(x)} {x.day} – {mo(y)} {y.day}, {y.year}"
+
 def entry(prefix, name, date, venue, city, state, address='', zip_='', game=None, fee=None, notes='', venue_in_id=True, source_url=None):
     city = fix_city(venue, city, state)
     e = {'id': f'{prefix}{slug(name)}-{slug(venue) + "-" if venue_in_id else ""}{date}', 'name': name, 'date': date, 'venue': venue}
@@ -104,7 +137,26 @@ for x in json.loads((DL / 'ftf.json').read_text()):
         d0 = dt.date.fromisoformat(date)
         if (d0 + dt.timedelta(days=7)).month == d0.month: skipped.append(('not-last', name, date)); continue
     notes = 'Source: findtourneys.com' + (f'. Recurring monthly {m.group(1)} {m.group(2)}' if m else (f'. Recurring {freq.replace("_", " ")}' if freq != 'once' else ''))
-    cands.append(entry('ft-', name, date, venue, x.get('city') or '', state_code(x.get('state')), game=game_of(name, x.get('game_type') or ''), notes=notes, source_url=ft_url(x.get('detailsUrl'))))
+    e = entry('ft-', name, date, venue, x.get('city') or '', state_code(x.get('state')), game=game_of(name, x.get('game_type') or ''), notes=notes, source_url=ft_url(x.get('detailsUrl')))
+    ts = (x.get('table_size') or '').strip()
+    if ts: e['table_size'] = ts
+    cands.append(e)
+
+def rr_rich(e, t):
+    """RackRadar's organizer write-up (the flyer details), flyer picture, end date, player auction and the event's own page."""
+    info = tidy_text(t.get('additionalInfo'))
+    end = str(t.get('endDate') or '')[:10]
+    lines = []
+    if re.match(r'\d{4}-\d\d-\d\d$', end) and end > e['date']: lines.append(f"Runs {date_range(e['date'], end)}.")
+    if info: lines.append(info)
+    if t.get('playerAuction') and 'auction' not in info.lower(): lines.append('Player auction.')
+    lines.append(e['notes'])
+    e['notes'] = '\n'.join(lines)[:1500]
+    for k, val in details(info).items(): e.setdefault(k, val)
+    if t.get('id'): e['source_url'] = f"https://rackradar.com/tournament/{t['id']}"
+    fl = t.get('flyerUrl') or ''
+    if re.match(r'https://[^\s]+\.(?:jpe?g|png|webp)(?:\?|$)', fl, re.I): e['flyer_url'] = fl
+    return e
 
 # rackradar (one-off events here; recurring ones are expanded below)
 rr_recurring = []
@@ -121,12 +173,12 @@ if i >= 0:
         v = t.get('venue') or {}
         date = str(t.get('date') or '')[:10]; name = clean_name(t.get('name') or '')
         if not (name and re.match(r'\d{4}-\d\d-\d\d$', date) and v.get('name')): continue
-        addr = v.get('address') or ''
+        addr = strip_plus_code(v.get('address') or '')
         zm = re.search(r'\b(\d{5})\b(?=[^\d]*$)', addr)
         street = addr.split(',')[0].strip() if addr else ''
         fee = parse_fee(t.get('entryFee'))
-        cands.append(entry('rr-', name, date, v['name'], v.get('city') or '', state_code(v.get('state')), street,
-                           zm.group(1) if zm else '', game_of(name, t.get('gameType') or ''), fee, 'Source: rackradar.com'))
+        cands.append(rr_rich(entry('rr-', name, date, v['name'], v.get('city') or '', state_code(v.get('state')), street,
+                           zm.group(1) if zm else '', game_of(name, (t.get('gameType') or '') + ' ' + (t.get('additionalInfo') or '')), fee, 'Source: rackradar.com'), t))
 
 # recurring venue events: next 2 upcoming dates for each
 today = dt.date.fromisoformat(TODAY)
@@ -208,14 +260,37 @@ for t in rr_recurring:
     rec = info if isinstance(info, str) else (info.get('description') or info.get('text') or info.get('label') or '') if isinstance(info, dict) else ''
     for date in dates:
         if not weekday_ok(name, date): continue
-        cands.append(entry('rr-', name, date, v['name'], v.get('city') or '', state_code(v.get('state')), addr.split(',')[0].strip(),
-                           zm.group(1) if zm else '', game_of(name, t.get('gameType') or ''), fee,
-                           'Source: rackradar.com. Recurring' + (f' {rec}' if rec and len(rec) < 80 else '')))
+        cands.append(rr_rich(entry('rr-', name, date, v['name'], v.get('city') or '', state_code(v.get('state')), strip_plus_code(addr).split(',')[0].strip(),
+                           zm.group(1) if zm else '', game_of(name, (t.get('gameType') or '') + ' ' + (t.get('additionalInfo') or '')), fee,
+                           'Source: rackradar.com. Recurring' + (f' {rec}' if rec and len(rec) < 80 else '')), t))
 print(f'rackradar recurring: {len(rr_recurring)} listed, {rr_unparsed_n} unparsed; examples: {rr_unparsed}')
 
 # partner listings (optional; partner-*.json in the download dir): {venues:{key:{name,address,city,state}}, tournaments:[...]}.
 # The partner asked not to be named, so these rows carry no source line. One-offs as listed; "weekly"/"biweekly"
 # repeats get their next 2 dates (skipping cancelledDates, stopping at repeatUntil). id prefix "pl-".
+def pl_rich(e, t, date):
+    """Partner listing details as real fields: start time, format, table size, discounts, end date, the organizer's flyer post."""
+    if t.get('time'): e['time'] = str(t['time']).strip()
+    fmt = ' · '.join(b.strip() for b in str(t.get('format') or '').split('·') if b.strip() and 'digitalpool' not in b.lower() and not b.strip().lower().startswith('from '))
+    if fmt: e['format'] = fmt[:300]
+    for k, val in details(' '.join(str(t.get(x) or '') for x in ('format', 'name'))).items():
+        if k != 'time': e.setdefault(k, val)
+    ts = str(t.get('tableSize') or '').strip().lower()
+    if ts in ('7ft', '7', 'bar box', 'barbox'): e['table_size'] = '7 ft (bar box)'
+    elif ts in ('9ft', '9'): e['table_size'] = '9 ft'
+    elif ts == 'mixed': e['table_size'] = '7 ft and 9 ft'
+    extra = []
+    end = str(t.get('endDate') or '')[:10]
+    if re.match(r'\d{4}-\d\d-\d\d$', end) and end > date: extra.append(f"Runs {date_range(date, end)}.")
+    if t.get('discounts'): extra.append('Discounts: ' + str(t['discounts']).strip() + '.')
+    rep = t.get('repeat')
+    if rep in ('weekly', 'biweekly'): extra.append(f'Recurring {rep}.')
+    if t.get('warning'): extra.append('Call ahead to confirm.')
+    e['notes'] = '\n'.join(extra)   # time, fee and format are their own fields now
+    link = t.get('link') or t.get('flyerLink') or ''
+    if link.startswith('https://') and 'cueniverse' not in link.lower() and not re.search(r'://[^/]+/(?:tournaments/?)?$', link): e['website'] = link
+    e.pop('source_url', None)   # partner rows never carry a source
+
 pl_n = 0
 for f in sorted(DL.glob('partner-*.json')):
     try: P = json.loads(f.read_text())
@@ -241,10 +316,10 @@ for f in sorted(DL.glob('partner-*.json')):
                 d += dt.timedelta(days=step)
         else: dates = [raw]
         for date in dates:
-            e = entry('pl-', name, date, v['name'], v.get('city') or '', state_code(v.get('state')), addr.split(',')[0].strip(),
+            e = entry('pl-', name, date, v['name'], v.get('city') or '', state_code(v.get('state')), strip_plus_code(addr).split(',')[0].strip(),
                       zm.group(1) if zm else '', game, parse_fee(t.get('fee')), notes[:600],
                       source_url=t.get('link') or t.get('flyerLink') or None)
-            cands.append(e); pl_n += 1
+            pl_rich(e, t, date); cands.append(e); pl_n += 1
 print('partner listings:', pl_n)
 
 # dedupe against the feed and within the new list
@@ -272,6 +347,30 @@ for e in feed['tournaments']:
         url = links.get(series(e), 'https://www.findtourneys.com')
         if url != e.get('source_url'): e['source_url'] = url; linked += 1
 print('findtourneys links filled in:', linked)
+
+# Details for listings already in the feed: tonight's copy of the same event (same id) fills in empty detail
+# fields (time, race, added money, format, flyer, organizer notes...). Name, date, room, city, state and entry never change.
+DETAIL_KEYS = ('time', 'added', 'race', 'player_limit', 'table_size', 'format', 'flyer_url', 'website', 'game')
+by_id = {}
+for c in cands: by_id.setdefault(c['id'], c)
+enriched = 0
+for e in feed['tournaments']:
+    before = json.dumps(e, sort_keys=True)
+    if e.get('address'): e['address'] = strip_plus_code(e['address']) or e['address']
+    c = by_id.get(e['id'])
+    if c:
+        for k in DETAIL_KEYS:
+            if c.get(k) and not e.get(k): e[k] = c[k]
+        if c.get('entry') and not e.get('entry'): e['entry'] = c['entry']
+        if e['id'].startswith('rr-'):
+            if len(c.get('notes', '')) > len(e.get('notes', '')): e['notes'] = c['notes']
+            if c.get('source_url') and not e.get('source_url'): e['source_url'] = c['source_url']
+        if e['id'].startswith('pl-'):
+            e['notes'] = c['notes']
+            if c.get('format'): e['format'] = c['format']
+    if json.dumps(e, sort_keys=True) != before: enriched += 1
+print('details filled in:', enriched)
+linked += enriched
 
 existing = [e for e in feed['tournaments']]
 new = []
