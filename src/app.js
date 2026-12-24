@@ -1106,6 +1106,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       res.writeHead(302, { Location: `${Y.PATH}?utm_source=${src}&utm_medium=social&utm_campaign=yir2026`, 'Cache-Control': 'no-store' }); return res.end();
     }
     // Year in Review box in emails: counts the click, then opens the sales page.
+    if (p.startsWith('/go/')) res.setHeader('X-Robots-Tag', 'noindex');   // click-counting redirects never belong in Google
     if ((m === 'GET' || m === 'HEAD') && p === '/go/yir') {
       const src = String(url.searchParams.get('src') || 'email').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40) || 'email';
       if (m === 'GET' && !isBot(req.headers['user-agent']) && !limitedBy(outHits, clientIp(req), 60, 3_600_000)) {
@@ -1405,7 +1406,10 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     // Phones and browsers ask for these at the site root regardless of the page's link tags.
     if ((m === 'GET' || m === 'HEAD') && (p === '/apple-touch-icon.png' || p === '/apple-touch-icon-precomposed.png')) return moved('/icons/apple-touch-icon.png');
     if (m === 'GET' && p === `/${INDEXNOW_KEY}.txt`) return send(req, res, 200, INDEXNOW_KEY, { 'Content-Type': 'text/plain; charset=utf-8' });
-    if (m === 'GET' && p === '/robots.txt') return send(req, res, 200, `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /go/\nDisallow: /download/\nSitemap: ${cfg.publicUrl}/sitemap.xml\n`, { 'Content-Type': 'text/plain; charset=utf-8' });
+    // /go/ links (sponsor and banner click counters) are NOT blocked here: Google has to open them to see their
+    // "noindex" header, or it lists them as "Indexed, though blocked by robots.txt". Bots aren't counted as clicks.
+    // Tournament flyer images are allowed so they can show up in Google Images.
+    if (m === 'GET' && p === '/robots.txt') return send(req, res, 200, `User-agent: *\nAllow: /\nAllow: /api/tournaments/*/flyer\nDisallow: /api/\nDisallow: /download/\nSitemap: ${cfg.publicUrl}/sitemap.xml\n`, { 'Content-Type': 'text/plain; charset=utf-8' });
 
     const appPage = (m === 'GET' || m === 'HEAD') ? appPageFor(p) : null;
     if (appPage) {

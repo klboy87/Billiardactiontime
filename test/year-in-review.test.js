@@ -138,3 +138,13 @@ test('launch deal: $15.99 only through the deal link, first 20 paid orders only'
     assert.equal(Y.dealOpen(db, Date.parse('2027-01-02T00:00:00Z')), false);
   } finally { server.close(); }
 });
+
+test('robots.txt lets Google open /go/ links so it sees their noindex header', async () => {
+  const { server, base } = await start({});
+  try {
+    const txt = await (await fetch(base + '/robots.txt')).text();
+    assert.doesNotMatch(txt, /Disallow: \/go\//); assert.match(txt, /Disallow: \/api\//); assert.match(txt, /Allow: \/api\/tournaments\/\*\/flyer/);
+    const r = await fetch(base + '/go/yir?src=email', { headers: UA, redirect: 'manual' });
+    assert.equal(r.status, 302); assert.equal(r.headers.get('x-robots-tag'), 'noindex');
+  } finally { server.close(); }
+});
