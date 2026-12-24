@@ -161,6 +161,23 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     return order;
   };
   if (ppMailer) setInterval(() => Y.sendPending(db, ppMailer, cfg.publicUrl).catch(() => {}), 5 * 60_000).unref();
+  // Copy a listing's flyer into our database, so it's served from billiardactiontime.com from then on.
+  async function copyFlyer(id, src) {
+    try {
+      const r = await fetchFn(src, { signal: AbortSignal.timeout(10000) });
+      const type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (!r.ok || !/^image\/(jpeg|png|webp)$/.test(type) || buf.length > 6_000_000) return null;
+      D.saveFlyer(db, id, `data:${type};base64,${buf.toString('base64')}`);
+      return { type, buf };
+    } catch { return null; }
+  }
+  // In the background, copy upcoming listings' flyers a few at a time (5 a minute), so every flyer is ours.
+  setInterval(async () => {
+    for (const r of D.flyersToCopy(db, 5)) {
+      if (!/^https:\/\/[^\s"']+\.(jpe?g|png|webp)(\?|$)/i.test(r.flyer_url) || !(await copyFlyer(r.id, r.flyer_url))) D.saveFlyer(db, r.id, '');   // '' = tried, no usable picture
+    }
+  }, 60_000).unref();
   const hits = new Map();
   const limited = ip => {
     const now = Date.now(), list = (hits.get(ip) || []).filter(t => now - t < 3_600_000);
@@ -560,6 +577,22 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       if (limitedBy(joinHits, clientIp(req) + ':going', 40, 3_600_000)) return json(req, res, 429, { error: 'Too many taps from here. Try again later.' });
       const b = (await readJson(req, 500)) || {};
       return json(req, res, 200, { count: D.setGoing(db, id, key, !!b.going), mine: !!b.going }, { 'Cache-Control': 'no-store' });
+    }
+    // Every tournament flyer is served from our own address (/flyer/<id>), so people who open it see
+    // billiardactiontime.com. Flyers are stored in our database: uploaded ones, and copies of the flyer a
+    // listing links to (fetched once from that listing's own stored link, never a link from the request).
+    if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/flyer\/(\d+)(?:\.jpg)?$/))) {
+      const t = D.getTournament(db, Number(x[1]));
+      if (!t) return send(req, res, 404, 'No flyer', { 'Content-Type': 'text/plain' });
+      if (t.hasFlyer) {
+        const mm = (D.getFlyer(db, t.id) || '').match(/^data:(image\/[a-z]+);base64,(.+)$/);
+        if (mm) return send(req, res, 200, Buffer.from(mm[2], 'base64'), { 'Content-Type': mm[1], 'Cache-Control': 'public, max-age=86400' });
+      }
+      const src = SEO.flyerSrc(t);
+      if (!src) return send(req, res, 404, 'No flyer', { 'Content-Type': 'text/plain' });
+      const hit = await copyFlyer(t.id, src);
+      if (!hit) return send(req, res, 404, 'No flyer', { 'Content-Type': 'text/plain' });
+      return send(req, res, 200, hit.buf, { 'Content-Type': hit.type, 'Cache-Control': 'public, max-age=604800', 'Content-Disposition': `inline; filename="billiard-action-time-flyer-${t.id}.${hit.type.split('/')[1].replace('jpeg', 'jpg')}"` });
     }
     if (m === 'GET' && (x = p.match(/^\/api\/tournaments\/(\d+)\/flyer$/))) {
       const data = D.getFlyer(db, Number(x[1]));

@@ -339,7 +339,9 @@ export function createLocalTournament(db, t, flyerData) {
   return Number(r.lastInsertRowid);
 }
 
-const SELECT = `SELECT t.*, v.name AS v_name, v.address AS v_address, v.city AS v_city, v.state AS v_state, v.zip AS v_zip,
+// Every tournament column but flyer_data (stored flyer pictures are big; pages only need to know one exists).
+const SELECT = `SELECT t.id, t.source, t.external_id, t.name, t.date, t.time, t.game, t.game_raw, t.entry, t.added, t.race, t.format, t.player_limit, t.level, t.table_size, t.director_name, t.director_phone, t.director_email, t.registration_url, t.website, t.notes, t.flyer_url, t.venue_id, t.status, t.verified, t.hash, t.last_seen_run, t.source_updated_at, t.created_at, t.updated_at, t.source_url,
+  (t.flyer_data IS NOT NULL AND t.flyer_data != '') AS has_flyer, v.name AS v_name, v.address AS v_address, v.city AS v_city, v.state AS v_state, v.zip AS v_zip,
   v.phone AS v_phone, v.website AS v_website, v.lat AS v_lat, v.lng AS v_lng, v.tables AS v_tables
   FROM tournaments t JOIN venues v ON v.id = t.venue_id`;
 
@@ -349,7 +351,7 @@ export function shape(r) {
     entry: r.entry, added: r.added, race: r.race, format: r.format, limit: r.player_limit, level: r.level, tableSize: r.table_size,
     director: { name: r.director_name, phone: r.director_phone, email: r.director_email },
     registrationUrl: r.registration_url, website: r.website, notes: r.notes, sourceUrl: r.source_url,
-    flyerUrl: r.flyer_url, hasFlyer: !!r.flyer_data, verified: !!r.verified, status: r.status, source: r.source,
+    flyerUrl: r.flyer_url, hasFlyer: !!(r.has_flyer ?? r.flyer_data), verified: !!r.verified, status: r.status, source: r.source,
     updatedAt: r.updated_at, createdAt: r.created_at,
     venue: { id: r.venue_id, name: r.v_name, address: r.v_address, city: r.v_city, state: r.v_state, zip: r.v_zip, phone: r.v_phone,
       website: r.v_website, lat: r.v_lat, lng: r.v_lng, tables: r.v_tables }
@@ -379,6 +381,13 @@ export function getTournament(db, id, { includeHidden = false } = {}) {
   if (!r) return null;
   if (!includeHidden && !['published', 'pending'].includes(r.status)) return null;
   return shape(r);
+}
+
+// Our own copy of a flyer (a data: URL). Feed refreshes never touch it.
+export function saveFlyer(db, id, dataUrl) { db.prepare('UPDATE tournaments SET flyer_data=? WHERE id=?').run(dataUrl, id); }
+// Upcoming published listings whose flyer we haven't copied yet.
+export function flyersToCopy(db, limit = 5) {
+  return db.prepare("SELECT id, flyer_url FROM tournaments WHERE status='published' AND flyer_data IS NULL AND flyer_url LIKE 'https://%' AND date >= date('now') ORDER BY date LIMIT ?").all(limit);
 }
 
 export function getFlyer(db, id) {

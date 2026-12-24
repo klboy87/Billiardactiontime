@@ -644,12 +644,13 @@
   function notesHtml(t) {
     const url = /^https:\/\/www\.findtourneys\.com\//.test(t.sourceUrl || '') ? t.sourceUrl : 'https://www.findtourneys.com';
     const rr = /^https:\/\/rackradar\.com\/tournament\//.test(t.sourceUrl || '') ? t.sourceUrl : 'https://rackradar.com';
-    return esc(t.notes).replace(/source:\s*findtourneys\.com/i, () => `Source: <a href="${esc(url)}" target="_blank" rel="noopener">FindTourneys</a>`)
-      .replace(/source:\s*rackradar\.com/i, () => `Source: <a href="${esc(rr)}" target="_blank" rel="noopener">RackRadar</a>`).replace(/\n/g, '<br>');
+    void url; void rr;   // sources aren't shown: everything on the site is Billiard Action Time's
+    const n = String(t.notes || '').replace(/\.?\s*Source:\s*[\w.-]+\.?/gi, '.').replace(/^\.\s*/, '').replace(/^\s*\.\s*$/gm, '').replace(/\n{2,}/g, '\n').replace(/\.\.+/g, '.').trim();
+    return esc(n).replace(/\n/g, '<br>');
   }
   // The organizer's flyer: our uploaded copy, or the picture the listing source links to.
-  const flyerImg = t => t.hasFlyer ? `<img class="previewimg" src="/api/tournaments/${t.id}/flyer" alt="Tournament flyer">`
-    : /^https:\/\/[^\s"']+\.(jpe?g|png|webp)(\?|$)/i.test(t.flyerUrl || '') ? `<a href="${esc(t.flyerUrl)}" target="_blank" rel="noopener"><img class="previewimg" src="${esc(t.flyerUrl)}" alt="Flyer for ${esc(t.name)}" loading="lazy" referrerpolicy="no-referrer"></a>` : '';
+  const flyerImg = t => t.hasFlyer || /^https:\/\/[^\s"']+\.(jpe?g|png|webp)(\?|$)/i.test(t.flyerUrl || '')
+    ? `<a href="/flyer/${t.id}" target="_blank"><img class="previewimg" src="/flyer/${t.id}" alt="Flyer for ${esc(t.name)}" loading="lazy"></a>` : '';
 
   routes['/t'] = async (params, id) => {
     app.innerHTML = loading('Loading tournament…');
@@ -675,7 +676,7 @@
           ${t.director.name ? `<tr><th>Director</th><td>${esc(t.director.name)} ${t.director.phone ? '· ' + esc(t.director.phone) : ''} ${t.director.email ? '· ' + esc(t.director.email) : ''}</td></tr>` : ''}
         </tbody></table>
         ${flyerImg(t)}
-        ${t.notes ? `<p>${notesHtml(t)}</p>` : ''}
+        ${notesHtml(t) ? `<p>${notesHtml(t)}</p>` : ''}
         <div class="actbar">
           ${t.registrationUrl ? `<a class="btn btn-blue" href="${esc(t.registrationUrl)}" target="_blank" rel="noopener">Register</a>` : ''}
           ${t.website ? `<a class="btn btn-out" href="${esc(t.website)}" target="_blank" rel="noopener">Website</a>` : ''}
