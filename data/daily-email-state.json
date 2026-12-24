@@ -169,7 +169,9 @@
     "rail-cut",
     "money-game-spots",
     "ninety-degree-carom",
-    "how-to-rack-pool-balls"
+    "how-to-rack-pool-balls",
+    "power-draw",
+    "pool-basics-for-beginners"
   ],
   "log": [
     {
@@ -401,6 +403,13 @@
       "picks": [
         "ninety-degree-carom",
         "how-to-rack-pool-balls"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "picks": [
+        "power-draw",
+        "pool-basics-for-beginners"
       ]
     }
   ]
