@@ -12047,14 +12047,17 @@
       "state": "TN",
       "zip": "37115",
       "entry": 100,
-      "notes": "Runs Jan 13–17, 2027.\n$12,000 guaranteed added\n6:30pm $10,000 added Open Division\nAuction 1st play ASAP Winner Breaks\n$100 entry includes $25 green fee\n128 player max races to 11/11\nSource: rackradar.com",
+      "notes": "Runs Jan 13–17, 2027. $12,000 guaranteed added.\nWednesday 6:30 PM: Open mini tournament. $40 entry (includes $10 green fee), 64 player max, single elimination, races to 7, winner breaks.\nThursday 6:30 PM: $10,000 added Open Division. Auction, 1st play ASAP, winner breaks. $100 entry (includes $25 green fee), 128 player max, races to 11/11.\nFriday: 12 PM Open Division continues. 5 PM $2,000 added Ladies Division: auction, 1st play ASAP after, $80 entry (includes $15 green fee), winner breaks, races to 7/7, 48 max.\nSaturday: 12 PM Open and Ladies continue. 10 PM $500 entry single elimination, register on site with a sponsor, winner breaks, races to 11, 8 players, winner take all.\nSunday: 12 PM Open and Ladies continue to finish.\nWorld BCAPL 9-ball rules on 7 ft Diamond Smart Tables. Call to sign up with a credit or debit card: (615) 868-4270. 21 and up, valid ID required.\nSource: rackradar.com",
       "time": "6:30 PM",
       "added": 12000,
       "race": "Race to 11",
       "player_limit": 128,
       "flyer_url": "https://cdn.rackradar.com/flyers/2026-10/39th-annual-music-city-open-42023643-f449-4f11-a761-b281af7188c5.jpeg",
       "source_url": "https://rackradar.com/tournament/2yReBIx7gnlck15e3Pba",
-      "game": "9-Ball"
+      "game": "9-Ball",
+      "table_size": "7 ft Diamond Smart Tables",
+      "venue_phone": "(615) 868-4270",
+      "format": "Player auction, winner breaks, races to 11 (Open) / 7 (Ladies)"
     },
     {
       "id": "ft-wednesday-night-double-elimination-8-ball-reo-town-clubhouse-2026-10-21",
