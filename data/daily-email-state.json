@@ -171,7 +171,9 @@
     "ninety-degree-carom",
     "how-to-rack-pool-balls",
     "power-draw",
-    "pool-basics-for-beginners"
+    "pool-basics-for-beginners",
+    "wing-shot",
+    "cutthroat-pool-rules"
   ],
   "log": [
     {
@@ -410,6 +412,13 @@
       "picks": [
         "power-draw",
         "pool-basics-for-beginners"
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "picks": [
+        "wing-shot",
+        "cutthroat-pool-rules"
       ]
     }
   ]
