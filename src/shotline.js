@@ -111,19 +111,20 @@ function sign(token, exp, gen) {
   return `${body}.${mac}`;
 }
 
-function readCookie(req) {
+function readCookie(req, name = COOKIE) {
   for (const part of String(req.headers.cookie || '').split(';')) {
     const i = part.indexOf('=');
     if (i === -1) continue;
-    if (part.slice(0, i).trim() === COOKIE) return part.slice(i + 1).trim();
+    if (part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
   }
   return '';
 }
 
 // Returns { exp, gen } when the cookie was minted from this admin token and has not expired.
-export function readSession(req, token) {
+// name defaults to the Shot Line cookie. The billiards game uses the same signature and generation.
+export function readSession(req, token, name = COOKIE) {
   if (!token) return null;
-  const raw = readCookie(req);
+  const raw = readCookie(req, name);
   const m = /^v1\.(\d+)\.(\d+)\.([A-Za-z0-9_-]{43})$/.exec(raw);
   if (!m) return null;
   const exp = Number(m[1]);
@@ -137,26 +138,28 @@ export function readSession(req, token) {
   return { exp, gen };
 }
 
-export function cookieOk(req, db, token) {
-  const session = readSession(req, token);
+export function cookieOk(req, db, token, name = COOKIE) {
+  const session = readSession(req, token, name);
   if (!session) return false;
   try { return session.gen === ensureGen(db); }
   catch { return false; }
 }
 
-function cookieAttrs(secure, extra) {
-  return [`Path=${PREFIX}`, 'HttpOnly', 'SameSite=Strict', secure ? 'Secure' : '', extra].filter(Boolean).join('; ');
+function cookieAttrs(cookiePath, secure, extra) {
+  return [`Path=${cookiePath}`, 'HttpOnly', 'SameSite=Strict', secure ? 'Secure' : '', extra].filter(Boolean).join('; ');
 }
 
-export function sessionCookie(db, token, { secure = false } = {}) {
-  if (!token) return clearCookie({ secure });
+// name and path default to Shot Line. Other admin tools pass their own so logout can
+// invalidate every cookie by bumping the shared generation.
+export function sessionCookie(db, token, { secure = false, name = COOKIE, path: cookiePath = PREFIX } = {}) {
+  if (!token) return clearCookie({ secure, name, path: cookiePath });
   const exp = Math.floor(Date.now() / 1000) + MAX_AGE;
   const value = sign(token, exp, ensureGen(db));
-  return `${COOKIE}=${value}; ${cookieAttrs(secure, `Max-Age=${MAX_AGE}`)}`;
+  return `${name}=${value}; ${cookieAttrs(cookiePath, secure, `Max-Age=${MAX_AGE}`)}`;
 }
 
-export function clearCookie({ secure = false } = {}) {
-  return `${COOKIE}=; ${cookieAttrs(secure, 'Max-Age=0')}`;
+export function clearCookie({ secure = false, name = COOKIE, path: cookiePath = PREFIX } = {}) {
+  return `${name}=; ${cookieAttrs(cookiePath, secure, 'Max-Age=0')}`;
 }
 
 // Absolute path of a built file, or null when the URL escapes the build folder.

@@ -1374,6 +1374,19 @@
     app.innerHTML = `
       <div class="pagehead"><h1>Admin Dashboard</h1>
         <span><a class="btn btn-out btn-sm" href="/admin/shotline/">Shot Line</a> <a class="btn btn-out btn-sm" href="#/admin/activity">Automation Activity</a> <button class="btn btn-out btn-sm" id="logoutBtn">Log Out</button></span></div>
+      <section class="card" id="billiardsAdmin" style="border:2px solid var(--gold);padding:14px 16px;margin:0 0 18px">
+        <h2 style="margin:0 0 4px">3D Billiards Game</h2>
+        <p class="muted" style="margin:0 0 8px">Private test. Not on the public site.</p>
+        <p style="margin:0 0 12px">Play the realistic 3D 8-ball game here before it goes public. Fullscreen fills the phone screen. Only this admin login can open it.</p>
+        <div class="actbar" style="flex-wrap:wrap;margin:0">
+          <a class="btn btn-green" href="/admin/billiards/">Play Fullscreen (Phone Friendly)</a>
+          <button class="btn btn-out" type="button" id="billiardsPreviewBtn">Preview on this page</button>
+        </div>
+        <div id="billiardsPreview" hidden style="margin-top:12px">
+          <iframe title="3D Billiards Game preview" style="width:100%;height:min(100dvh,720px);border:0;border-radius:12px;background:#07111f;display:block"></iframe>
+          <p class="muted" style="font-size:.85em;margin:8px 0 0">The preview stays on this page. Use fullscreen on a phone.</p>
+        </div>
+      </section>
       <h2 style="margin-top:0">Site Visitors</h2>
       <div class="stats">
         <div class="stat"><strong>${pv.daily}</strong><span>Today</span></div>
@@ -1539,6 +1552,23 @@
       });
     }
 
+    const billiardsPreviewBtn = document.getElementById('billiardsPreviewBtn');
+    const billiardsPreview = document.getElementById('billiardsPreview');
+    if (billiardsPreviewBtn && billiardsPreview) {
+      billiardsPreviewBtn.addEventListener('click', () => {
+        const frame = billiardsPreview.querySelector('iframe');
+        const open = billiardsPreview.hidden;
+        billiardsPreview.hidden = !open;
+        if (!frame) return;
+        if (open) {
+          if (!frame.getAttribute('src')) frame.setAttribute('src', '/admin/billiards/');
+          billiardsPreviewBtn.textContent = 'Hide preview';
+        } else {
+          frame.removeAttribute('src');
+          billiardsPreviewBtn.textContent = 'Preview on this page';
+        }
+      });
+    }
     document.getElementById('logoutBtn').addEventListener('click', () => {
       const finish = () => { localStorage.removeItem('bat_admin_token'); render(); };
       (async () => {
