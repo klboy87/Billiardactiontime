@@ -173,7 +173,9 @@
     "power-draw",
     "pool-basics-for-beginners",
     "wing-shot",
-    "cutthroat-pool-rules"
+    "cutthroat-pool-rules",
+    "jump-shot",
+    "bar-rules-vs-tournament-rules"
   ],
   "log": [
     {
@@ -419,6 +421,13 @@
       "picks": [
         "wing-shot",
         "cutthroat-pool-rules"
+      ]
+    },
+    {
+      "date": "2026-12-26",
+      "picks": [
+        "jump-shot",
+        "bar-rules-vs-tournament-rules"
       ]
     }
   ]
