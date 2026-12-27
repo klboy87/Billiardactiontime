@@ -175,7 +175,9 @@
     "wing-shot",
     "cutthroat-pool-rules",
     "jump-shot",
-    "bar-rules-vs-tournament-rules"
+    "bar-rules-vs-tournament-rules",
+    "masse-curve",
+    "pool-tournament-nerves"
   ],
   "log": [
     {
@@ -428,6 +430,13 @@
       "picks": [
         "jump-shot",
         "bar-rules-vs-tournament-rules"
+      ]
+    },
+    {
+      "date": "2026-12-27",
+      "picks": [
+        "masse-curve",
+        "pool-tournament-nerves"
       ]
     }
   ]
