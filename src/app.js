@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import * as D from './db.js';
 import * as QZ from './quizzes.js';
+import * as POLL from './polls.js';
 import { STATE_NAMES } from './normalize.js';
 import { GAMES, TABLE_SIZES, normalizeState, parseDate, parseTime, parseMoney, parseInteger, clean, detectLevel, zip5 } from './normalize.js';
 import { safeUrl } from './mapping.js';
@@ -161,6 +162,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
   if (ppMailer) setInterval(() => PP.sendPending(db, ppMailer, cfg.publicUrl).catch(() => {}), 5 * 60_000).unref();
   // 2026 Year in Review ($19.99 PDF): orders, Stripe checkout and download links (see yearinreview.js).
   Y.initTables(db);
+  POLL.initPolls(db);
   db.exec(`CREATE TABLE IF NOT EXISTS email_opens (day TEXT NOT NULL, kind TEXT NOT NULL, sent TEXT NOT NULL, visitor TEXT NOT NULL, opens INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (day, kind, sent, visitor))`);
   const yirFile = fileURLToPath(new URL('../content/yir/year-in-review-2026.pdf.enc', import.meta.url));
   let yirPdf;   // loaded on first download
@@ -1387,6 +1389,16 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       return txt ? send(req, res, 200, txt, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }) : json(req, res, 404, { error: 'Not found' });
     }
     if ((m === 'GET' || m === 'HEAD') && (p === '/learn-pool' || p === BL.LEARN_PATH)) { if (p === '/learn-pool') return moved(BL.LEARN_PATH); SEO.ensureFooter(db); trackVisit(req, 'guides'); return html(200, BL.learnPoolPage(cfg)); }
+    // Home page fan vote (src/polls.js): one vote per person, results after voting.
+    if ((m === 'GET' || m === 'POST') && (x = p.match(/^\/api\/poll\/([a-z0-9-]{2,40})$/)) && POLL.POLLS[x[1]]) {
+      const voter = POLL.voterKey(clientIp(req), req.headers['user-agent']);
+      if (m === 'GET') return json(req, res, 200, POLL.pollState(db, x[1], voter), { 'Cache-Control': 'no-store' });
+      if (isBot(req.headers['user-agent'])) return json(req, res, 403, { error: 'Votes are for people.' });
+      if (limitedBy(joinHits, clientIp(req) + ':poll', 30, 3_600_000)) return json(req, res, 429, { error: 'Too many tries. Try again later.' });
+      const b = (await readJson(req, 500)) || {};
+      const st = POLL.vote(db, x[1], voter, String(b.choice || ''));
+      return st ? json(req, res, 200, st, { 'Cache-Control': 'no-store' }) : json(req, res, 400, { error: 'Pick one of the two.' });
+    }
     // Pool quizzes (src/quizzes.js)
     if ((m === 'GET' || m === 'HEAD') && (p === '/quizzes' || p === '/quizzes/')) { if (p === '/quizzes') return moved('/quizzes/'); SEO.ensureFooter(db); trackVisit(req, 'guides'); return html(200, QZ.quizIndexPage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/quizzes\/([a-z0-9-]+)\/?$/))) {
