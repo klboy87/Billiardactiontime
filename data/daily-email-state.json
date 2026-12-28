@@ -177,7 +177,9 @@
     "jump-shot",
     "bar-rules-vs-tournament-rules",
     "masse-curve",
-    "pool-tournament-nerves"
+    "pool-tournament-nerves",
+    "cross-corner-bank",
+    "fargo-rating-chart"
   ],
   "log": [
     {
@@ -437,6 +439,13 @@
       "picks": [
         "masse-curve",
         "pool-tournament-nerves"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "picks": [
+        "cross-corner-bank",
+        "fargo-rating-chart"
       ]
     }
   ]
