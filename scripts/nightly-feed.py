@@ -197,8 +197,9 @@ REC = [
      'Every Friday. $15 per person, 100% payback (1st 50%, 2nd 30%, 3rd 20%). Luck-of-the-draw doubles, alternate shots, 625 max Fargo. '
      'Call the 9 (cheese/pocket), 9 on the break counts, loser breaks, no 3-foul rule. Double elimination, race to 3 winners side / 2 losers side, 16-team limit. '
      'Sign-up 6:00 PM, team draw 6:50 PM, play starts 7:00 PM. Valley bar box tables, recently refelted. Source: venue flyer'),
+    ('niceandeasy-', 'Sunday Night 8 Ball', 6, None, 'Nice And Easy Oyster Bar', 'Orange City', 'FL', '8-Ball', 10, 'Source: venue flyer'),
 ]
-REC_ADDR = {'Springfield Tavern': ('30 Ave A', '49037')}
+REC_ADDR = {'Springfield Tavern': ('30 Ave A', '49037'), 'Nice And Easy Oyster Bar': ('2109 N Volusia Ave', '32763')}
 REC_CLOSED = {('Springfield Tavern', '2026-12-25')}  # venue closed that day: never list it
 feed = json.loads(FEED.read_text())
 have = {e['id'] for e in feed['tournaments']}
@@ -343,10 +344,38 @@ for e in cands:
     if 'tournament.php' in e.get('source_url', ''): links.setdefault(series(e), e['source_url'])
 linked = 0
 for e in feed['tournaments']:
-    if e['id'].startswith('ft-') and 'tournament.php' not in e.get('source_url', ''):
+    if e['id'].startswith('ft-') and 'tournament.php' not in e.get('source_url', '') and 'Payouts on the flyer' not in e.get('notes', ''):
         url = links.get(series(e), 'https://www.findtourneys.com')
         if url != e.get('source_url'): e['source_url'] = url; linked += 1
 print('findtourneys links filled in:', linked)
+
+# Details from a venue's own flyer (sent to us by the owner), put on every listing of that event, new or already listed:
+# (venue name pattern, state, weekday 0=Mon, name pattern, fields). Empty fields are filled; the flyer notes replace bare notes.
+VENUE_FLYERS = [
+    (r'^nice (and|n|&) easy oyster bar', 'FL', 6, r'8.?ball', {
+        'address': '2109 N Volusia Ave', 'zip': '32763', 'game': '8-Ball', 'entry': 10, 'time': '7:45 PM',
+        'director': 'Kevin', 'director_phone': '386-327-5161',
+        'flyer_url': 'https://billiardactiontime.com/img/flyers/nice-and-easy-oyster-bar-sunday-8-ball.jpg',
+        'notes': 'Every Sunday. Sign-up 6:45 PM, play starts 7:45 PM.\n'
+                 '$10 buy-in, and the bar matches the pot.\n'
+                 'Payouts on the flyer: 1st $180 · 2nd $115 · 3rd $65.\n'
+                 'Speed break-and-run pot and $10 8-ball break-and-run pot.\n'
+                 '2 tables to play on, Red Dot cue ball.\n'
+                 'Bar specials: $1 wings, $1.25 oysters, $15 buckets of domestic beer.\n'
+                 'For info, contact Kevin at 386-327-5161.'}),
+]
+def venue_flyer(e):
+    for pat, st, wd, npat, f in VENUE_FLYERS:
+        if e.get('state') == st and re.search(pat, (e.get('venue') or '').lower()) and re.search(npat, (e.get('name') or '').lower()) \
+           and dt.date.fromisoformat(e['date']).weekday() == wd:
+            for k, val in f.items():
+                if k == 'notes':
+                    if 'Payouts on the flyer' not in (e.get('notes') or ''): e['notes'] = val
+                elif not e.get(k): e[k] = val
+            e.pop('source_url', None)   # the details come from the venue itself now, so no outside listing link
+            return True
+    return False
+for c in cands: venue_flyer(c)
 
 # Details for listings already in the feed: tonight's copy of the same event (same id) fills in empty detail
 # fields (time, race, added money, format, flyer, organizer notes...). Name, date, room, city, state and entry never change.
@@ -357,6 +386,7 @@ enriched = 0
 for e in feed['tournaments']:
     before = json.dumps(e, sort_keys=True)
     if e.get('address'): e['address'] = strip_plus_code(e['address']) or e['address']
+    venue_flyer(e)
     c = by_id.get(e['id'])
     if c:
         for k in DETAIL_KEYS:
