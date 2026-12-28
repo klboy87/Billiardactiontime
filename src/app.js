@@ -5,6 +5,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import * as D from './db.js';
+import * as QZ from './quizzes.js';
 import { STATE_NAMES } from './normalize.js';
 import { GAMES, TABLE_SIZES, normalizeState, parseDate, parseTime, parseMoney, parseInteger, clean, detectLevel, zip5 } from './normalize.js';
 import { safeUrl } from './mapping.js';
@@ -62,7 +63,13 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=
 // Google AdSense needs its script hosts, ad frames and reporting endpoints; everything else stays same-origin
 // (inline scripts remain blocked).
 const ADS = 'https://pagead2.googlesyndication.com https://tpc.googlesyndication.com https://*.googlesyndication.com https://*.doubleclick.net https://www.googletagservices.com https://adservice.google.com https://www.google.com https://*.gstatic.com https://*.adtrafficquality.google https://fundingchoicesmessages.google.com';
-const CSP = `default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-eval' ${ADS}; frame-src ${ADS} https://*.google.com https://www.youtube-nocookie.com; connect-src 'self' ${ADS} https://*.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
+// A video ad partner's player (src/ads.js) needs its own hosts: its script's host plus VIDEO_AD_HOSTS.
+const VIDEO = (() => {
+  const sc = String(process.env.VIDEO_PLAYER_SCRIPT || '').trim(), hosts = String(process.env.VIDEO_AD_HOSTS || '').split(/\s+/).filter(h => /^https:\/\/[a-z0-9*.-]+$/i.test(h));
+  try { if (/^https:\/\//.test(sc)) hosts.unshift(new URL(sc).origin); } catch {}
+  return hosts.join(' ');
+})();
+const CSP = `default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-eval' ${ADS} ${VIDEO}; frame-src ${ADS} ${VIDEO} https://*.google.com https://www.youtube-nocookie.com; connect-src 'self' ${ADS} ${VIDEO} https://*.google.com;${VIDEO ? " media-src 'self' https: blob:;" : ''} frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
 const SECURITY = { 'Strict-Transport-Security': 'max-age=31536000', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': CSP };
 
 // Fingerprinted CSS/JS: every HTML page links /styles.css, /app.js, ... as /styles.css?v=<content hash>, and
@@ -1370,13 +1377,19 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     }
     if (m === 'GET' && (p === '/state' || p === '/state/')) return moved('/tournaments/');
     if (m === 'GET' && p === '/sitemap.xml') return send(req, res, 200, SEO.sitemapXml(db, cfg, (() => {
-      return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: SHOT_LINE_PATH, pri: '0.7' }, { path: '/gear/', pri: '0.7' }, { path: GIFT_GUIDE_PATH, pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: SHOT_LAB_PATH, pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: Y.PATH, pri: '0.8' }, { path: '/terms', pri: '0.3' },];
+      return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/quizzes/', pri: '0.7' }, ...QZ.QUIZZES.map(q => ({ path: `/quizzes/${q.slug}`, pri: '0.6' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: SHOT_LINE_PATH, pri: '0.7' }, { path: '/gear/', pri: '0.7' }, { path: GIFT_GUIDE_PATH, pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: SHOT_LAB_PATH, pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: Y.PATH, pri: '0.8' }, { path: '/terms', pri: '0.3' },];
     })()), { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
     if (m === 'GET' && p === '/ads.txt' && !fs.existsSync(path.join(PUBLIC_DIR, 'ads.txt'))) {  // public/ads.txt wins when present
       const txt = SEO.adsTxt(cfg);
       return txt ? send(req, res, 200, txt, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }) : json(req, res, 404, { error: 'Not found' });
     }
     if ((m === 'GET' || m === 'HEAD') && (p === '/learn-pool' || p === BL.LEARN_PATH)) { if (p === '/learn-pool') return moved(BL.LEARN_PATH); SEO.ensureFooter(db); trackVisit(req, 'guides'); return html(200, BL.learnPoolPage(cfg)); }
+    // Pool quizzes (src/quizzes.js)
+    if ((m === 'GET' || m === 'HEAD') && (p === '/quizzes' || p === '/quizzes/')) { if (p === '/quizzes') return moved('/quizzes/'); SEO.ensureFooter(db); trackVisit(req, 'guides'); return html(200, QZ.quizIndexPage(cfg)); }
+    if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/quizzes\/([a-z0-9-]+)\/?$/))) {
+      const out = QZ.quizPage(cfg, x[1]);
+      if (out) { SEO.ensureFooter(db); trackVisit(req, 'guides'); return html(200, out); }
+    }
     if ((m === 'GET' || m === 'HEAD') && (p === '/blog' || p === '/blog/')) { if (p === '/blog') return moved('/blog/'); SEO.ensureFooter(db); trackVisit(req, 'guides'); return html(200, BL.blogIndexPage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/blog\/([a-z0-9-]{2,80})\/?$/))) {
       SEO.ensureFooter(db);

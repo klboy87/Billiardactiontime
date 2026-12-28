@@ -42,6 +42,11 @@ export function getConfig(env = process.env) {
     placesFile: env.PLACES_FILE || '',
     // Google AdSense publisher id ("ca-pub-1234567890123456"). Ads stay off until this is set.
     adsenseClient: /^ca-pub-\d{10,20}$/.test((env.ADSENSE_CLIENT || '').trim()) ? env.ADSENSE_CLIENT.trim() : '',
+    // AdSense "In-article" ad unit number for ad spaces inside articles (see src/ads.js). Off until set.
+    adsenseInArticleSlot: /^\d{6,14}$/.test((env.ADSENSE_INARTICLE_SLOT || '').trim()) ? env.ADSENSE_INARTICLE_SLOT.trim() : '',
+    // A video ad partner's player script (https) and the extra hosts it needs. Off until set.
+    videoPlayerScript: /^https:\/\/[^\s"'<>]+$/.test((env.VIDEO_PLAYER_SCRIPT || '').trim()) ? env.VIDEO_PLAYER_SCRIPT.trim() : '',
+    videoAdHosts: String(env.VIDEO_AD_HOSTS || '').split(/\s+/).filter(h => /^https:\/\/[a-z0-9*.-]+$/i.test(h)).join(' '),
     // Amazon Associates tracking id (e.g. "yoursite-20"). Gear links work without it but only earn with it.
     amazonTag: /^[\w-]{3,40}-2[0-9]$/.test((env.AMAZON_TAG || '').trim()) ? env.AMAZON_TAG.trim() : '',
     // eBay Partner Network campaign id (10 digits): used-gear links earn a commission on eBay sales.

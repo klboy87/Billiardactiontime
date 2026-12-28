@@ -1,3 +1,4 @@
+import { withAds } from './ads.js';
 // Original articles for players and tournament directors (/guides/...), plus the About and Contact pages.
 import { linkAmazonWords } from './amazonlinks.js';
 // Plain server-rendered HTML so search engines and ad reviewers read the full text.
@@ -421,7 +422,7 @@ export function guidePage(cfg, slug, extraHtml = '') {
   const cat = guideCat(g.slug);
   const { body: rawContent, toc } = prepareBody(g.body);
   const existingAmz = (rawContent.match(/amazon\.com\/s\?k=/g) || []).length;   // guides with Amazon links written in keep at most 4 in all
-  const content = inlineVideosHtml(linkAmazonWords(rawContent, cfg.amazonTag, { max: Math.max(0, 4 - existingAmz) }).html);
+  const content = withAds(cfg, inlineVideosHtml(linkAmazonWords(rawContent, cfg.amazonTag, { max: Math.max(0, 4 - existingAmz) }).html));
   const same = GUIDES.filter(x => x.slug !== slug && guideCat(x.slug) === cat);
   const other = GUIDES.filter(x => x.slug !== slug && guideCat(x.slug) !== cat);
   const next = [...same.slice(0, 3), ...other.slice(0, Math.max(1, 4 - same.slice(0, 3).length))].slice(0, 4);

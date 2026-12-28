@@ -1,3 +1,4 @@
+import { withAds } from './ads.js';
 // Blog / news section (/blog/). One JSON file per post in content/blog/ -- see AUTOMATION.md.
 import { linkAmazonWords, DISCLOSURE } from './amazonlinks.js';
 // Shape: { "slug", "title", "date": "YYYY-MM-DD", "description", "body": "<p>html</p>",
@@ -176,7 +177,8 @@ export function blogPostPage(cfg, slug) {
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> <span>/</span> <a href="/blog/">Blog</a> <span>/</span> <span>${esc(p.title)}</span></nav>
   <article class="card guide"><h1>${esc(p.title)}</h1>
   <p class="guide-meta"><span>${niceDate(p.date)}</span><span>By Billiard Action Time</span></p>
-  ${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.title)}" style="max-width:100%;border-radius:8px;margin:0 0 14px">` : ''}${topNoteHtml(p.slug)}${inlineVideosHtml(inline ? amz.html.replace(VIDEO_MARK, () => video) : amz.html.replace(VIDEO_MARK, ''))}${amz.added ? DISCLOSURE : ''}${p.slug === 'mosconi-cup-2026-teams-usa-vs-europe-lineups' ? mosconiPickCardHtml() : ''}${inline ? '' : video}${relatedHtml(p.slug)}${FUNNEL}${src}${youtubeShortsHtml()}${youtubeCtaHtml()}${shareStrip(cfg, `/blog/${p.slug}`, p.title, p.title)}</article>
+  ${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.title)}" style="max-width:100%;border-radius:8px;margin:0 0 14px">` : ''}${topNoteHtml(p.slug)}${withAds(cfg, inlineVideosHtml(inline ? amz.html.replace(VIDEO_MARK, () => video) : amz.html.replace(VIDEO_MARK, '')))}${amz.added ? DISCLOSURE : ''}${p.slug === 'mosconi-cup-2026-teams-usa-vs-europe-lineups' ? mosconiPickCardHtml() : ''}${inline ? '' : video}${relatedHtml(p.slug)}${FUNNEL}${src}${youtubeShortsHtml()}${youtubeCtaHtml()}${shareStrip(cfg, `/blog/${p.slug}`, p.title, p.title)}</article>
+  <p class="card" style="margin:16px 0 0;padding:12px 16px;border:2px solid #c9a227;font-weight:700">🎱 Think you know pool? <a href="/quizzes/pool-trivia-true-or-false">Take the 15-question true-or-false quiz →</a></p>
   ${others.length ? `<section class="sec seo-sec"><h2>More from the blog</h2><div class="guide-next">${others.map(x => `<a href="/blog/${x.slug}"><small>${niceDate(x.date)}</small><b>${esc(x.title)}</b></a>`).join('')}</div><p style="margin-top:12px"><a href="/blog/">All posts →</a></p></section>` : ''}`;
   const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title, description: p.description, url, datePublished: p.date, dateModified: p.date, ...(p.image ? { image: p.image } : {}),
     publisher: { '@type': 'Organization', name: 'Billiard Action Time', logo: { '@type': 'ImageObject', url: cfg.publicUrl + '/icons/icon-512.png' } }, author: { '@type': 'Organization', name: 'Billiard Action Time' } };
