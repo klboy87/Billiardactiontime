@@ -135,9 +135,9 @@ function parseFacets(db, parts) {
 const matches = (t, f) => (!f.state || t.venue.state === f.state) && (!f.city || slugify(t.venue.city) === f.city) && (!f.game || t.game === f.game);
 
 // ---- Google AdSense (Auto ads). Nothing is added until ADSENSE_CLIENT is set. ----
-export const adsHead = cfg => cfg.adsenseClient
+export const adsHead = cfg => (cfg.adsenseClient
   ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${cfg.adsenseClient}" crossorigin="anonymous"></script>`
-  : '';
+  : '') + (cfg.clickioTag ? `<script async type="text/javascript" src="${esc(cfg.clickioTag)}"></script>` : '');   // Clickio header tag
 export const adsTxt = cfg => cfg.adsenseClient
   ? `google.com, ${cfg.adsenseClient.replace(/^ca-/, '')}, DIRECT, f08c47fec0942fa0\n`
   : null;

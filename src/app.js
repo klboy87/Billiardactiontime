@@ -69,7 +69,10 @@ const VIDEO = (() => {
   try { if (/^https:\/\//.test(sc)) hosts.unshift(new URL(sc).origin); } catch {}
   return hosts.join(' ');
 })();
-const CSP = `default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-eval' ${ADS} ${VIDEO}; frame-src ${ADS} ${VIDEO} https://*.google.com https://www.youtube-nocookie.com; connect-src 'self' ${ADS} ${VIDEO} https://*.google.com;${VIDEO ? " media-src 'self' https: blob:;" : ''} frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
+// Clickio (CLICKIO_TAG) runs an ad auction with dozens of bidders whose hosts change all the time, so when it's on,
+// scripts, frames and connections may come from any https host (inline scripts stay blocked).
+const OPEN_ADS = /\S/.test(process.env.CLICKIO_TAG || '') ? 'https:' : '';
+const CSP = `default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-eval' ${ADS} ${VIDEO} ${OPEN_ADS}; frame-src ${ADS} ${VIDEO} ${OPEN_ADS} https://*.google.com https://www.youtube-nocookie.com; connect-src 'self' ${ADS} ${VIDEO} ${OPEN_ADS} https://*.google.com;${VIDEO ? " media-src 'self' https: blob:;" : ''} frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
 const SECURITY = { 'Strict-Transport-Security': 'max-age=31536000', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': CSP };
 
 // Fingerprinted CSS/JS: every HTML page links /styles.css, /app.js, ... as /styles.css?v=<content hash>, and

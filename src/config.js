@@ -42,6 +42,9 @@ export function getConfig(env = process.env) {
     placesFile: env.PLACES_FILE || '',
     // Google AdSense publisher id ("ca-pub-1234567890123456"). Ads stay off until this is set.
     adsenseClient: /^ca-pub-\d{10,20}$/.test((env.ADSENSE_CLIENT || '').trim()) ? env.ADSENSE_CLIENT.trim() : '',
+    // Clickio header tag: the script address from the Clickio dashboard (Tags), e.g. "//s.clickiocdn.com/t/123456/360_light.js".
+    // Off until set. With it on, ads from Clickio's bidders load on every public page.
+    clickioTag: /^(https:)?\/\/[a-z0-9.-]+\.[a-z]{2,}\/[^\s"'<>]+$/i.test((env.CLICKIO_TAG || '').trim()) ? env.CLICKIO_TAG.trim().replace(/^\/\//, 'https://') : '',
     // AdSense "In-article" ad unit number for ad spaces inside articles (see src/ads.js). Off until set.
     adsenseInArticleSlot: /^\d{6,14}$/.test((env.ADSENSE_INARTICLE_SLOT || '').trim()) ? env.ADSENSE_INARTICLE_SLOT.trim() : '',
     // A video ad partner's player script (https) and the extra hosts it needs. Off until set.
