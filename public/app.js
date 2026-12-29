@@ -1090,6 +1090,22 @@
     };
   }
   // Admin: how many times each page of the site was looked at (real visitors, last 30 days).
+  // Admin: home page fan vote. Totals and every vote with its date and time, at the very bottom of the page.
+  async function pollAdmin() {
+    const app = document.getElementById('app'); if (!app || document.getElementById('pollBox')) return;
+    app.insertAdjacentHTML('beforeend', '<section class="card" id="pollBox" style="padding:14px 16px;margin:16px 0"><p class="muted" style="margin:0">Loading fan vote…</p></section>');
+    const box = document.getElementById('pollBox');
+    let d; try { d = await api('/api/admin/polls'); } catch { box.innerHTML = '<p class="muted">Fan vote unavailable.</p>'; return; }
+    const NAMES = { efren: 'Efren Reyes', filler: 'Joshua Filler' };
+    const when = at => { const t = new Date(String(at).replace(' ', 'T') + 'Z'); return isNaN(t) ? esc(at) : t.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+    box.innerHTML = d.polls.map(pl => {
+      const pct = c => pl.total ? Math.round(100 * pl.counts[c] / pl.total) : 0;
+      return `<h2 style="margin-top:0">🗳️ Fan Vote <span class="muted" style="font-size:.7em;font-weight:400">${esc(pl.question)}</span></h2>
+      <div class="stats">${Object.keys(pl.counts).map(c => `<div class="stat"><strong>${pl.counts[c]}</strong><span>${esc(NAMES[c] || c)} (${pct(c)}%)</span></div>`).join('')}<div class="stat"><strong>${pl.total}</strong><span>Total votes</span></div></div>
+      ${pl.votes.length ? `<h3 style="margin:14px 0 6px">Every vote, newest first</h3><div style="max-height:420px;overflow:auto"><table class="t"><thead><tr><th>Date and time</th><th>Voted for</th></tr></thead><tbody>${pl.votes.map(v => `<tr><td>${when(v.at)}</td><td>${esc(NAMES[v.choice] || v.choice)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No votes yet.</p>'}
+      <p class="muted" style="font-size:.85em;margin:8px 0 0">One vote per person. Times are in your phone's time zone.</p>`;
+    }).join('');
+  }
   async function pageViewsAdmin() {
     const box = document.getElementById('pvAllBox'); if (!box) return;
     let d; try { d = await api('/api/admin/page-views'); } catch { box.innerHTML = '<p class="muted">Page views unavailable.</p>'; return; }
@@ -1559,6 +1575,7 @@
     practiceAdmin();
     yirAdmin();
     pageViewsAdmin();
+    pollAdmin();
     mailAdmin();
     phoneAdmin();
     postFormPage(document.getElementById('adminPost'));

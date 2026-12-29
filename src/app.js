@@ -961,6 +961,11 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         return json(req, res, 200, { ready: yirReady(), pdfReady: !!(yirPdf || (yirPdf = PP.loadPdf(yirFile, cfg.yirPdfKey))), emailOn: !!ppMailer,
           stats: Y.orderStats(db), orders: Y.listOrders(db), banner: clicks('yir-banner'), bannerHome: clicks('yir-banner', '=/'), bannerOther: clicks('yir-banner', '!/'), email: clicks('yir-email'), social: clicks('yir-social'), popup: { shown: clicks('yir-popup-view'), clicked: clicks('yir-popup'), closed: clicks('yir-popup-close') }, opens, salesViews }, { 'Cache-Control': 'no-store' });
       }
+      // Fan vote results for the admin page: totals and every vote with its date and time (no personal info).
+      if (m === 'GET' && p === '/api/admin/polls') {
+        return json(req, res, 200, { polls: Object.entries(POLL.POLLS).map(([id, q]) => ({ id, question: q.question, ...POLL.pollState(db, id, null),
+          votes: db.prepare('SELECT choice, created_at AS at FROM poll_votes WHERE poll = ? ORDER BY created_at DESC LIMIT 5000').all(id) })) }, { 'Cache-Control': 'no-store' });
+      }
       if (m === 'GET' && p === '/api/admin/page-views') {
         flushPageviews();
         const ago = n => { const d = new Date(D.todayIso() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
@@ -1391,13 +1396,16 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     if ((m === 'GET' || m === 'HEAD') && (p === '/learn-pool' || p === BL.LEARN_PATH)) { if (p === '/learn-pool') return moved(BL.LEARN_PATH); SEO.ensureFooter(db); trackVisit(req, 'guides'); return html(200, BL.learnPoolPage(cfg)); }
     // Home page fan vote (src/polls.js): one vote per person, results after voting.
     if ((m === 'GET' || m === 'POST') && (x = p.match(/^\/api\/poll\/([a-z0-9-]{2,40})$/)) && POLL.POLLS[x[1]]) {
-      const voter = POLL.voterKey(clientIp(req), req.headers['user-agent']);
-      if (m === 'GET') return json(req, res, 200, POLL.pollState(db, x[1], voter), { 'Cache-Control': 'no-store' });
+      const ck = (String(req.headers.cookie || '').match(/(?:^|;\s*)bat_v=([A-Za-z0-9_-]{16,64})/) || [])[1];
+      const cookie = ck || POLL.newId();
+      const setCk = ck ? {} : { 'Set-Cookie': `bat_v=${cookie}; Path=/; Max-Age=63072000; HttpOnly; Secure; SameSite=Lax` };
+      const b = m === 'POST' ? ((await readJson(req, 500)) || {}) : {};
+      const who = { cookie, token: b.token || url.searchParams.get('t') || '', ip: clientIp(req), ua: req.headers['user-agent'] };
+      if (m === 'GET') return json(req, res, 200, POLL.pollState(db, x[1], who), { 'Cache-Control': 'no-store', ...setCk });
       if (isBot(req.headers['user-agent'])) return json(req, res, 403, { error: 'Votes are for people.' });
       if (limitedBy(joinHits, clientIp(req) + ':poll', 30, 3_600_000)) return json(req, res, 429, { error: 'Too many tries. Try again later.' });
-      const b = (await readJson(req, 500)) || {};
-      const st = POLL.vote(db, x[1], voter, String(b.choice || ''));
-      return st ? json(req, res, 200, st, { 'Cache-Control': 'no-store' }) : json(req, res, 400, { error: 'Pick one of the two.' });
+      const st = POLL.vote(db, x[1], who, String(b.choice || ''));
+      return st ? json(req, res, 200, st, { 'Cache-Control': 'no-store', ...setCk }) : json(req, res, 400, { error: 'Pick one of the two.' });
     }
     // Pool quizzes (src/quizzes.js)
     if ((m === 'GET' || m === 'HEAD') && (p === '/quizzes' || p === '/quizzes/')) { if (p === '/quizzes') return moved('/quizzes/'); SEO.ensureFooter(db); trackVisit(req, 'guides'); return html(200, QZ.quizIndexPage(cfg)); }
