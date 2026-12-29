@@ -49,7 +49,7 @@ const SOURCES = [
   [/(^|\.)reddit\.com$/, 'Reddit'], [/(^|\.)(youtube\.com|youtu\.be)$/, 'YouTube'], [/(^|\.)tiktok\.com$/, 'TikTok'],
   [/(^|\.)(linkedin\.com|lnkd\.in)$/, 'LinkedIn'], [/(^|\.)(substack\.com|beehiiv\.com|mailchi\.mp|list-manage\.com|convertkit\.com|kit\.com)$/, 'Newsletter'],
   [/(^|\.)(chatgpt\.com|openai\.com)$/, 'ChatGPT'], [/(^|\.)claude\.ai$/, 'Claude'], [/(^|\.)perplexity\.ai$/, 'Perplexity'],
-  [/(^|\.)findtourneys\.com$/, 'FindTourneys'], [/(^|\.)azbilliards\.com$/, 'AZBilliards']
+  [/(^|\.)findtourneys\.com$/, 'FindTourneys'], [/^forums\.azbilliards\.com$/, 'AZBilliards forums'], [/(^|\.)azbilliards\.com$/, 'AZBilliards']
 ];
 const UTM = { newsletter: 'Newsletter', email: 'Newsletter', fb: 'Facebook', facebook: 'Facebook', ig: 'Instagram', instagram: 'Instagram', twitter: 'X (Twitter)', x: 'X (Twitter)', google: 'Google', tiktok: 'TikTok', youtube: 'YouTube', reddit: 'Reddit', sms: 'Text Message', text: 'Text Message' };
 
