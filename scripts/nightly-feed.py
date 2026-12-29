@@ -14,8 +14,9 @@ STATES = {'alabama': 'AL', 'alaska': 'AK', 'arizona': 'AZ', 'arkansas': 'AR', 'c
 
 def slug(s): return re.sub(r'[^a-z0-9]+', '-', s.lower()).strip('-')
 def norm(s): return re.sub(r'[^a-z0-9 ]+', '', (s or '').lower()).strip()
-STOP = {'night', 'tournament', 'tournaments', 'weekly', 'pool', 'the', 'tourney', *DAYS}
-def words(s): return {w for w in norm(s).split() if w not in STOP}
+STOP = {'night', 'tournament', 'tournaments', 'weekly', 'pool', 'the', 'tourney', 'ball', *DAYS}
+# "8-Ball", "8 Ball" and "8Ball" all compare the same; "ball" itself is ignored so 8-ball and 10-ball stay apart
+def words(s): return {w for w in norm(re.sub(r'(\d)\s*-?\s*ball', r'\1 ball', (s or '').lower().replace('-', ' '))).split() if w not in STOP}
 def state_code(s):
     s = (s or '').strip()
     return s.upper() if len(s) == 2 else STATES.get(s.lower(), '')
@@ -111,8 +112,28 @@ def ft_url(s):
 
 cands, skipped = [], []
 
-# findtourneys weekly list (schema.org Event rows)
-h = (DL / 'ft.html').read_text(errors='ignore')
+# findtourneys weekly list. Since Dec 29, 2026 it is a plain table split over several pages (ft.html, ft-2.html,
+# ft-3.html ... = tournaments.php?page=N): name + event link, date, city, state, game, pool hall (no street address).
+ft_pages = sorted(DL.glob('ft*.html'), key=lambda f: int(re.sub(r'\D', '', f.stem) or 1))
+ft_new_rows = 0
+for f in ft_pages:
+    h = f.read_text(errors='ignore')
+    for row in re.findall(r'<tr[^>]*>(.*?)</tr>', h, re.S):
+        if 'data-label="Tournament"' not in row: continue
+        g = lambda p: html.unescape(re.sub(r'\s+', ' ', (re.search(p, row, re.S) or [None, ''])[1])).strip()
+        name = clean_name(g(r'data-label="Tournament"[^>]*>\s*<a[^>]*>(.*?)</a>'))
+        date = g(r'<time datetime="(\d{4}-\d\d-\d\d)"')
+        venue = g(r'data-label="Pool Hall"[^>]*>\s*(?:<a[^>]*>)?(.*?)(?:</a>)?\s*</td>')
+        if not (name and date and venue): continue
+        ft_new_rows += 1
+        if not weekday_ok(name, date): skipped.append(('weekday', name, date)); continue
+        if 'bulldogs billiards bar' in venue.lower() and '9-ball open' in name.lower(): continue
+        cands.append(entry('ft-', name, date, venue, g(r'data-label="City"[^>]*>(.*?)</td>'), state_code(g(r'data-label="State"[^>]*>(.*?)</td>')),
+                           game=game_of(name, g(r'data-label="Type"[^>]*>(.*?)</td>')), notes='Source: findtourneys.com', source_url=ft_url(row)))
+print(f'findtourneys weekly list: {ft_new_rows} rows on {len(ft_pages)} page(s)')
+
+# older findtourneys layout (schema.org Event rows), kept in case it comes back
+h = (DL / 'ft.html').read_text(errors='ignore') if (DL / 'ft.html').exists() else ''
 for row in re.findall(r'<tr itemscope itemtype="https://schema.org/Event">(.*?)</tr>', h, re.S):
     g = lambda p: (re.search(p, row, re.S) or [None, ''])[1].strip()
     name = clean_name(g(r'itemprop="name">([^<]*)</span>\s*</a>'))
@@ -328,7 +349,7 @@ def dup(e, pool):
     for o in pool:
         if o['id'] == e['id']: return True
         if o.get('date') != e['date']: continue
-        va, vb = norm(o.get('venue')), norm(e['venue'])
+        va, vb = (' '.join(norm((x or '').replace('&', ' and ')).split()) for x in (o.get('venue'), e['venue']))   # "&" and "and" match
         same_venue = va and vb and (va.startswith(vb) or vb.startswith(va))
         wa, wb = words(o.get('name')), words(e['name'])
         share = (not wa and not wb) or (wa and wb and len(wa & wb) >= max(1, min(len(wa), len(wb))) / 2)
