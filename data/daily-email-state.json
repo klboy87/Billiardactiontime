@@ -179,7 +179,9 @@
     "masse-curve",
     "pool-tournament-nerves",
     "cross-corner-bank",
-    "fargo-rating-chart"
+    "fargo-rating-chart",
+    "kick-to-a-hanger",
+    "major-pool-events-calendar"
   ],
   "log": [
     {
@@ -446,6 +448,13 @@
       "picks": [
         "cross-corner-bank",
         "fargo-rating-chart"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "picks": [
+        "kick-to-a-hanger",
+        "major-pool-events-calendar"
       ]
     }
   ]
