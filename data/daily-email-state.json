@@ -181,7 +181,9 @@
     "cross-corner-bank",
     "fargo-rating-chart",
     "kick-to-a-hanger",
-    "major-pool-events-calendar"
+    "major-pool-events-calendar",
+    "kiss-shot",
+    "pool-terms-glossary"
   ],
   "log": [
     {
@@ -455,6 +457,13 @@
       "picks": [
         "kick-to-a-hanger",
         "major-pool-events-calendar"
+      ]
+    },
+    {
+      "date": "2026-12-30",
+      "picks": [
+        "kiss-shot",
+        "pool-terms-glossary"
       ]
     }
   ]
