@@ -1,4 +1,4 @@
-/* 2026 Year in Review pop-up: a one-time-at-a-time ad for the $19.99 PDF.
+/* 2026 Year in Review pop-up: a one-time-at-a-time ad for the PDF. No price here (owner, Dec 31, 2026): people see it on the sales page.
    - Shows after a visitor has been on the site about 25 seconds (or scrolled half a page after 8 seconds),
      at most once every 2 days per visitor. Never on the store, checkout, download or admin pages.
    - Waits while the email sign-up pop-up is open, so the two never stack.
@@ -43,7 +43,7 @@
     '.yirp-k{display:block;font-weight:700;font-size:13px;color:#f2b632;letter-spacing:.02em}' +
     '.yirp-h{display:block;font:800 32px/1.02 "Barlow Condensed","Arial Narrow",Arial,sans-serif;text-transform:uppercase;margin:6px 0 8px}' +
     '.yirp-p{margin:0 0 6px;color:#cdd5e6;font-size:16px;line-height:1.45}' +
-    '.yirp-price{display:block;font:800 30px/1 "Barlow Condensed",Arial,sans-serif;margin:12px 0 14px}.yirp-price small{font:500 14px Barlow,Arial,sans-serif;color:#cdd5e6;margin-left:6px}' +
+    '.yirp-price{display:block;font:800 24px/1.1 "Barlow Condensed",Arial,sans-serif;margin:12px 0 14px}.yirp-price small{font:500 14px Barlow,Arial,sans-serif;color:#cdd5e6;margin-left:6px}' +
     '.yirp-go{display:flex;align-items:center;justify-content:center;min-height:54px;border-radius:10px;background:#1e7b3f;color:#fff;font-weight:700;font-size:18px;text-decoration:none}.yirp-go:hover{background:#17652f}' +
     '.yirp-no{margin-top:10px;background:none;border:0;color:#a6afc2;font:14px Barlow,Arial,sans-serif;text-decoration:underline;cursor:pointer;min-height:40px;padding:0 10px}' +
     '.yirp a:focus-visible,.yirp button:focus-visible{outline:3px solid #f2b632;outline-offset:2px}' +
@@ -65,7 +65,7 @@
       '<span class="yirp-k">🔒 New · The Weekly Rack 2026 Year in Review</span>' +
       '<span class="yirp-h" id="yirpH">50 pages, locked until you\'re in</span>' +
       '<p class="yirp-p">The whole 2026 pool season in one digital magazine: world titles, upsets, hill-hill finals and the local tours.</p>' +
-      '<span class="yirp-price">$19.99<small>instant download</small></span>' +
+      '<span class="yirp-price">📱 Instant download<small>for your phone or computer</small></span>' +
       '<a class="yirp-go" href="/year-in-review?utm_source=site&amp;utm_medium=popup&amp;utm_campaign=yir2026">Unlock all 50 pages →</a>' +
       '<button type="button" class="yirp-no">No thanks</button></div>';
     document.body.appendChild(bg);

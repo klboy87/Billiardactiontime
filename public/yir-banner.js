@@ -1,4 +1,4 @@
-/* 2026 Year in Review banner: a clickable ad for the $19.99 PDF on every page.
+/* 2026 Year in Review banner: a clickable ad for the PDF on every page (no price: it shows on the sales page).
    Home page: right before the Shot Line box. Other pages: at the top of the page content.
    Not shown on the store pages themselves, downloads or the admin. Clicks are counted
    (admin dashboard: "Year in Review"); nothing personal is sent. */
@@ -30,7 +30,7 @@
     a.href = '/year-in-review?utm_source=site&utm_medium=banner&utm_campaign=yir2026';
     a.innerHTML = '<span class="yirb-pics" aria-hidden="true"><img src="/img/yir/lock31.jpg" alt="" width="52" height="67" loading="lazy"><img src="/img/yir/lock42.jpg" alt="" width="52" height="67" loading="lazy"><img src="/img/yir/lock48.jpg" alt="" width="52" height="67" loading="lazy"></span>' +
       '<span><span class="yirb-k">🔒 New · The Weekly Rack 2026 Year in Review</span><span class="yirb-h" role="heading" aria-level="2">50 pages, locked until you\'re in</span>' +
-      '<span class="yirb-p">The whole 2026 pool season in one digital magazine. Instant download, $19.99.</span></span>' +
+      '<span class="yirb-p">The whole 2026 pool season in one digital magazine. Instant download.</span></span>' +
       '<span class="yirb-btn">Unlock all 50 pages →</span>';
     a.addEventListener('click', function () {
       var body = JSON.stringify({ kind: 'yir-banner', page: pageName() });
