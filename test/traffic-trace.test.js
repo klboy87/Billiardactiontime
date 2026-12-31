@@ -68,3 +68,17 @@ test('results page counts real people and views, not bots', async () => {
   const r = D.resultsPageStats(db);
   assert.deepEqual(r.today, { people: 1, views: 3, emailPeople: 1, emailClicks: 1 });
 });
+
+test('results page: states picked and where visitors are', async () => {
+  const D = await import('../src/db.js');
+  const db = D.openDb(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rst-')), 't.db'));
+  const day = D.todayIso();
+  D.recordResultsStates(db, [[day, 'p1', 'MI', 1], [day, 'p1', 'MI', 2], [day, 'p2', 'MI', 1], [day, 'p2', 'OH', 1], [day, 'b1', 'TX', 5]]);
+  const g = db.prepare('INSERT INTO visit_geo (day, visitor, country, region, org, hosting) VALUES (?,?,?,?,?,?)');
+  g.run(day, 'p1', 'US', 'Michigan', 'Comcast', 0); g.run(day, 'p2', 'US', 'Ohio', 'Spectrum', 0); g.run(day, 'b1', 'US', 'Virginia', 'Amazon', 1);
+  D.recordVisitsBulk(db, [[day, 'p1', 'tournament-results', 'Google', 1], [day, 'p2', 'tournament-results', 'Direct / Unknown', 1], [day, 'b1', 'tournament-results', 'Direct / Unknown', 1]]);
+  const pt = db.prepare('INSERT INTO page_time (day, visitor, page, ms, views, last_at) VALUES (?,?,?,0,1,0)'); pt.run(day, 'p1', 'tournament-results'); pt.run(day, 'p2', 'tournament-results');
+  const r = D.resultsPageStats(db);
+  assert.deepEqual(r.picks.map(x => [x.state, x.month, x.views]), [['MI', 2, 4], ['OH', 1, 1]]);
+  assert.deepEqual(r.homes.map(x => [x.home, x.month]).sort(), [['Michigan', 1], ['Ohio', 1]]);
+});

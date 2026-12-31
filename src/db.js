@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS visits (
 );
 CREATE INDEX IF NOT EXISTS idx_visits_day ON visits(day);
 -- Bots, crawlers, scripts and our own site checks (they are never counted as visitors): hits per name per day.
+CREATE TABLE IF NOT EXISTS results_state_views (day TEXT NOT NULL, visitor TEXT NOT NULL, state TEXT NOT NULL, views INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, visitor, state));
 CREATE TABLE IF NOT EXISTS bot_hits (
   day TEXT NOT NULL, bot TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (day, bot)
@@ -741,6 +742,13 @@ export function unknownBreakdown(db, since) {
 }
 // Real-people views of the Tournament Results page (bots and data-center networks left out), today / 7 / 30 days / all time,
 // plus clicks on the results links in the daily email.
+export function recordResultsStates(db, entries) {   // [[day, visitor, state, views], ...]
+  if (!entries.length) return;
+  tx(db, () => {
+    const stmt = db.prepare('INSERT INTO results_state_views (day, visitor, state, views) VALUES (?,?,?,?) ON CONFLICT (day, visitor, state) DO UPDATE SET views = views + excluded.views');
+    for (const [day, visitor, state, views] of entries) stmt.run(day, visitor, state, views);
+  });
+}
 export function resultsPageStats(db, todayStr = todayIso()) {
   const daysAgo = n => { const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
   const pt = db.prepare('SELECT MIN(day) d FROM page_time').get().d, gh = db.prepare('SELECT MIN(day) d FROM visit_geo WHERE hosting IS NOT NULL').get().d;
@@ -752,7 +760,20 @@ export function resultsPageStats(db, todayStr = todayIso()) {
   const em = db.prepare(`SELECT COUNT(*) people, COALESCE(SUM(clicks), 0) clicks FROM sponsor_clicks WHERE sponsor = 'email-results' AND day >= ?`);
   const row = from => { const r = q.get(from, traced), e = em.get(from); return { people: Number(r.people), views: Number(r.views), emailPeople: Number(e.people), emailClicks: Number(e.clicks) }; };
   const first = db.prepare(`SELECT MIN(day) d FROM visits WHERE page IN ('tournament-results', 'results')`).get().d || null;
-  return { today: row(todayStr), week: row(daysAgo(6)), month: row(daysAgo(29)), all: row('0000'), since: first };
+  // Which state's results people pick on the page, and which state those people are in (from their connection). Cloud networks left out.
+  const picks = db.prepare(`SELECT r.state, SUM(CASE WHEN r.day = ? THEN 1 ELSE 0 END) today, SUM(CASE WHEN r.day >= ? THEN 1 ELSE 0 END) week, COUNT(*) month, SUM(r.views) views
+    FROM results_state_views r LEFT JOIN visit_geo g ON g.day = r.day AND g.visitor = r.visitor
+    WHERE r.day >= ? AND COALESCE(g.hosting, 0) = 0 GROUP BY r.state ORDER BY month DESC, views DESC`).all(todayStr, daysAgo(6), daysAgo(29))
+    .map(r => ({ state: r.state, today: Number(r.today), week: Number(r.week), month: Number(r.month), views: Number(r.views) }));
+  const homes = db.prepare(`SELECT CASE WHEN g.country = 'US' THEN COALESCE(g.region, 'US (state unknown)') ELSE COALESCE(g.country_name, 'Unknown') END home,
+      SUM(CASE WHEN x.day = ? THEN 1 ELSE 0 END) today, SUM(CASE WHEN x.day >= ? THEN 1 ELSE 0 END) week, COUNT(*) month
+    FROM (SELECT DISTINCT day, visitor FROM visits WHERE page IN ('tournament-results', 'results') AND day >= ?) x
+    JOIN visit_geo g ON g.day = x.day AND g.visitor = x.visitor
+    WHERE g.hosting = 0 AND (x.day < ? OR EXISTS (SELECT 1 FROM page_time p WHERE p.day = x.day AND p.visitor = x.visitor))
+    GROUP BY home ORDER BY month DESC LIMIT 60`).all(todayStr, daysAgo(6), daysAgo(29), traced)
+    .map(r => ({ home: r.home, today: Number(r.today), week: Number(r.week), month: Number(r.month) }));
+  const picksSince = db.prepare('SELECT MIN(day) d FROM results_state_views').get().d || null;
+  return { today: row(todayStr), week: row(daysAgo(6)), month: row(daysAgo(29)), all: row('0000'), since: first, picks, homes, picksSince };
 }
 export function visitBreakdown(db, { days = 30, dailyDays = 14, todayStr = todayIso() } = {}) {
   const daysAgo = n => { const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };

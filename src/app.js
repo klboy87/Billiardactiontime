@@ -222,6 +222,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
   const SHORT_LINKS = { tt: ['tiktok', 'bio'], ig: ['instagram', 'bio'], yt: ['youtube', 'channel'], fb: ['facebook', 'post'] };
   // Bots, crawlers, scripts and our own site checks: counted by name (never as visitors), saved with the other counts.
   const pendingBots = new Map();
+  const pendingResultsStates = new Map();   // results page: which state people pick
   function noteBot(req) {
     const k = D.todayIso() + '|' + botName(req.headers['user-agent']);
     if (pendingBots.size < 5_000 || pendingBots.has(k)) pendingBots.set(k, (pendingBots.get(k) || 0) + 1);
@@ -276,6 +277,10 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     } catch { return null; }
   }
   function flushPageviews() {
+    if (pendingResultsStates.size) {
+      const r = [...pendingResultsStates.values()]; pendingResultsStates.clear();
+      try { D.recordResultsStates(db, r); } catch (err) { log('results state flush failed: ' + (err.message || err)); }
+    }
     if (pendingBots.size) {
       const b = [...pendingBots.entries()].map(([k, n]) => { const i = k.indexOf('|'); return [k.slice(0, i), k.slice(i + 1), n]; });
       pendingBots.clear();
@@ -804,7 +809,18 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
 
     // ---- Staking Board ----
     // ---- Tournament Results: public list + submission form (results show after admin approval) ----
-    if (m === 'GET' && p === '/api/tournament-results') return json(req, res, 200, TR.listMonth(db, { month: url.searchParams.get('month'), state: url.searchParams.get('state'), offset: url.searchParams.get('offset'), limit: url.searchParams.get('limit') }), { 'Cache-Control': 'no-cache' });
+    if (m === 'GET' && p === '/api/tournament-results') {
+      // Count which state's results a person looks at (first page of a list only, not "load more"; bots left out).
+      try {
+        const st = String(url.searchParams.get('state') || '').toUpperCase();
+        const code = st ? (STATE_NAMES[st] ? st : null) : 'ALL';
+        if (code && !Number(url.searchParams.get('offset') || 0) && !isBot(req.headers['user-agent']) && !tokenOk(req, cfg.adminToken)) {
+          const day = D.todayIso(), k = day + '|' + visitorId(req, day) + '|' + code, had = pendingResultsStates.get(k);
+          if (had) had[3]++; else if (pendingResultsStates.size < 50_000) pendingResultsStates.set(k, [day, visitorId(req, day), code, 1]);
+        }
+      } catch {}
+      return json(req, res, 200, TR.listMonth(db, { month: url.searchParams.get('month'), state: url.searchParams.get('state'), offset: url.searchParams.get('offset'), limit: url.searchParams.get('limit') }), { 'Cache-Control': 'no-cache' });
+    }
     if (m === 'POST' && p === '/api/tournament-results') {
       if (limitedBy(fastHits, clientIp(req) + ':tres', 10, 3_600_000)) return json(req, res, 429, { error: 'Too many submissions. Try again in an hour.' });
       const body = await readJson(req, 3_000_000);
@@ -994,6 +1010,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         flushPageviews();
         const traffic = D.visitBreakdown(db);
         traffic.resultsPage = D.resultsPageStats(db);
+        traffic.resultsPage.picks = traffic.resultsPage.picks.map(r => ({ ...r, name: r.state === 'ALL' ? 'All states (no state picked)' : (STATE_NAMES[r.state] || r.state) }));
         traffic.pages = traffic.pages.map(r => ({ ...r, label: PAGES[r.page] || r.page }));
         if (traffic.unknown) for (const k of ['nojsPages', 'realPages']) traffic.unknown[k] = traffic.unknown[k].map(r => ({ ...r, name: PAGES[r.name] || r.name }));
         return json(req, res, 200, { ...D.pageviewCounts(db), traffic, sponsorClicks: D.sponsorClickStats(db), shotLine: D.shotLineStats(db), engage: D.engagementStats(db), geo: { ...D.visitGeoStats(db), ready: !!geo?.ready?.() } });
