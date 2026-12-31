@@ -29,7 +29,7 @@ function cachedCard(key, make) {
 }
 import { mosconiPage, mosconiIcs, mosconiLiveBannerHtml, MOSCONI_PATH, picksOpen, pickBarHtml, cleanWatchParty, watchPartyOpen } from './mosconi.js';
 import { proEventsPage, PRO_EVENTS_PATH } from './proevents.js';
-import { isBot, pageFromHash, classifySource, PAGES } from './traffic.js';
+import { isBot, botName, pageFromHash, classifySource, PAGES } from './traffic.js';
 import * as S from './stakes.js';
 import * as A from './auctions.js';
 import * as SEO from './seo.js';
@@ -220,9 +220,15 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
   let ownHosts = [];
   try { ownHosts = [new URL(cfg.publicUrl).hostname.replace(/^www\./, '')]; } catch {}
   const SHORT_LINKS = { tt: ['tiktok', 'bio'], ig: ['instagram', 'bio'], yt: ['youtube', 'channel'], fb: ['facebook', 'post'] };
+  // Bots, crawlers, scripts and our own site checks: counted by name (never as visitors), saved with the other counts.
+  const pendingBots = new Map();
+  function noteBot(req) {
+    const k = D.todayIso() + '|' + botName(req.headers['user-agent']);
+    if (pendingBots.size < 5_000 || pendingBots.has(k)) pendingBots.set(k, (pendingBots.get(k) || 0) + 1);
+  }
   function trackVisit(req, page, { article } = {}) {
     try {
-      if (isBot(req.headers['user-agent'])) return;
+      if (isBot(req.headers['user-agent'])) { noteBot(req); return; }
       const day = D.todayIso();
       const visitor = visitorId(req, day);
       noteGeo(req, day, visitor);
@@ -268,6 +274,11 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     } catch { return null; }
   }
   function flushPageviews() {
+    if (pendingBots.size) {
+      const b = [...pendingBots.entries()].map(([k, n]) => { const i = k.indexOf('|'); return [k.slice(0, i), k.slice(i + 1), n]; });
+      pendingBots.clear();
+      try { D.recordBotHits(db, b); } catch (err) { log('bot count flush failed: ' + (err.message || err)); }
+    }
     if (pendingEngage.size) {
       const e = [...pendingEngage.values()];
       pendingEngage.clear();
@@ -444,6 +455,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     if (m === 'POST' && p === '/api/track') {
       const b = await readJson(req, 4000).catch(() => null);
       const page = typeof b?.page === 'string' ? pageFromHash(b.page) : null;
+      if (page && isBot(req.headers['user-agent'])) noteBot(req);
       if (page && !isBot(req.headers['user-agent'])) {
         const day = D.todayIso(), visitor = visitorId(req, day);
         noteGeo(req, day, visitor);
@@ -980,6 +992,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         flushPageviews();
         const traffic = D.visitBreakdown(db);
         traffic.pages = traffic.pages.map(r => ({ ...r, label: PAGES[r.page] || r.page }));
+        if (traffic.unknown) for (const k of ['nojsPages', 'realPages']) traffic.unknown[k] = traffic.unknown[k].map(r => ({ ...r, name: PAGES[r.name] || r.name }));
         return json(req, res, 200, { ...D.pageviewCounts(db), traffic, sponsorClicks: D.sponsorClickStats(db), shotLine: D.shotLineStats(db), engage: D.engagementStats(db), geo: { ...D.visitGeoStats(db), ready: !!geo?.ready?.() } });
       }
       if (m === 'POST' && p === '/api/admin/shotline-invites/remove') {

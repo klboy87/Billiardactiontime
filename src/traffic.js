@@ -5,7 +5,36 @@
 const BOT_UA = /bot|crawl|spider|slurp|scan|check|monitor|preview|fetch|curl|wget|python|go-http|node|axios|okhttp|java\/|libwww|httpclient|headless|phantom|lighthouse|pagespeed|facebookexternalhit|embedly|leakix|censys|zgrab|masscan|nmap/i;
 export function isBot(ua) {
   const s = String(ua || '').trim();
-  return !s || s.length < 20 || BOT_UA.test(s);
+  return !s || s.length < 20 || BOT_UA.test(s) || SITE_CHECK.test(s);
+}
+// Our own checks of the site (the assistant testing pages) add "BATSiteCheck" to their browser name, so they are
+// counted on their own instead of as visitors.
+export const SITE_CHECK = /BATSiteCheck/;
+
+// Bots, crawlers and scripts that say what they are: a plain name for the admin's "Bots" table.
+const BOT_NAMES = [
+  [/BATSiteCheck/, 'Our own site checks'],
+  [/Googlebot|Google-InspectionTool|GoogleOther|Storebot-Google|Google-Extended/i, 'Google (search crawler)'], [/AdsBot-Google|Mediapartners-Google/i, 'Google Ads crawler'],
+  [/APIs-Google|FeedFetcher-Google|Google-Read-Aloud|Google Favicon/i, 'Google (other fetchers)'],
+  [/bingbot|BingPreview|msnbot|adidxbot/i, 'Bing (search crawler)'], [/DuckDuckBot|DuckAssistBot/i, 'DuckDuckGo crawler'], [/YandexBot|Yandex/i, 'Yandex crawler'],
+  [/Baiduspider/i, 'Baidu crawler'], [/Applebot/i, 'Apple (Siri/Spotlight) crawler'], [/Amazonbot/i, 'Amazon crawler'],
+  [/GPTBot|ChatGPT-User|OAI-SearchBot/i, 'ChatGPT / OpenAI crawler'], [/ClaudeBot|Claude-User|Claude-SearchBot|anthropic/i, 'Claude / Anthropic crawler'],
+  [/PerplexityBot|Perplexity-User/i, 'Perplexity crawler'], [/CCBot/i, 'Common Crawl'], [/Bytespider|TikTokSpider/i, 'TikTok / ByteDance crawler'],
+  [/meta-externalagent|facebookexternalhit|facebookcatalog|meta-externalfetcher/i, 'Facebook / Meta link preview'], [/Twitterbot/i, 'X (Twitter) link preview'],
+  [/LinkedInBot/i, 'LinkedIn link preview'], [/Slackbot/i, 'Slack link preview'], [/Discordbot/i, 'Discord link preview'], [/TelegramBot/i, 'Telegram link preview'],
+  [/WhatsApp/i, 'WhatsApp link preview'], [/Pinterestbot|Pinterest\//i, 'Pinterest crawler'], [/redditbot/i, 'Reddit link preview'], [/Iframely|Embedly/i, 'Link preview services'],
+  [/AhrefsBot|AhrefsSiteAudit/i, 'Ahrefs (SEO tool)'], [/SemrushBot|SiteAuditBot/i, 'Semrush (SEO tool)'], [/MJ12bot/i, 'Majestic (SEO tool)'], [/DotBot/i, 'Moz (SEO tool)'],
+  [/DataForSeoBot|serpstatbot|BLEXBot|SeznamBot|PetalBot|barkrowler/i, 'Other SEO / search crawlers'],
+  [/UptimeRobot|Pingdom|StatusCake|Better Uptime|uptime/i, 'Uptime monitors'], [/Lighthouse|PageSpeed|Chrome-Lighthouse|GTmetrix/i, 'Page speed testers'],
+  [/HeadlessChrome|Headless|PhantomJS|Puppeteer|Playwright|Selenium/i, 'Headless browsers (automated)'],
+  [/censys|zgrab|masscan|nmap|leakix|Expanse|Nuclei|scan/i, 'Security scanners'],
+  [/curl|wget|python|go-http|node-fetch|axios|okhttp|java\/|libwww|httpclient|undici|aiohttp|Scrapy/i, 'Scripts and code (curl, Python...)']
+];
+export function botName(ua) {
+  const s = String(ua || '').trim();
+  if (!s) return 'No browser name (script)';
+  for (const [re, name] of BOT_NAMES) if (re.test(s)) return name;
+  return s.length < 20 ? 'Short/fake browser name (script)' : 'Other bots';
 }
 
 // Pages the site's browser app can report. Anything else is dropped, so a stranger can't
@@ -68,5 +97,14 @@ export function classifySource({ ref, utm, ua, ownHosts = [] } = {}) {
   const agent = String(ua || '');
   if (/FBAN|FBAV|FB_IAB/.test(agent)) return 'Facebook';
   if (/Instagram/.test(agent)) return 'Instagram';
+  // other apps' built-in browsers usually hide the referrer too, but say so in the browser name
+  if (/musical_ly|BytedanceWebview|TikTok|trill_/i.test(agent)) return 'TikTok';
+  if (/Snapchat/i.test(agent)) return 'Snapchat';
+  if (/Pinterest/i.test(agent)) return 'Pinterest';
+  if (/LinkedInApp/i.test(agent)) return 'LinkedIn';
+  if (/Twitter|TwitterAndroid/i.test(agent)) return 'X (Twitter)';
+  if (/\bGSA\/|GoogleApp/i.test(agent)) return 'Google app';
+  if (/\bLine\//.test(agent)) return 'LINE';
+  if (/Threads|Barcelona/i.test(agent)) return 'Threads';
   return 'Direct / Unknown';
 }

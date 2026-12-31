@@ -1361,6 +1361,24 @@
       ${tr.sources.length ? `<table class="t"><thead><tr><th>Source</th><th></th><th style="text-align:right">Visitors</th></tr></thead><tbody>${barRows(tr.sources, 'source', 'visitors')}</tbody></table>`
         : '<p class="muted">No visits recorded yet. Sources show up here as people visit.</p>'}
       ${(() => {
+        const u = tr.unknown; if (!u) return '';
+        const pct = x => u.total ? Math.round(x / u.total * 100) + '%' : '';
+        const list = rows => rows.length ? rows.map(r => `${esc(r.name)} <span class="muted">(${r.count})</span>`).join(' · ') : '<span class="muted">none</span>';
+        const box = (icon, title, n, why, rows, rowsLabel) => `<tr><td style="vertical-align:top;width:34%"><b>${icon} ${title}</b><div class="muted" style="font-size:.85em">${why}</div></td><td style="vertical-align:top;text-align:right;width:14%"><b>${n}</b><div class="muted" style="font-size:.85em">${pct(n)}</div></td><td style="vertical-align:top;font-size:.9em"><span class="muted">${rowsLabel}:</span> ${list(rows)}</td></tr>`;
+        const botMax = Math.max(1, ...u.bots.map(b => b.hits));
+        return `<h2>🔎 Direct / Unknown, Traced <span class="muted" style="font-size:.7em;font-weight:400">${u.total} visitors since ${esc(u.from || '')}</span></h2>
+          <p class="muted" style="font-size:.85em;margin-top:-4px">"Direct / Unknown" means the browser didn't say where it came from. Here's what those visitors really are, sorted by how they behaved on the site.</p>
+          ${u.total ? `<table class="t"><tbody>
+            ${box('🤖', 'Cloud / data-center bots', u.cloud, 'Came from a server company, not a home or phone connection. These are bots made to look like a browser.', u.cloudOrgs, 'Networks')}
+            ${box('👻', 'No-script visits (likely bots)', u.nojs, 'Loaded a page but never ran the page script that every real browser runs. Usually scrapers, link checkers and preview bots.', u.nojsPages, 'Pages hit')}
+            ${box('🙋', 'Real people, no referrer', u.real, 'Real browsers on home or phone internet: typed the address, a bookmark, a text or email link, or an app (Messenger, Discord, group chats) that hides where it came from.', u.realPages, 'Landed on')}
+          </tbody></table>` : '<p class="muted">Nothing to trace yet.</p>'}
+          ${u.untraced ? `<p class="muted" style="font-size:.85em">${u.untraced} more Direct / Unknown visitors came before ${esc(u.from)}, before the site kept the data needed to sort them.</p>` : ''}
+          <h3 style="margin:14px 0 6px">Bots and checks <span class="muted" style="font-size:.8em;font-weight:400">page hits from bots that say what they are (never counted as visitors)${u.botsSince ? ' · counting since ' + esc(u.botsSince) : ''}</span></h3>
+          ${u.bots.length ? `<table class="t"><thead><tr><th>Bot</th><th style="width:40%"></th><th style="text-align:right">Hits</th></tr></thead><tbody>${u.bots.map(b => `<tr><td>${esc(b.bot)}</td><td><div style="background:currentColor;opacity:.35;height:10px;border-radius:5px;width:${Math.max(2, Math.round(b.hits / botMax * 100))}%"></div></td><td style="text-align:right">${b.hits}</td></tr>`).join('')}</tbody></table>
+          <p class="muted" style="font-size:.85em">"Our own site checks" are the automatic checks run after each update to make sure the site works.</p>` : '<p class="muted">Counting starts now. Search engines, AI crawlers, link previews and our own site checks will show here.</p>'}`;
+      })()}
+      ${(() => {
         const g = pv.geo; if (!g) return '';
         const tbl = (rows, label) => rows.length ? `<table class="t"><thead><tr><th>${label}</th><th style="text-align:right">Today</th><th style="text-align:right">7 days</th><th style="text-align:right">30 days</th><th style="width:30%"></th></tr></thead><tbody>${(() => { const max = Math.max(1, ...rows.map(r => r.month)); return rows.map(r => `<tr><td>${esc(r.name)}</td><td style="text-align:right">${r.today}</td><td style="text-align:right">${r.week}</td><td style="text-align:right"><b>${r.month}</b></td><td><div style="background:currentColor;opacity:.35;height:10px;border-radius:5px;width:${Math.max(2, Math.round(r.month / max * 100))}%"></div></td></tr>`).join(''); })()}</tbody></table>` : '<p class="muted">None yet.</p>';
         const t = g.totals || {}, m = t.month || { located: 0, visitors: 0 };

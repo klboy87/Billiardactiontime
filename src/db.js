@@ -104,6 +104,11 @@ CREATE TABLE IF NOT EXISTS visits (
   PRIMARY KEY (day, visitor, page)
 );
 CREATE INDEX IF NOT EXISTS idx_visits_day ON visits(day);
+-- Bots, crawlers, scripts and our own site checks (they are never counted as visitors): hits per name per day.
+CREATE TABLE IF NOT EXISTS bot_hits (
+  day TEXT NOT NULL, bot TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, bot)
+);
 -- utm_campaign tag a visitor arrived with (e.g. mosconi2026, bio), one row per (day, visitor, campaign); same privacy rules.
 CREATE TABLE IF NOT EXISTS campaign_visits (
   day TEXT NOT NULL, visitor TEXT NOT NULL, campaign TEXT NOT NULL, source TEXT NOT NULL,
@@ -707,6 +712,31 @@ export function topArticles(db, { days = 7, limit = 10, todayStr = todayIso() } 
   return db.prepare('SELECT slug, COUNT(*) readers FROM article_views WHERE day >= ? GROUP BY slug ORDER BY readers DESC, slug LIMIT ?')
     .all(d.toISOString().slice(0, 10), limit).map(r => ({ slug: r.slug, readers: Number(r.readers) }));
 }
+export function recordBotHits(db, entries) {   // [[day, bot, hits], ...]
+  const stmt = db.prepare('INSERT INTO bot_hits (day, bot, hits) VALUES (?,?,?) ON CONFLICT(day, bot) DO UPDATE SET hits = hits + excluded.hits');
+  for (const [day, bot, n] of entries) stmt.run(day, bot, n);
+}
+// "Direct / Unknown" visitors split up: bots on cloud/data-center networks, browsers that never ran our page
+// script (almost always bots), and real people who arrived with no referrer (typed it, bookmark, an app or text
+// message that hides where the link was). Plus the bots that say what they are, which are never counted as visitors.
+export function unknownBreakdown(db, since) {
+  // Tracing needs both page-script data (page_time) and network data (visit_geo.hosting), so only days from when both exist are split.
+  const pt = db.prepare('SELECT MIN(day) d FROM page_time').get().d, gh = db.prepare('SELECT MIN(day) d FROM visit_geo WHERE hosting IS NOT NULL').get().d;
+  const from = [since, pt || since, gh || since].sort().pop();
+  const untraced = Number(db.prepare(`SELECT COUNT(*) n FROM visits v JOIN (SELECT day, visitor, MIN(rowid) r FROM visits WHERE day >= ? AND day < ? GROUP BY day, visitor) f ON v.rowid = f.r WHERE v.source = 'Direct / Unknown'`).get(since, from).n);
+  const window0 = since; since = from;
+  const first = `SELECT v.day, v.visitor, v.page FROM visits v JOIN (SELECT day, visitor, MIN(rowid) r FROM visits WHERE day >= ? GROUP BY day, visitor) f ON v.rowid = f.r WHERE v.source = 'Direct / Unknown'`;
+  const base = `SELECT u.page, g.hosting, g.org, (SELECT 1 FROM page_time pt WHERE pt.day = u.day AND pt.visitor = u.visitor LIMIT 1) js FROM (${first}) u LEFT JOIN visit_geo g ON g.day = u.day AND g.visitor = u.visitor`;
+  const rows = db.prepare(`SELECT CASE WHEN hosting = 1 THEN 'cloud' WHEN js IS NULL THEN 'nojs' ELSE 'real' END grp, COUNT(*) n FROM (${base}) GROUP BY grp`).all(since);
+  const n = Object.fromEntries(rows.map(r => [r.grp, Number(r.n)]));
+  const top = (where, col) => db.prepare(`SELECT ${col} name, COUNT(*) n FROM (${base}) WHERE ${where} GROUP BY ${col} ORDER BY n DESC LIMIT 8`).all(since).map(r => ({ name: r.name || '(unknown)', count: Number(r.n) }));
+  return {
+    from, untraced, total: (n.cloud || 0) + (n.nojs || 0) + (n.real || 0), cloud: n.cloud || 0, nojs: n.nojs || 0, real: n.real || 0,
+    cloudOrgs: top('hosting = 1', 'org'), nojsPages: top('COALESCE(hosting, 0) = 0 AND js IS NULL', 'page'), realPages: top('COALESCE(hosting, 0) = 0 AND js IS NOT NULL', 'page'),
+    botsSince: db.prepare('SELECT MIN(day) d FROM bot_hits').get().d || null,
+    bots: db.prepare('SELECT bot, SUM(hits) hits FROM bot_hits WHERE day >= ? GROUP BY bot ORDER BY hits DESC LIMIT 30').all(window0).map(r => ({ bot: r.bot, hits: Number(r.hits) }))
+  };
+}
 export function visitBreakdown(db, { days = 30, dailyDays = 14, todayStr = todayIso() } = {}) {
   const daysAgo = n => { const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
   const since = daysAgo(days - 1), dailySince = daysAgo(dailyDays - 1);
@@ -737,6 +767,7 @@ export function visitBreakdown(db, { days = 30, dailyDays = 14, todayStr = today
   return {
     days, visitors: Number(visitors), signups, subscribers, inPerson, campaigns: campaigns.slice(0, 25),
     sources: sources.map(r => ({ source: r.source, visitors: Number(r.visitors) })),
+    unknown: unknownBreakdown(db, since),
     pages: pages.map(r => ({ page: r.page, views: Number(r.views) })),
     daily
   };
