@@ -183,7 +183,9 @@
     "kick-to-a-hanger",
     "major-pool-events-calendar",
     "kiss-shot",
-    "pool-terms-glossary"
+    "pool-terms-glossary",
+    "perfect-lag",
+    "chip-tournaments"
   ],
   "log": [
     {
@@ -464,6 +466,13 @@
       "picks": [
         "kiss-shot",
         "pool-terms-glossary"
+      ]
+    },
+    {
+      "date": "2026-12-31",
+      "picks": [
+        "perfect-lag",
+        "chip-tournaments"
       ]
     }
   ]
