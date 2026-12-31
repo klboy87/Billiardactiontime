@@ -68,8 +68,7 @@ function readNext(slug) {
 }
 const relatedHtml = slug => {
   const r = RELATED[slug] || readNext(slug);
-  return `<section class="sec" style="margin:16px 0"><h2>Keep reading</h2>${r.length ? `<ul class="seo-list">${r.map(([h, t]) => `<li><a href="${esc(h)}">${esc(t)}</a></li>`).join('')}</ul>` : ''}
-    <p class="card" style="margin:12px 0 0;padding:10px 14px">🎯 <b>Before you go:</b> try <a href="/play/aim-trainer">today's 5-shot aim challenge</a>. Same shots for everyone; keep your daily streak going.</p></section>`;
+  return `<section class="sec" style="margin:16px 0"><h2>Keep reading</h2>${r.length ? `<ul class="seo-list">${r.map(([h, t]) => `<li><a href="${esc(h)}">${esc(t)}</a></li>`).join('')}</ul>` : ''}</section>`;
 };
 const topNoteHtml = slug => { const t = TOP_NOTE[slug]; return t ? `<p class="card" style="margin:0 0 14px;padding:10px 14px;border:2px solid #c9a227;font-weight:700"><a href="${esc(t[0])}">${esc(t[1])}</a></p>` : ''; };
 

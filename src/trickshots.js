@@ -152,9 +152,9 @@ export const SHOTS = [
       paths: [[kickCue, [kickX, 0.02], [hanger[0] - 0.14, hanger[1] - 0.12]], { pts: [hanger, [7.9, 3.9]], color: Y }] }, 'The 8 blocks the direct path. Kick off the top rail at the mirror spot and the cue ball runs into the hanging 3.'),
     setup: ['Put an object ball in the jaws of a corner pocket (a "hanger") and a blocking ball between it and the cue ball.', 'Put the cue ball on the far side of the table, so a one-rail kick off the long rail is the way to reach the hanger.'],
     how: ['Picture the table mirrored on the other side of the rail you will kick off. Aim the cue ball at the hanger\'s position on that mirror table.', 'Hit center ball at medium-soft speed. You only need to touch the hanger, so a big target makes this one easy.'],
-    why: 'The cue ball leaves a cushion at about the same angle it arrived, so aiming at the mirrored ball sends it to the real one. It is the same idea as the <a href="/play/bank-trainer">bank trainer</a>, with the cue ball instead of the object ball.',
+    why: 'The cue ball leaves a cushion at about the same angle it arrived, so aiming at the mirrored ball sends it to the real one. It is the same idea as <a href="/guides/how-to-bank-in-pool">banking a ball</a>, with the cue ball instead of the object ball.',
     mistakes: ['Hitting hard. A firm kick comes off the rail at a shorter angle; medium-soft keeps the angle true.', 'Using side spin. Spin changes the angle off the rail. Learn it with a center hit first.'],
-    game: 'Being snookered is not the end. A good kick to a hanger, or just a legal hit that leaves your opponent safe, wins a lot of games. Practice the angles in the free <a href="/play/kick-trainer">kick shot trainer</a> and read <a href="/guides/how-to-kick-in-pool">how to kick in pool</a>.'
+    game: 'Being snookered is not the end. A good kick to a hanger, or just a legal hit that leaves your opponent safe, wins a lot of games. Read <a href="/guides/how-to-kick-in-pool">how to kick in pool</a>.'
   },
   {
     slug: 'kiss-shot', title: 'The Kiss Shot: Carom One Object Ball Off Another', level: 2, teaches: 'The 90-degree rule for object balls',
@@ -208,15 +208,15 @@ export function trickShotsIndexPage(cfg) {
   const body = `${crumbs('')}
   <div class="pagehead"><h1>Pool Trick Shots You Can Learn</h1><p>${SHOTS.length} trick shots and skill shots with diagrams and step-by-step setup, from easy table tricks to the jump and the massé. Every one teaches something you can use in a real game.</p></div>
   <p data-learn-total="${SHOTS.length}" class="muted" hidden></p>
-  <p class="glossary-az"><a href="#easy" style="min-width:auto;padding:4px 12px">★ Easy</a><a href="#medium" style="min-width:auto;padding:4px 12px">★★ Medium</a><a href="#hard" style="min-width:auto;padding:4px 12px">★★★ Hard</a><a href="/play/aim-trainer" style="min-width:auto;padding:4px 12px">🎯 Aim trainer game</a></p>
+  <p class="glossary-az"><a href="#easy" style="min-width:auto;padding:4px 12px">★ Easy</a><a href="#medium" style="min-width:auto;padding:4px 12px">★★ Medium</a><a href="#hard" style="min-width:auto;padding:4px 12px">★★★ Hard</a></p>
   ${[[1, 'easy', 'Easy'], [2, 'medium', 'Medium'], [3, 'hard', 'Hard']].map(([lv, id, name]) => `<h2 id="${id}" style="margin:22px 0 10px">${STARS(lv)} ${name}</h2><div class="ts-grid">${SHOTS.map((s, i) => [s, i]).filter(([s]) => s.level === lv).map(([s, i]) => card(s, i)).join('')}</div>`).join('')}
   <article class="card guide" style="margin-top:22px"><h2 style="margin-top:0">Before you try them</h2>
   <ul><li><b>Ask the room.</b> Jump and massé shots can damage cloth. Many rooms don't allow them, and some don't allow jump cues.</li>
   <li><b>Set up carefully.</b> Most trick shots fail because the balls are not quite where they should be. Use the diagram and take your time.</li>
   <li><b>Learn the "why."</b> Each page explains the physics, so the skill carries over to real games.</li></ul>
-  <p>Want to build the basics first? Try the <a href="/guides/pool-practice-drills">7 practice drills</a>, test your eye with the <a href="/play/aim-trainer">aim trainer</a>, or see how well you know the rules with the <a href="/tools/pool-rules-quiz">rules quiz</a>.</p></article>`;
+  <p>Want to build the basics first? Try the <a href="/guides/pool-practice-drills">7 practice drills</a>, learn <a href="/guides/how-to-aim-in-pool">how to aim</a>, or see how well you know the rules with the <a href="/tools/pool-rules-quiz">rules quiz</a>.</p></article>`;
   return layout(cfg, { title: `Pool Trick Shots: ${SHOTS.length} Shots You Can Learn (With Diagrams) | Billiard Action Time`, description: `${SHOTS.length} pool trick shots and skill shots with table diagrams and step-by-step setup: dead combinations, throw shots, the 90-degree carom, power draw, jump and massé shots.`,
-    path: '/trick-shots/', body, scripts: ['/play.js'], jsonld: [{ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Pool trick shots', itemListElement: SHOTS.map((s, i) => ({ '@type': 'ListItem', position: i + 1, url: `${cfg.publicUrl}/trick-shots/${s.slug}`, name: s.title })) }] });
+    path: '/trick-shots/', body, scripts: ['/trick-shots.js'], jsonld: [{ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Pool trick shots', itemListElement: SHOTS.map((s, i) => ({ '@type': 'ListItem', position: i + 1, url: `${cfg.publicUrl}/trick-shots/${s.slug}`, name: s.title })) }] });
 }
 
 export function trickShotPage(cfg, slug) {
@@ -241,10 +241,10 @@ export function trickShotPage(cfg, slug) {
   <section class="sec seo-sec"><h2>Next shot</h2><div class="guide-next">
     <a href="/trick-shots/${prev.slug}"><small>← Previous · ${STARS(prev.level)}</small><b>${esc(prev.title)}</b></a>
     <a href="/trick-shots/${next.slug}"><small>Next → · ${STARS(next.level)}</small><b>${esc(next.title)}</b></a>
-    <a href="/play/aim-trainer"><small>Game</small><b>Test your aim: play the aim trainer</b></a>
+    <a href="/guides/how-to-aim-in-pool"><small>Aiming</small><b>How to aim: ghost ball and contact points</b></a>
     <a href="/guides/pool-practice-drills"><small>Practice</small><b>7 drills that actually make you better</b></a>
   </div><p style="margin-top:12px"><a href="/trick-shots/">All ${SHOTS.length} trick shots →</a> · <a href="/this-weekend/">Find a tournament this weekend →</a></p></section>`;
   const ld = { '@context': 'https://schema.org', '@type': 'HowTo', name: s.title, description: s.desc, url: `${cfg.publicUrl}/trick-shots/${s.slug}`,
     step: [...s.setup, ...s.how].map((t, k) => ({ '@type': 'HowToStep', position: k + 1, text: t.replace(/<[^>]+>/g, '') })) };
-  return layout(cfg, { title: `${s.title} | Pool Trick Shots | Billiard Action Time`, description: s.desc, path: `/trick-shots/${s.slug}`, body, jsonld: [ld], scripts: ['/play.js'], ogImage: `${cfg.publicUrl}/og/trick-shots/${s.slug}.png` });
+  return layout(cfg, { title: `${s.title} | Pool Trick Shots | Billiard Action Time`, description: s.desc, path: `/trick-shots/${s.slug}`, body, jsonld: [ld], scripts: ['/trick-shots.js'], ogImage: `${cfg.publicUrl}/og/trick-shots/${s.slug}.png` });
 }

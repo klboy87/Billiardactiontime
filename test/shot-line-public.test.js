@@ -69,7 +69,7 @@ test('Shot Line is open to everyone at /shot-line/app/ with no admin session', a
 test('footer links Shot Line right before About; invite page and sign-up stay; not announced', async () => {
   const { server, base } = await start();
   try {
-    for (const p of ['/', '/about', '/shot-lab']) {
+    for (const p of ['/', '/about', '/trick-shots/']) {
       const html = await (await fetch(base + p)).text();
       assert.match(html, /<a href="\/shot-line\/app\/">Shot&nbsp;Line<\/a> · <a href="\/about">About<\/a>/, p);
       assert.equal(html.split('/shot-line/app/').length - 1, 1, p + ' should link the app only once');

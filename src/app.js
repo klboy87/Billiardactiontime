@@ -52,8 +52,6 @@ import { activityPayload } from './activity.js';
 import * as TL from './tools.js';
 import * as BR from './brackets.js';
 import * as TS from './trickshots.js';
-import * as PL from './play.js';
-import { shotLabPage, SHOT_LAB_PATH } from './shotlab.js';
 import * as GR from './gear.js';
 import * as SL from './shotline.js';
 import * as TR from './tresults.js';
@@ -1420,7 +1418,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     }
     if (m === 'GET' && (p === '/state' || p === '/state/')) return moved('/tournaments/');
     if (m === 'GET' && p === '/sitemap.xml') return send(req, res, 200, SEO.sitemapXml(db, cfg, (() => {
-      return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/quizzes/', pri: '0.7' }, ...QZ.QUIZZES.map(q => ({ path: `/quizzes/${q.slug}`, pri: '0.6' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: SHOT_LINE_PATH, pri: '0.7' }, { path: '/gear/', pri: '0.7' }, { path: GIFT_GUIDE_PATH, pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), { path: '/play/', pri: '0.6' }, { path: '/play/aim-trainer', pri: '0.8' }, { path: SHOT_LAB_PATH, pri: '0.8' }, { path: '/play/bank-trainer', pri: '0.7' }, { path: '/play/kick-trainer', pri: '0.7' }, { path: '/play/lag-challenge', pri: '0.7' }, { path: '/play/which-game', pri: '0.6' }, { path: '/play/practice-log', pri: '0.6' }, ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: Y.PATH, pri: '0.8' }, { path: '/terms', pri: '0.3' },];
+      return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/quizzes/', pri: '0.7' }, ...QZ.QUIZZES.map(q => ({ path: `/quizzes/${q.slug}`, pri: '0.6' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: SHOT_LINE_PATH, pri: '0.7' }, { path: '/gear/', pri: '0.7' }, { path: GIFT_GUIDE_PATH, pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: Y.PATH, pri: '0.8' }, { path: '/terms', pri: '0.3' },];
     })()), { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
     if (m === 'GET' && p === '/ads.txt' && !fs.existsSync(path.join(PUBLIC_DIR, 'ads.txt'))) {  // public/ads.txt wins when present
       const txt = SEO.adsTxt(cfg);
@@ -1473,14 +1471,12 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       trackVisit(req, 'trick-shot');
       return html(200, out);
     }
-    if ((m === 'GET' || m === 'HEAD') && (p === '/play' || p === '/play/')) { if (p === '/play') return moved('/play/'); SEO.ensureFooter(db); trackVisit(req, 'play'); return html(200, PL.playIndexPage(cfg)); }
-    if ((m === 'GET' || m === 'HEAD') && (p === '/play/practice-log' || p === '/play/practice-log/')) { SEO.ensureFooter(db); trackVisit(req, 'practice-log'); return html(200, PL.practiceLogPage(cfg)); }
-    if ((m === 'GET' || m === 'HEAD') && (p === '/play/which-game' || p === '/play/which-game/')) { SEO.ensureFooter(db); trackVisit(req, 'which-game'); return html(200, PL.whichGamePage(cfg)); }
-    if ((m === 'GET' || m === 'HEAD') && (p === '/play/lag-challenge' || p === '/play/lag-challenge/')) { SEO.ensureFooter(db); trackVisit(req, 'lag-challenge'); return html(200, PL.lagChallengePage(cfg)); }
-    if ((m === 'GET' || m === 'HEAD') && (p === '/play/kick-trainer' || p === '/play/kick-trainer/')) { SEO.ensureFooter(db); trackVisit(req, 'kick-trainer'); return html(200, PL.kickTrainerPage(cfg)); }
-    if ((m === 'GET' || m === 'HEAD') && (p === '/play/bank-trainer' || p === '/play/bank-trainer/')) { SEO.ensureFooter(db); trackVisit(req, 'bank-trainer'); return html(200, PL.bankTrainerPage(cfg)); }
-    if ((m === 'GET' || m === 'HEAD') && (p === '/play/aim-trainer' || p === '/play/aim-trainer/')) { SEO.ensureFooter(db); trackVisit(req, 'aim-trainer'); return html(200, PL.aimTrainerPage(cfg)); }
-    if ((m === 'GET' || m === 'HEAD') && (p === SHOT_LAB_PATH || p === SHOT_LAB_PATH + '/')) { if (p.endsWith('/')) return moved(SHOT_LAB_PATH); SEO.ensureFooter(db); trackVisit(req, 'shot-lab'); return html(200, shotLabPage(cfg)); }
+    // The browser games (/play/... and Shot Lab) were taken down; old links and search results go to the closest guide.
+    if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/(?:play(?:\/([a-z-]*))?\/?|shot-lab\/?)$/))) {
+      const GONE = { 'aim-trainer': '/guides/how-to-aim-in-pool', 'bank-trainer': '/guides/how-to-bank-in-pool', 'kick-trainer': '/guides/how-to-kick-in-pool',
+        'lag-challenge': '/blog/how-the-lag-works-in-pool-who-breaks-first-rules-tips-beginners', 'which-game': '/guides/pool-games-to-play', 'practice-log': '/guides/pool-practice-drills' };
+      return moved(p.startsWith('/shot-lab') ? '/guides/how-to-aim-in-pool' : (GONE[x[1]] || '/trick-shots/'));
+    }
     if ((m === 'GET' || m === 'HEAD') && (p === '/tools/brackets' || p === '/tools/brackets/')) { if (p === '/tools/brackets') return moved('/tools/brackets/'); SEO.ensureFooter(db); trackVisit(req, 'brackets'); return html(200, BR.bracketsIndexPage(cfg)); }
     if ((m === 'GET' || m === 'HEAD') && (x = p.match(/^\/tools\/brackets\/(\d{1,3})\/?$/))) {
       SEO.ensureFooter(db);

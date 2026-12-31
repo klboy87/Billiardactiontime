@@ -293,8 +293,7 @@
       <section class="sec">
         <div class="sec-head"><h2>Learn the Game &amp; Run Better Events</h2><a href="/guides/">All guides →</a></div>
         <div class="guide-next" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
-          <a href="/play/aim-trainer"><small>🎯 Daily challenge</small><b>Today's 5-shot aim challenge: same shots for everyone. Can you go 5 for 5?</b></a>
-          <a href="/play/"><small>🎮 Games</small><b>Bank trainer, lag challenge and more pool games</b></a>
+          <a href="/quizzes/"><small>❓ Quizzes</small><b>Pool trivia: how well do you know the game and its legends?</b></a>
           <a href="/trick-shots/"><small>✨ Trick shots</small><b>15 trick shots with diagrams to try at the table</b></a>
           <a href="/gear/"><small>🛒 Pool gear</small><b>What to buy: cue, case, chalk and more</b></a>
           ${(() => { const md = new Date().getMonth() * 100 + new Date().getDate(); return md >= 915 && md <= 1124 ? '<a href="/gear/gifts-for-pool-players"><small>🎁 Holiday gifts</small><b>15 gift ideas for the pool player in your life</b></a>' : ''; })()}

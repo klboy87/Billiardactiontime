@@ -253,9 +253,9 @@ export const MORE_GUIDES = [
 </ol>
 <h2>Aim and speed</h2>
 <ol start="5">
-<li><b>Aim at the ghost ball, not the object ball.</b> Find where the cue ball has to be at contact. Train it with the <a href="/play/aim-trainer">aim trainer</a> and read <a href="/guides/how-to-aim-in-pool">how to aim</a>.</li>
+<li><b>Aim at the ghost ball, not the object ball.</b> Find where the cue ball has to be at contact. Read <a href="/guides/how-to-aim-in-pool">how to aim</a>.</li>
 <li><b>Use the least spin you can.</b> Center ball and the right speed get you most places. Spin adds errors. See <a href="/guides/english-in-pool">English explained</a>.</li>
-<li><b>Most misses are speed misses.</b> Hitting too hard makes balls rattle and sends the cue ball far from where you want it. Practice your lag with the <a href="/play/lag-challenge">lag challenge</a>.</li>
+<li><b>Most misses are speed misses.</b> Hitting too hard makes balls rattle and sends the cue ball far from where you want it. Learn <a href="/blog/how-the-lag-works-in-pool-who-breaks-first-rules-tips-beginners">how the lag works</a>.</li>
 </ol>
 <h2>Thinking</h2>
 <ol start="8">
@@ -267,7 +267,7 @@ export const MORE_GUIDES = [
 </ol>
 <h2>Practice and the mental game</h2>
 <ol start="13">
-<li><b>Practice with a purpose.</b> Twenty minutes of a drill with a score beats an hour of hitting balls. Try the <a href="/guides/pool-practice-drills">7 drills</a> and track them in the <a href="/play/practice-log">practice log</a>.</li>
+<li><b>Practice with a purpose.</b> Twenty minutes of a drill with a score beats an hour of hitting balls. Try the <a href="/guides/pool-practice-drills">7 drills</a> and write your scores down.</li>
 <li><b>Use the same pre-shot routine every time</b>, so it holds up under pressure. See <a href="/guides/pool-tournament-nerves">beating tournament nerves</a>.</li>
 <li><b>Play better players, and play tournaments.</b> You learn more losing to someone better than beating someone worse. <a href="/this-weekend/">Find a tournament this weekend</a>.</li>
 </ol>`
@@ -408,7 +408,7 @@ export const MORE_GUIDES = [
 <ul>
 <li>Play the ghost: break and try to run out with ball in hand after the break. Keep score. See the <a href="/guides/pool-practice-drills">practice drills</a>.</li>
 <li>Throw three balls out and run them in order, then add a ball at a time.</li>
-<li>Train your aim with the <a href="/play/aim-trainer">aim trainer</a> and your speed with the <a href="/play/lag-challenge">lag challenge</a>.</li>
+<li>Work on your aim with <a href="/guides/how-to-aim-in-pool">how to aim in pool</a> and your speed with the <a href="/guides/pool-practice-drills">practice drills</a>.</li>
 </ul>
 <p>Brush up on the <a href="/guides/9-ball-rules">9-Ball rules</a> and set fair races with the <a href="/tools/fargo-race-calculator">Fargo race calculator</a>.</p>`
   },
@@ -554,7 +554,7 @@ ${table({ balls: rack([[1], [2, 3], [4, 10, 5], [6, 7, 8, 9]]) }, '10-Ball: the 
 <li><b>Easy cuts</b> (10 minutes): move the cue ball off to the side for gentle cut shots.</li>
 <li><b>Play a rack</b>: 8-Ball against a friend or the "ghost."</li>
 </ol>
-<p>Practice your eye between sessions with the <a href="/play/aim-trainer">aim trainer game</a>, learn the <a href="/guides/pool-terms-glossary">pool terms</a>, and when you are ready, read <a href="/guides/first-pool-tournament">what to expect at your first tournament</a>.</p>`
+<p>Learn <a href="/guides/how-to-aim-in-pool">how to aim</a>, learn the <a href="/guides/pool-terms-glossary">pool terms</a>, and when you are ready, read <a href="/guides/first-pool-tournament">what to expect at your first tournament</a>.</p>`
   },
   {
     slug: 'cutthroat-pool-rules', title: 'Cutthroat Pool Rules: The Best Game for Three Players',
@@ -615,7 +615,7 @@ ${table({ balls: rack([[1], [2, 3], [4, 10, 5], [6, 7, 8, 9]]) }, '10-Ball: the 
     slug: 'how-to-aim-in-pool', title: 'How to Aim in Pool: Ghost Ball, Contact Points and Cut Angles',
     desc: 'Learn to aim pool shots: the ghost ball method, fractional aiming (full, 3/4, 1/2, 1/4 ball), why thin cuts are hard, and how to fix missing thick or thin.',
     body: `
-<p>Aiming is the first thing every player struggles with, and there is no magic trick. But there is a simple picture that makes every cut shot make sense, and a few reference angles that make it faster. Learn these, then train your eye with our <a href="/play/aim-trainer">aim trainer game</a>.</p>
+<p>Aiming is the first thing every player struggles with, and there is no magic trick. But there is a simple picture that makes every cut shot make sense, and a few reference angles that make it faster. Learn these, then take them to the table with the <a href="/guides/pool-practice-drills">practice drills</a>.</p>
 <h2>The ghost ball</h2>
 <p>Draw an imaginary line from the center of the pocket through the center of the object ball and out the other side. The spot on that line, one ball-width behind the object ball, is where the <b>center of the cue ball</b> needs to be at the moment of contact. Players call the imaginary ball sitting there the ghost ball.</p>
 ${table({ balls: [{ x: 6.2, y: 1.3, n: 1 }, { x: 5.96, y: 1.48, n: 'g' }, { x: 3.2, y: 2.6, n: 0 }], paths: [[[3.2, 2.6], [5.85, 1.52]], { pts: [[6.2, 1.3], [7.86, 0.12]], color: '#ffd54a' }] }, 'Aim the cue ball at the ghost ball (dashed circle), not at the object ball.')}
@@ -633,7 +633,7 @@ ${table({ balls: [{ x: 6.2, y: 1.3, n: 1 }, { x: 5.96, y: 1.48, n: 'g' }, { x: 3
 </tbody></table></div>
 <p>The half-ball hit is the most useful one to memorize: aim the center of the cue ball at the edge of the object ball and the object ball leaves at 30 degrees. Shots between the references are "a bit fuller than half ball" and so on.</p>
 <h2>Why thin cuts are so hard</h2>
-<p>On a straight-in shot, a small aiming error barely changes where the object ball goes. On a thin cut, the same error is multiplied several times. That is why good players avoid leaving themselves thin cuts, and why the <a href="/play/aim-trainer">aim trainer</a> gets harder as the angle grows.</p>
+<p>On a straight-in shot, a small aiming error barely changes where the object ball goes. On a thin cut, the same error is multiplied several times. That is why good players avoid leaving themselves thin cuts.</p>
 <h2>Fixing "thick" and "thin" misses</h2>
 <ul>
 <li><b>Missing thick</b> means you hit the object ball too full, so it didn't cut enough. Aim farther outside the object ball.</li>
@@ -648,7 +648,7 @@ ${table({ balls: [{ x: 6.2, y: 1.3, n: 1 }, { x: 5.96, y: 1.48, n: 'g' }, { x: 3
 <li>Walk into the shot along the aiming line and get down on it.</li>
 <li>Take a couple of smooth practice strokes, pause, and stroke through.</li>
 </ol>
-<p>Practice it: <a href="/play/aim-trainer">play the aim trainer</a>, then take the <a href="/guides/pool-practice-drills">practice drills</a> to the table.</p>`
+<p>Practice it: take the <a href="/guides/pool-practice-drills">practice drills</a> to the table.</p>`
   },
   {
     slug: 'english-in-pool', title: 'English in Pool Explained: Follow, Draw, Stun and Side Spin',
@@ -712,7 +712,7 @@ ${table({ balls: [{ x: 6.2, y: 1.3, n: 1 }, { x: 5.96, y: 1.48, n: 'g' }, { x: 3
 <li><b>Roll up in 8-Ball.</b> Push the cue ball gently behind one of your balls so it blocks your opponent's shot, while a ball still reaches a rail.</li>
 </ol>
 <h2>Kicking out of safeties</h2>
-<p>Once you start playing safeties, your opponent will too. Learn one-rail kicks using the diamonds: they are the best answer to a good safety. Read <a href="/guides/how-to-kick-in-pool">how to kick in pool</a>, then try the <a href="/guides/pool-practice-drills">kick drill</a> and the <a href="/play/kick-trainer">kick shot trainer</a>.</p>
+<p>Once you start playing safeties, your opponent will too. Learn one-rail kicks using the diamonds: they are the best answer to a good safety. Read <a href="/guides/how-to-kick-in-pool">how to kick in pool</a>, then try the <a href="/guides/pool-practice-drills">kick drill</a>.</p>
 <p>Next: learn to plan your runs with <a href="/guides/8-ball-patterns">8-Ball pattern play</a>, or try a <a href="/guides/one-pocket">game of One Pocket</a>, where almost every shot is part offense, part safety.</p>`
   },
   {
@@ -887,7 +887,7 @@ ${table({ balls: Array.from({ length: 9 }, (_, i) => ({ x: 4 + 0.95 * Math.cos(i
 <h2>5. The kick drill</h2>
 <p>Place an object ball near a corner pocket, frozen on the rail. Put the cue ball where you cannot hit the ball directly (behind another ball or across the table). Kick at it off one rail. Count how many out of ten you hit, and how many you make.</p>
 ${table({ balls: [{ x: 7.4, y: 0.16, n: 9 }, { x: 2, y: 1, n: 0 }, { x: 4.6, y: 0.62, n: 8 }], paths: [[[2, 1], [4.75, 3.97], [7.3, 0.35]]] }, 'Kick drill: one rail into a ball near the corner. Use the diamonds to find your aim point.')}
-<p>Kicks decide a lot of tournament matches, and most players never practice them. Use the diamonds: shooting from a diamond to a diamond on the opposite rail gives you a starting point you can adjust. Warm up your eye first with the free <a href="/play/kick-trainer">kick shot trainer</a>.</p>
+<p>Kicks decide a lot of tournament matches, and most players never practice them. Use the diamonds: shooting from a diamond to a diamond on the opposite rail gives you a starting point you can adjust.</p>
 <h2>6. Long straight-in shots</h2>
 <p>Put an object ball one diamond off the foot rail in line with a corner pocket, and the cue ball on the opposite end, so the shot is the full length of the table. Shoot ten. Then try it with a stop and with draw.</p>
 <p><b>Score:</b> out of ten. If you make fewer than six, your stroke is going off line. Slow down, keep your head still, and finish the stroke.</p>
@@ -901,7 +901,7 @@ ${table({ balls: [{ x: 7.4, y: 0.16, n: 9 }, { x: 2, y: 1, n: 0 }, { x: 4.6, y: 
 <li><b>10 minutes:</b> kick drill.</li>
 <li><b>15 minutes:</b> play the ghost.</li>
 </ul>
-<p class="tip"><b>Track your progress:</b> log your scores after every session in the free <a href="/play/practice-log">practice log</a> and watch your personal bests climb.</p>
+<p class="tip"><b>Track your progress:</b> write down your scores after every session and watch your personal bests climb.</p>
 <p>Then test it where it counts: <a href="/this-weekend/">find a tournament this weekend</a>, or use the <a href="/tools/fargo-race-calculator">Fargo race calculator</a> to set a fair race with a practice partner.</p>`
   },
   {
@@ -1061,7 +1061,7 @@ ${table({ balls: [{ x: 6, y: 1.2, n: 5 }, { x: 3.4, y: 2.4, n: 0 }], paths: [[[3
 <li><b>Longer distance.</b> Move the cue ball back one diamond at a time. Find the distance where your draw stops working, and practice right there.</li>
 <li><b>Stop shot.</b> Before you can draw well, you should be able to stop the cue ball dead. Try the <a href="/guides/pool-practice-drills#1-the-stop-shot-ladder">stop-shot ladder</a>.</li>
 </ol>
-<p>Log your scores in the <a href="/play/practice-log">practice log</a> and watch them climb. For side spin, read <a href="/guides/english-in-pool">English in pool</a>. For aiming the shot itself, read <a href="/guides/how-to-aim-in-pool">how to aim in pool</a>, or warm up with the <a href="/play/aim-trainer">aim trainer</a>.</p>
+<p>Write your scores down and watch them climb. For side spin, read <a href="/guides/english-in-pool">English in pool</a>. For aiming the shot itself, read <a href="/guides/how-to-aim-in-pool">how to aim in pool</a>.</p>
 <h2>Common mistakes</h2>
 <ul>
 <li><b>Lifting up on the shot.</b> Stay down until the cue ball has hit the object ball.</li>
@@ -1093,9 +1093,8 @@ ${table({ balls: [{ x: 5.6, y: 2.4, n: 7 }, { x: 3.6, y: 2.6, n: 8 }, { x: 1.6, 
 <p>A good kick does more than make contact. Think about where the balls end up. A soft kick that hits the ball and leaves your opponent with no shot is a safety of your own. Learn the ideas in <a href="/guides/safety-play-in-pool">safety play in pool</a>.</p>
 <h2>Practice</h2>
 <ul>
-<li>Play the free <a href="/play/kick-trainer">kick shot trainer</a> to learn the angles by feel. It scores ten kicks a round.</li>
 <li>On a real table, run the <a href="/guides/pool-practice-drills#5-the-kick-drill">kick drill</a>: ten kicks at a ball near the corner, count your hits.</li>
-<li>For the same geometry with the object ball, try the <a href="/play/bank-trainer">bank shot trainer</a> and read the <a href="/guides/bank-pool-rules">bank pool rules</a>.</li>
+<li>For the same geometry with the object ball, read <a href="/guides/how-to-bank-in-pool">how to bank in pool</a> and the <a href="/guides/bank-pool-rules">bank pool rules</a>.</li>
 </ul>
 <p>Most players never practice kicks, so a little work goes a long way. Then test it: <a href="/tonight/">find a tournament tonight</a>.</p>`
   },
@@ -1126,11 +1125,11 @@ ${table({ balls: [{ x: 5.6, y: 2.4, n: 7 }, { x: 3.6, y: 2.6, n: 8 }, { x: 1.6, 
 <h2>Snooker</h2>
 <p>Snooker is played on a 12-foot table with smaller balls and tight, rounded pockets, so long pots are much harder than in pool. Players alternate potting a red (1 point) and a color (2 to 7 points: yellow, green, brown, blue, pink, black). When the reds are gone, the colors go down in order. The maximum break is 147. Snooker rewards long, careful break-building and safety play.</p>
 <h2>Carom billiards</h2>
-<p>Carom tables have no pockets. In three-cushion, the most popular carom game, you score a point when your cue ball hits both other balls and touches at least three cushions before hitting the second ball. It is a game of angles and spin, and the best players see paths around the table that look impossible. If you've played the <a href="/play/kick-trainer">kick shot trainer</a>, you've had a taste of it.</p>
+<p>Carom tables have no pockets. In three-cushion, the most popular carom game, you score a point when your cue ball hits both other balls and touches at least three cushions before hitting the second ball. It is a game of angles and spin, and the best players see paths around the table that look impossible.</p>
 <h2>English billiards</h2>
 <p>English billiards uses a snooker-size table and three balls. You score by potting balls, going in-off (the cue ball dropping into a pocket after hitting a ball) and making cannons (caroms). It is older than snooker and still played in the UK and India.</p>
 <h2>Which one should you play?</h2>
-<p>If you're in the US, start with pool: tables are everywhere, the games are quick, and there are weekly tournaments in almost every town. Learn the basics in <a href="/guides/pool-basics-for-beginners">pool for beginners</a>, take the <a href="/play/which-game">which pool game is yours?</a> quiz, and then <a href="/guides/first-pool-tournament">play your first tournament</a>. The skills carry over: a good stroke and cue ball control help in every cue sport.</p>
+<p>If you're in the US, start with pool: tables are everywhere, the games are quick, and there are weekly tournaments in almost every town. Learn the basics in <a href="/guides/pool-basics-for-beginners">pool for beginners</a>, read about the <a href="/guides/pool-games-to-play">pool games you can play</a>, and then <a href="/guides/first-pool-tournament">play your first tournament</a>. The skills carry over: a good stroke and cue ball control help in every cue sport.</p>
 <p>Ready to play? <a href="/tonight/">See pool tournaments tonight</a> or <a href="/pool-halls/">find a pool hall near you</a>.</p>`
   },
   {
@@ -1242,7 +1241,7 @@ ${table({ balls: [{ x: 4, y: 2.6, n: 6 }, { x: 3.52, y: 3.36, n: 0 }], paths: [[
 <li>Move the ball one diamond at a time and repeat. Notice where you miss long or short.</li>
 <li>Try the same shot soft, medium and firm, and see how the angle changes.</li>
 </ol>
-<p>Train your eye for free with the <a href="/play/bank-trainer">bank shot trainer</a>, then try the <a href="/trick-shots/cross-corner-bank">cross-corner bank</a> trick shot. For banks with the cue ball, read <a href="/guides/how-to-kick-in-pool">how to kick in pool</a>. Love banks? There is a whole game of them: <a href="/guides/bank-pool-rules">bank pool</a>.</p>`
+<p>Try the <a href="/trick-shots/cross-corner-bank">cross-corner bank</a> trick shot. For banks with the cue ball, read <a href="/guides/how-to-kick-in-pool">how to kick in pool</a>. Love banks? There is a whole game of them: <a href="/guides/bank-pool-rules">bank pool</a>.</p>`
   },
   {
     slug: 'pool-ball-colors-and-numbers', title: 'Pool Ball Colors and Numbers: Solids, Stripes and the 8',
@@ -1302,8 +1301,8 @@ ${table({ balls: [1, 2, 3, 4, 5, 6, 7, 8].map((n, i) => ({ x: 0.6 + i * 0.95, y:
 <li><b>Scotch Doubles.</b> Two-player teams take turns shooting: partner A, then partner B, every shot. Perfect for couples and mixed teams. <a href="/guides/scotch-doubles">How it works</a>.</li>
 </ul>
 <h2>Playing alone</h2>
-<p><b>Play the ghost:</b> break, take ball in hand, and try to run the rack. If you miss, the "ghost" wins that rack. Race to 5 and track your score over time. It is in our <a href="/guides/pool-practice-drills">practice drills</a>, and you can log your results in the free <a href="/play/practice-log">practice log</a>. Between sessions, play our <a href="/play/">free pool games</a> online.</p>
-<p>Not sure which game fits you? Take the <a href="/play/which-game">which pool game is yours?</a> quiz. Then find a tournament for it: <a href="/tonight/">tonight</a> or <a href="/this-weekend/">this weekend</a>.</p>`
+<p><b>Play the ghost:</b> break, take ball in hand, and try to run the rack. If you miss, the "ghost" wins that rack. Race to 5 and track your score over time. It is in our <a href="/guides/pool-practice-drills">practice drills</a>. Write your results down so you can see the gains.</p>
+<p>Found your game? Find a tournament for it: <a href="/tonight/">tonight</a> or <a href="/this-weekend/">this weekend</a>.</p>`
   },
   {
     slug: 'best-pool-movies', title: 'The Best Pool Movies of All Time: From The Hustler to Poolhall Junkies',
@@ -1329,7 +1328,7 @@ ${table({ balls: [1, 2, 3, 4, 5, 6, 7, 8].map((n, i) => ({ x: 0.6 + i * 0.95, y:
 <li><b>Right:</b> the road-player culture, staking, and how much of a money game is about nerve. Read <a href="/guides/money-game-spots">money games and spots</a> to learn how real games are matched.</li>
 <li><b>Wrong:</b> nobody makes every shot, and real hustles are slower and quieter than Hollywood's. Real tournaments are friendlier, too: here's <a href="/guides/first-pool-tournament">what to expect at your first one</a>.</li>
 </ul>
-<p>Inspired? Learn a <a href="/trick-shots/">trick shot</a>, play the <a href="/play/">free pool games</a>, or <a href="/tonight/">find a tournament tonight</a>.</p>`
+<p>Inspired? Learn a <a href="/trick-shots/">trick shot</a>, read the <a href="/guides/">pool guides</a>, or <a href="/tonight/">find a tournament tonight</a>.</p>`
   },
   {
     slug: 'how-to-clean-a-pool-table', title: 'How to Clean a Pool Table: Cloth, Rails, Pockets and Balls',
@@ -1529,7 +1528,7 @@ ${table({ balls: [1, 2, 3, 4, 5, 6, 7, 8].map((n, i) => ({ x: 0.6 + i * 0.95, y:
     slug: '30-day-pool-training-plan', title: 'A 30-Day Pool Training Plan: Get Noticeably Better in a Month',
     desc: 'A simple 30-day pool practice plan: four weeks of drills for stroke, aim, cue ball control and pressure, about 45 minutes a session, three or four times a week.',
     body: `
-<p>Most players "practice" by hitting balls around. That feels good but builds very little. This plan gives every session a job. Four weeks, three or four sessions a week, about 45 minutes each. Track your scores in the free <a href="/play/practice-log">practice log</a> so you can see the gains.</p>
+<p>Most players "practice" by hitting balls around. That feels good but builds very little. This plan gives every session a job. Four weeks, three or four sessions a week, about 45 minutes each. Write your scores down so you can see the gains.</p>
 <h2>Before you start</h2>
 <ul>
 <li><b>Get the basics right:</b> a straight cue, a good tip and decent chalk. A warped house cue fights every drill. If you need one, see ${amz('pool cue 58 inch 19 oz', 'playing cues on Amazon')} and our <a href="/guides/how-to-choose-a-pool-cue">cue buying guide</a>.</li>
@@ -1548,7 +1547,7 @@ ${table({ balls: [1, 2, 3, 4, 5, 6, 7, 8].map((n, i) => ({ x: 0.6 + i * 0.95, y:
 <ul>
 <li><b>The cut-shot ladder:</b> object ball near a corner pocket, cue ball at 15, 30, 45 and 60 degree angles. Five shots each. Write down the angle you miss most.</li>
 <li><b>Long straight-ins:</b> full table length, ten shots.</li>
-<li>Warm up your eye between sessions with the <a href="/play/aim-trainer">aim trainer</a>.</li>
+<li>Between sessions, reread <a href="/guides/how-to-aim-in-pool">how to aim in pool</a>.</li>
 </ul>
 <h2>Week 3: cue ball control</h2>
 <ul>
@@ -1647,10 +1646,10 @@ ${table({ balls: [{ x: 6.2, y: 1.2, n: 1 }, { x: 3.8, y: 2.3, n: 2 }, { x: 4.6, 
 <p>Start with the <a href="/guides/pool-practice-drills">7 practice drills</a>, then the <a href="/guides/30-day-pool-training-plan">30-day training plan</a>. A thin ${amz('pool rack template', 'rack template')} makes break practice faster, and a ${amz('training cue ball dots', 'training cue ball')} turns every shot into feedback on your spin.</p>
 <h2>Stay motivated</h2>
 <ul>
-<li><b>Write scores down.</b> Use the free <a href="/play/practice-log">practice log</a>; seeing a trend line go up is the best motivation there is.</li>
+<li><b>Write scores down.</b> Seeing your scores go up is the best motivation there is.</li>
 <li><b>Set a session goal,</b> like "make 7 of 10 long cuts," and stop when you hit it.</li>
 <li><b>Practice where you can get table time cheaply:</b> many halls have day rates. Find one on the <a href="/pool-halls/">pool halls directory</a>.</li>
-<li><b>No table?</b> Keep your eye sharp with the <a href="/play/">free pool games</a> and read about the game: a good ${amz('pool billiards instruction book', 'pool instruction book')} pays off fast.</li>
+<li><b>No table?</b> Read about the game: a good ${amz('pool billiards instruction book', 'pool instruction book')} pays off fast.</li>
 </ul>
 <p>When the practice starts paying off, test it: <a href="/tonight/">find a tournament tonight</a>.</p>`
   },
@@ -1724,7 +1723,7 @@ ${table({ balls: [{ x: 6.2, y: 1.2, n: 1 }, { x: 3.8, y: 2.3, n: 2 }, { x: 4.6, 
 <li><b>Expensive gadgets that "aim for you."</b> They don't build the skill you need without them.</li>
 <li><b>A new cue to fix your stroke.</b> A cue won't fix a stroke; drills will.</li>
 </ul>
-<p>Put your training aids to work with the <a href="/guides/30-day-pool-training-plan">30-day plan</a> and the <a href="/guides/pool-practice-drills">practice drills</a>, and track your scores in the <a href="/play/practice-log">practice log</a>. See everything we recommend in the <a href="/gear/">pool gear guide</a>.</p>`
+<p>Put your training aids to work with the <a href="/guides/30-day-pool-training-plan">30-day plan</a> and the <a href="/guides/pool-practice-drills">practice drills</a>, and write your scores down. See everything we recommend in the <a href="/gear/">pool gear guide</a>.</p>`
   },
   {
     slug: 'bar-table-pool-tips', title: 'Bar Table Pool Tips: How to Win on a 7-Foot Coin-Op Table',
@@ -1786,7 +1785,7 @@ ${table({ balls: [{ x: 6.2, y: 1.2, n: 1 }, { x: 3.8, y: 2.3, n: 2 }, { x: 4.6, 
 <li>Let them miss. Discovering why is part of learning.</li>
 <li>Don't play them at full strength. Give spots, or play with your opposite hand.</li>
 </ul>
-<p>Next steps for your new player: <a href="/guides/pool-basics-for-beginners">pool for beginners</a>, the <a href="/play/">free pool games</a> online, and their first <a href="/guides/first-pool-tournament">pool tournament</a>.</p>`
+<p>Next steps for your new player: <a href="/guides/pool-basics-for-beginners">pool for beginners</a>, the <a href="/trick-shots/">trick shots</a>, and their first <a href="/guides/first-pool-tournament">pool tournament</a>.</p>`
   },
   {
     slug: 'dominant-eye-in-pool', title: 'Your Dominant Eye in Pool: How It Affects Aim and Where to Put Your Head',
@@ -1813,7 +1812,7 @@ ${table({ balls: [{ x: 6.2, y: 1.2, n: 1 }, { x: 3.8, y: 2.3, n: 2 }, { x: 4.6, 
 <h2>Glasses and contacts</h2>
 <p>Regular glasses can blur the shot when you look over the frames in a low stance. Some players use contacts for pool, or ${amz('billiard shooting glasses', 'pool glasses')} with lenses set high so you look through the lens when you're down on the shot. Talk to your eye doctor about what fits your eyes.</p>
 <h2>Next</h2>
-<p>Once your eyes are lined up, sharpen your aim with <a href="/guides/how-to-aim-in-pool">how to aim in pool</a> and the <a href="/play/aim-trainer">aim trainer</a>.</p>`
+<p>Once your eyes are lined up, sharpen your aim with <a href="/guides/how-to-aim-in-pool">how to aim in pool</a>.</p>`
   },
   {
     slug: 'pool-stance-posture-stretches', title: 'Pool Posture and Stretches: Stay Loose Through a Long Tournament Day',
@@ -2293,7 +2292,7 @@ ${table({ balls: [{ x: 6.2, y: 1.2, n: 1 }, { x: 3.8, y: 2.3, n: 2 }, { x: 4.6, 
 <p>A thin cut is any shot where the cue ball only grazes the object ball and sends it off at a sharp angle. They're scary because there's so little ball to hit, but with the right aim and stroke they become routine.</p>
 <h2>Aim with the ghost ball</h2>
 <p>Picture a "ghost" cue ball touching the object ball at the exact spot that sends it into the pocket: the point on the object ball farthest from the pocket. Now shoot your cue ball to where the ghost ball sits. On a thin cut, the ghost ball is almost beside the object ball, so you're aiming at empty cloth, not at the ball. That feels wrong at first, and it's the most common reason players hit thin cuts too full.</p>
-<p>More aiming methods in <a href="/guides/how-to-aim-in-pool">how to aim in pool</a>, and you can test yourself on the <a href="/play/aim-trainer">aim trainer</a>.</p>
+<p>More aiming methods in <a href="/guides/how-to-aim-in-pool">how to aim in pool</a>.</p>
 <h2>Throw: why slow cuts go thick</h2>
 <p>When the balls touch, friction drags the object ball a little in the direction the cue ball is moving. On slow, thin cuts, this <b>throw</b> makes the ball go in a bit thicker than the geometry says, so cut it a touch thinner than you think. On firm shots there's less throw.</p>
 <h2>Outside English helps</h2>
