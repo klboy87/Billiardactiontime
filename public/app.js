@@ -1276,9 +1276,9 @@
     let pv;
     try { pv = await api('/api/admin/pageviews'); } catch { pv = { daily: 0, weekly: 0, monthly: 0, total: 0 }; }
     const tr = pv.traffic || { visitors: 0, sources: [], pages: [], daily: [] };
-    const barRows = (rows, labelKey, countKey) => {
+    const barRows = (rows, labelKey, countKey, extraKey) => {
       const max = Math.max(1, ...rows.map(r => r[countKey]));
-      return rows.map(r => `<tr><td>${esc(r[labelKey])}</td><td style="width:45%"><div style="background:currentColor;opacity:.35;height:10px;border-radius:5px;width:${Math.max(2, Math.round(r[countKey] / max * 100))}%"></div></td><td style="text-align:right">${r[countKey]}</td></tr>`).join('');
+      return rows.map(r => `<tr><td>${esc(r[labelKey])}</td><td style="width:45%"><div style="background:currentColor;opacity:.35;height:10px;border-radius:5px;width:${Math.max(2, Math.round(r[countKey] / max * 100))}%"></div></td><td style="text-align:right">${r[countKey]}</td>${extraKey ? `<td style="text-align:right">${r[extraKey] ?? ''}</td>` : ''}</tr>`).join('');
     };
     const dayLabel = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
     const sc = pv.sponsorClicks || { sponsors: [], days: 30, visitors: 0 };
@@ -1357,8 +1357,10 @@
         </details>
       </section>` : '';
     const trafficHtml = sponsorHtml + `
-      <h2>Where Visitors Come From <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.days || 30} days · ${tr.visitors} visitors</span></h2>
-      ${tr.sources.length ? `<table class="t"><thead><tr><th>Source</th><th></th><th style="text-align:right">Visitors</th></tr></thead><tbody>${barRows(tr.sources, 'source', 'visitors')}</tbody></table>`
+      <h2>Where Visitors Come From <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.days || 30} days · ${tr.visitors} real people · ${(tr.people || {}).views ?? ''} views</span></h2>
+      ${tr.bots ? (() => { const b = tr.bots; return `<p style="margin:-4px 0 8px;font-size:.9em">🙋 <b>Real people:</b> ${tr.people.visitors} visitors, ${tr.people.views} views (every view counted, including people whose source is hidden; before Dec 31, 2026 a person reopening the same page that day counted as one view).<br>
+        🤖 <b>Bots, counted separately:</b> ${b.cloud.visitors} data-center bots (${b.cloud.views} views) · ${b.nojs.visitors} no-script bots (${b.nojs.views} views) · ${b.named} hits from named bots and crawlers${b.ours ? `, including ${b.ours} from our own site checks` : ''}. See "Bots and checks" below.</p>`; })() : ''}
+      ${tr.sources.length ? `<table class="t"><thead><tr><th>Source (real people)</th><th></th><th style="text-align:right">Visitors</th><th style="text-align:right">Views</th></tr></thead><tbody>${barRows(tr.sources.map(r => ({ ...r, source: r.source === 'Direct / Unknown' ? 'Direct (source hidden: typed, bookmark, text or app link)' : r.source })), 'source', 'visitors', 'views')}</tbody></table>`
         : '<p class="muted">No visits recorded yet. Sources show up here as people visit.</p>'}
       ${(() => {
         const u = tr.unknown; if (!u) return '';
@@ -1390,11 +1392,16 @@
           <p class="muted" style="font-size:.85em">Each visitor counts once a day. Locations come from the visitor's internet connection, so they're close but not exact (phones sometimes show the carrier's home state). Counting real people started ${esc(g.since || 'today')} (earlier numbers mixed in bots, so they were reset). No addresses are stored. <a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a>.</p>`;
       })()}
       <p class="muted" style="font-size:.85em">Tip: add <code>?utm_source=newsletter</code> to links in your newsletter (for example <code>billiardactiontime.com/?utm_source=newsletter</code>) so those visits show as Newsletter instead of Direct.</p>
-      <h2>Most Viewed Pages <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.days || 30} days</span></h2>
-      ${tr.pages.length ? `<table class="t"><thead><tr><th>Page</th><th></th><th style="text-align:right">Views</th></tr></thead><tbody>${barRows(tr.pages, 'label', 'views')}</tbody></table>`
+      ${tr.resultsPage ? (() => { const r = tr.resultsPage, row = (l, x) => `<tr><td><b>${l}</b></td><td style="text-align:right">${x.people}</td><td style="text-align:right">${x.views}</td><td style="text-align:right">${x.emailClicks}</td></tr>`;
+        return `<h2>🏆 Tournament Results Page <span class="muted" style="font-size:.7em;font-weight:400">real people only, bots left out</span></h2>
+          <table class="t"><thead><tr><th></th><th style="text-align:right">People</th><th style="text-align:right">Views</th><th style="text-align:right">Email link clicks</th></tr></thead><tbody>
+          ${row('Today', r.today)}${row('Last 7 days', r.week)}${row('Last 30 days', r.month)}${row('All time', r.all)}</tbody></table>
+          <p class="muted" style="font-size:.85em">People who opened the results page on the site (each person counts once a day; views count every time). Email link clicks are taps on the results links in the daily email. Counting since ${esc(r.since || 'today')}.</p>`; })() : ''}
+      <h2>Most Viewed Pages <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.days || 30} days · real people, bots left out</span></h2>
+      ${tr.pages.length ? `<table class="t"><thead><tr><th>Page</th><th></th><th style="text-align:right">Views</th><th style="text-align:right">People</th></tr></thead><tbody>${barRows(tr.pages, 'label', 'views', 'people')}</tbody></table>`
         : '<p class="muted">No page views recorded yet.</p>'}
-      <h2>Visitors Per Day <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.daily.length} days</span></h2>
-      <table class="t"><tbody>${barRows(tr.daily.slice().reverse().map(d => ({ ...d, label: dayLabel(d.day) })), 'label', 'visitors')}</tbody></table>
+      <h2>Real People Per Day <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.daily.length} days</span></h2>
+      <table class="t"><thead><tr><th>Day</th><th></th><th style="text-align:right">People</th><th style="text-align:right">Views</th></tr></thead><tbody>${barRows(tr.daily.slice().reverse().map(d => ({ ...d, label: dayLabel(d.day) })), 'label', 'visitors', 'views')}</tbody></table>
       ${tr.signups ? `<h2>Email Signups Per Day <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.signups.length} days · ${tr.subscribers} on the list${tr.inPerson ? ` · ${tr.inPerson} more signed up in person (not counted here)` : ''}</span></h2>
       <table class="t"><tbody>${barRows(tr.signups.slice().reverse().map(d => ({ ...d, label: dayLabel(d.day) })), 'label', 'signups')}</tbody></table>` : ''}
       <h2>Campaigns <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.days || 30} days, by utm_campaign</span></h2>

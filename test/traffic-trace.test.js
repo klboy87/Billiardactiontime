@@ -35,3 +35,36 @@ test('Direct / Unknown is split into cloud bots, no-script bots and real people'
   assert.equal(u.realPages[0].name, 'home');
   assert.deepEqual(u.bots[0], { bot: 'Our own site checks', hits: 5 });
 });
+
+test('every view counts; bots are counted apart from real people', async () => {
+  const D = await import('../src/db.js');
+  const db = D.openDb(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'views-')), 't.db'));
+  const day = D.todayIso();
+  D.recordVisitsBulk(db, [[day, 'p1', 'home', 'Direct / Unknown', 2], [day, 'b1', 'home', 'Direct / Unknown', 9], [day, 'b2', 'tournaments', 'Google', 4]]);
+  D.recordVisitsBulk(db, [[day, 'p1', 'home', 'Google', 1], [day, 'p1', 'news', 'Google', 1]]);   // repeat views add up; first source stays
+  const g = db.prepare('INSERT INTO visit_geo (day, visitor, country, org, hosting) VALUES (?,?,?,?,?)');
+  g.run(day, 'p1', 'US', 'Verizon', 0); g.run(day, 'b1', 'US', 'Amazon', 1); g.run(day, 'b2', 'US', 'Comcast', 0);
+  db.prepare('INSERT INTO page_time (day, visitor, page, ms, views, last_at) VALUES (?,?,?,0,1,0)').run(day, 'p1', 'home');
+  D.recordBotHits(db, [[day, 'Our own site checks', 6]]);
+  const t = D.visitBreakdown(db);
+  assert.deepEqual(t.people, { visitors: 1, views: 4 });
+  assert.deepEqual(t.bots.cloud, { visitors: 1, views: 9 });
+  assert.deepEqual(t.bots.nojs, { visitors: 1, views: 4 });
+  assert.equal(t.bots.ours, 6);
+  assert.deepEqual(t.sources, [{ source: 'Direct / Unknown', visitors: 1, views: 4 }]);
+  assert.equal(t.visitors, 1);
+  assert.deepEqual(t.pages.find(p => p.page === 'home'), { page: 'home', views: 3, people: 1 });
+});
+
+test('results page counts real people and views, not bots', async () => {
+  const D = await import('../src/db.js');
+  const db = D.openDb(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'res-')), 't.db'));
+  const day = D.todayIso();
+  D.recordVisitsBulk(db, [[day, 'p1', 'tournament-results', 'Google', 3], [day, 'b1', 'tournament-results', 'Direct / Unknown', 7]]);
+  db.prepare('INSERT INTO visit_geo (day, visitor, country, org, hosting) VALUES (?,?,?,?,?)').run(day, 'b1', 'US', 'Amazon', 1);
+  db.prepare('INSERT INTO visit_geo (day, visitor, country, org, hosting) VALUES (?,?,?,?,?)').run(day, 'p1', 'US', 'Verizon', 0);
+  db.prepare('INSERT INTO page_time (day, visitor, page, ms, views, last_at) VALUES (?,?,?,0,1,0)').run(day, 'p1', 'tournament-results');
+  D.recordSponsorClick(db, { day, visitor: 'p1', sponsor: 'email-results', page: '/r/all' });
+  const r = D.resultsPageStats(db);
+  assert.deepEqual(r.today, { people: 1, views: 3, emailPeople: 1, emailClicks: 1 });
+});

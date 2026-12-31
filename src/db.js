@@ -233,7 +233,8 @@ export function openDb(file) {
   db.exec(RESULTS_SCHEMA);
   db.exec(IMPORTED_RESULTS_SCHEMA);
   // Columns added after launch: add them to databases created before they existed.
-  for (const sql of ['ALTER TABLE visit_geo ADD COLUMN org TEXT', 'ALTER TABLE visit_geo ADD COLUMN hosting INTEGER',   // network owner; 1 = cloud/hosting (bots), 0 = home/phone
+  for (const sql of ['ALTER TABLE visits ADD COLUMN views INTEGER NOT NULL DEFAULT 1',   // every page view, not just once per person per page per day
+    'ALTER TABLE visit_geo ADD COLUMN org TEXT', 'ALTER TABLE visit_geo ADD COLUMN hosting INTEGER',   // network owner; 1 = cloud/hosting (bots), 0 = home/phone
     'ALTER TABLE auctions ADD COLUMN ends_ms INTEGER', 'ALTER TABLE auctions ADD COLUMN starts_ms INTEGER',
     'ALTER TABLE stakes ADD COLUMN prev_status TEXT',
     'ALTER TABLE auctions ADD COLUMN prev_status TEXT',                          // status before it was archived                            // status before it was archived
@@ -603,8 +604,9 @@ export function engagementStats(db, { todayStr = todayIso() } = {}) {
 export function recordVisitsBulk(db, entries) {
   if (!entries.length) return;
   tx(db, () => {
-    const stmt = db.prepare('INSERT OR IGNORE INTO visits (day, visitor, page, source) VALUES (?,?,?,?)');
-    for (const [day, visitor, page, source] of entries) stmt.run(day, visitor, page, source);
+    // The first source of the day stays; repeat views of the same page add to its view count.
+    const stmt = db.prepare('INSERT INTO visits (day, visitor, page, source, views) VALUES (?,?,?,?,?) ON CONFLICT (day, visitor, page) DO UPDATE SET views = views + excluded.views');
+    for (const [day, visitor, page, source, views = 1] of entries) stmt.run(day, visitor, page, source, views);
   });
 }
 export function recordCampaignsBulk(db, entries) {
@@ -737,20 +739,48 @@ export function unknownBreakdown(db, since) {
     bots: db.prepare('SELECT bot, SUM(hits) hits FROM bot_hits WHERE day >= ? GROUP BY bot ORDER BY hits DESC LIMIT 30').all(window0).map(r => ({ bot: r.bot, hits: Number(r.hits) }))
   };
 }
+// Real-people views of the Tournament Results page (bots and data-center networks left out), today / 7 / 30 days / all time,
+// plus clicks on the results links in the daily email.
+export function resultsPageStats(db, todayStr = todayIso()) {
+  const daysAgo = n => { const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  const pt = db.prepare('SELECT MIN(day) d FROM page_time').get().d, gh = db.prepare('SELECT MIN(day) d FROM visit_geo WHERE hosting IS NOT NULL').get().d;
+  const traced = [pt || '9999', gh || '9999'].sort().pop();
+  const q = db.prepare(`SELECT COUNT(DISTINCT v.day || '|' || v.visitor) people, COALESCE(SUM(v.views), 0) views FROM visits v
+    LEFT JOIN visit_geo g ON g.day = v.day AND g.visitor = v.visitor
+    WHERE v.page IN ('tournament-results', 'results') AND v.day >= ?
+      AND (v.day < ? OR (COALESCE(g.hosting, 0) = 0 AND EXISTS (SELECT 1 FROM page_time p WHERE p.day = v.day AND p.visitor = v.visitor)))`);
+  const em = db.prepare(`SELECT COUNT(*) people, COALESCE(SUM(clicks), 0) clicks FROM sponsor_clicks WHERE sponsor = 'email-results' AND day >= ?`);
+  const row = from => { const r = q.get(from, traced), e = em.get(from); return { people: Number(r.people), views: Number(r.views), emailPeople: Number(e.people), emailClicks: Number(e.clicks) }; };
+  const first = db.prepare(`SELECT MIN(day) d FROM visits WHERE page IN ('tournament-results', 'results')`).get().d || null;
+  return { today: row(todayStr), week: row(daysAgo(6)), month: row(daysAgo(29)), all: row('0000'), since: first };
+}
 export function visitBreakdown(db, { days = 30, dailyDays = 14, todayStr = todayIso() } = {}) {
   const daysAgo = n => { const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
   const since = daysAgo(days - 1), dailySince = daysAgo(dailyDays - 1);
   // A visitor's source is the one on their first recorded page that day, so a person who
   // arrives from Google and clicks around five pages counts once for Google, not five times.
-  const firstSource = `SELECT day, visitor, MIN(rowid) r FROM visits WHERE day >= ? GROUP BY day, visitor`;
-  const sources = db.prepare(`SELECT v.source, COUNT(*) visitors FROM visits v JOIN (${firstSource}) f ON v.rowid = f.r
-    GROUP BY v.source ORDER BY visitors DESC LIMIT 25`).all(since);
-  const pages = db.prepare(`SELECT page, COUNT(*) views FROM visits WHERE day >= ? GROUP BY page ORDER BY views DESC LIMIT 25`).all(since);
-  const dailyRows = db.prepare(`SELECT day, COUNT(DISTINCT visitor) visitors FROM visits WHERE day >= ? GROUP BY day`).all(dailySince);
-  const byDay = new Map(dailyRows.map(r => [r.day, Number(r.visitors)]));
+  // Every visitor-day is sorted into: a real person, a data-center bot (cloud network), or a no-script bot
+  // (loaded pages but never ran the page script every real browser runs). Days before that data existed count as people.
+  const pt = db.prepare('SELECT MIN(day) d FROM page_time').get().d, gh = db.prepare('SELECT MIN(day) d FROM visit_geo WHERE hosting IS NOT NULL').get().d;
+  const traced = [pt || '9999', gh || '9999'].sort().pop();
+  db.exec('DROP TABLE IF EXISTS temp.vk');
+  db.prepare(`CREATE TEMP TABLE vk AS SELECT f.day, f.visitor, f.views, v.source,
+      CASE WHEN f.day < ? THEN 'person' WHEN g.hosting = 1 THEN 'cloud'
+        WHEN EXISTS (SELECT 1 FROM page_time p WHERE p.day = f.day AND p.visitor = f.visitor) THEN 'person' ELSE 'nojs' END kind
+    FROM (SELECT day, visitor, MIN(rowid) r, SUM(views) views FROM visits WHERE day >= ? GROUP BY day, visitor) f
+    JOIN visits v ON v.rowid = f.r LEFT JOIN visit_geo g ON g.day = f.day AND g.visitor = f.visitor`).run(traced, since);
+  const sources = db.prepare(`SELECT source, COUNT(*) visitors, SUM(views) views FROM vk WHERE kind = 'person' GROUP BY source ORDER BY visitors DESC LIMIT 25`).all();
+  const kinds = Object.fromEntries(db.prepare(`SELECT kind, COUNT(*) visitors, SUM(views) views FROM vk GROUP BY kind`).all().map(r => [r.kind, { visitors: Number(r.visitors), views: Number(r.views) }]));
+  const pages = db.prepare(`SELECT v.page, SUM(v.views) views, COUNT(*) people FROM visits v JOIN vk ON vk.day = v.day AND vk.visitor = v.visitor AND vk.kind = 'person' WHERE v.day >= ? GROUP BY v.page ORDER BY views DESC LIMIT 25`).all(since);
+  const dailyRows = db.prepare(`SELECT day, COUNT(*) visitors, SUM(views) views FROM vk WHERE kind = 'person' AND day >= ? GROUP BY day`).all(dailySince);
+  const byDay = new Map(dailyRows.map(r => [r.day, r]));
   const daily = [];
-  for (let i = dailyDays - 1; i >= 0; i--) { const d = daysAgo(i); daily.push({ day: d, visitors: byDay.get(d) || 0 }); }
-  const visitors = db.prepare(`SELECT COUNT(*) n FROM (SELECT DISTINCT day, visitor FROM visits WHERE day >= ?)`).get(since).n;
+  for (let i = dailyDays - 1; i >= 0; i--) { const d = daysAgo(i), r = byDay.get(d); daily.push({ day: d, visitors: r ? Number(r.visitors) : 0, views: r ? Number(r.views) : 0 }); }
+  const botViews = db.prepare('SELECT bot, SUM(hits) hits FROM bot_hits WHERE day >= ? GROUP BY bot ORDER BY hits DESC').all(since).map(r => ({ bot: r.bot, hits: Number(r.hits) }));
+  db.exec('DROP TABLE IF EXISTS temp.vk');
+  const zero = { visitors: 0, views: 0 };
+  const people = kinds.person || zero, visitors = people.visitors;
+  const bots = { cloud: kinds.cloud || zero, nojs: kinds.nojs || zero, named: botViews.reduce((a, b) => a + b.hits, 0), ours: (botViews.find(b => b.bot === 'Our own site checks') || { hits: 0 }).hits };
   // New email signups per day (UTC dates, as stored) and the current list size.
   const subRows = db.prepare(`SELECT substr(created_at, 1, 10) day, COUNT(*) n FROM subscribers WHERE created_at >= ? AND campaign IS NOT 'in-person' GROUP BY day`).all(dailySince);
   const subByDay = new Map(subRows.map(r => [r.day, Number(r.n)]));
@@ -766,9 +796,10 @@ export function visitBreakdown(db, { days = 30, dailyDays = 14, todayStr = today
   campaigns.sort((a, b) => b.visitors - a.visitors || b.signups - a.signups || a.campaign.localeCompare(b.campaign));
   return {
     days, visitors: Number(visitors), signups, subscribers, inPerson, campaigns: campaigns.slice(0, 25),
-    sources: sources.map(r => ({ source: r.source, visitors: Number(r.visitors) })),
+    people, bots, traced,
+    sources: sources.map(r => ({ source: r.source, visitors: Number(r.visitors), views: Number(r.views) })),
     unknown: unknownBreakdown(db, since),
-    pages: pages.map(r => ({ page: r.page, views: Number(r.views) })),
+    pages: pages.map(r => ({ page: r.page, views: Number(r.views), people: Number(r.people) })),
     daily
   };
 }

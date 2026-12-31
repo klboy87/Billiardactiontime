@@ -261,8 +261,10 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     const source = classifySource({ ref, utm, ua: req.headers['user-agent'], ownHosts });
     const camp = cleanCampaign(campaign);
     if (camp && pendingCampaigns.size < 50_000) pendingCampaigns.set(day + '|' + visitor + '|' + camp, [day, visitor, camp, source]);
-    if (pendingPages.has(k) || pendingPages.size >= 50_000) return;
-    pendingPages.set(k, [day, visitor, page, source]);
+    const had = pendingPages.get(k);
+    if (had) { had[4]++; return; }   // every view counts
+    if (pendingPages.size >= 50_000) return;
+    pendingPages.set(k, [day, visitor, page, source, 1]);
   }
   // Campaign a visitor arrived with today (not yet flushed, else stored), used to credit email signups.
   function visitorCampaign(req) {
@@ -991,6 +993,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       if (m === 'GET' && p === '/api/admin/pageviews') {
         flushPageviews();
         const traffic = D.visitBreakdown(db);
+        traffic.resultsPage = D.resultsPageStats(db);
         traffic.pages = traffic.pages.map(r => ({ ...r, label: PAGES[r.page] || r.page }));
         if (traffic.unknown) for (const k of ['nojsPages', 'realPages']) traffic.unknown[k] = traffic.unknown[k].map(r => ({ ...r, name: PAGES[r.name] || r.name }));
         return json(req, res, 200, { ...D.pageviewCounts(db), traffic, sponsorClicks: D.sponsorClickStats(db), shotLine: D.shotLineStats(db), engage: D.engagementStats(db), geo: { ...D.visitGeoStats(db), ready: !!geo?.ready?.() } });
