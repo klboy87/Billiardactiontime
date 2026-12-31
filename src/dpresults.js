@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS imported_results (
 );
 CREATE INDEX IF NOT EXISTS idx_imported_results_date ON imported_results(date);
 CREATE INDEX IF NOT EXISTS idx_imported_results_state_date ON imported_results(state, date);
+CREATE TABLE IF NOT EXISTS results_import_marks (key TEXT PRIMARY KEY, at TEXT NOT NULL DEFAULT (datetime('now')));
 `;
 
 const GAMES = { EIGHT_BALL: '8-Ball', NINE_BALL: '9-Ball', TEN_BALL: '10-Ball', ONE_POCKET: 'One Pocket', BANK_POOL: 'Bank Pool',
@@ -50,7 +51,7 @@ const QUERY = `query Results($from: timestamptz!, $to: timestamptz!, $offset: In
     id slug name timezone start_date_time game_type entry_fee added_money
     venue { name city region }
     tournament_players_aggregate { aggregate { count } }
-    tournament_players(where: {place: {_in: ["1", "2", "3"]}}, order_by: {place: asc}) { name place }
+    tournament_players(where: {place: {_in: ["1", "2", "3"]}}, order_by: {place: asc}) { name place team_id team { name is_custom_name players(order_by: {id: asc}) { name } } }
     tournament_payouts(where: {place: {_in: ["1", "2", "3"]}}, order_by: {place: asc}) { place money }
   }
 }`;
@@ -66,17 +67,36 @@ async function fetchPage(from, to, offset, fetchImpl = fetch) {
   return j.data.tournaments;
 }
 
+const NAME_MAX = 300;
+// Doubles, scotch doubles and team events: DigitalPool keeps the partners on the team, so list every player by full name
+// ("Sam Lopez & Miguel Munoz"; a custom team name goes first: "Chew Crew (A, B & C)"). Singles: the player's name.
+const joinNames = list => list.length <= 2 ? list.join(' & ') : list.slice(0, -1).join(', ') + ' & ' + list[list.length - 1];
+export function entrantName(p) {
+  const own = clean(p.name, NAME_MAX), team = p.team;
+  const members = [...new Set((team?.players || []).map(x => clean(x.name, 80)).filter(Boolean))];
+  if (members.length < 2) return own || clean(team?.name, NAME_MAX);
+  const names = joinNames(members);
+  return clean(team.is_custom_name && team.name ? `${team.name} (${names})` : names, NAME_MAX);
+}
+
 // Turn one DigitalPool tournament into a results row, or null when it can't be placed (no US state, no winner).
 export function toRow(t) {
   const state = normalizeState(t.venue?.region);
   const date = localDate(t.start_date_time, t.timezone);
-  const players = (t.tournament_players || []).filter(p => clean(p.name, 80));
+  const players = (t.tournament_players || []).filter(p => clean(p.name, NAME_MAX));
   if (!state || !date || !players.some(p => String(p.place) === '1')) return null;
   const pay = {};
   for (const p of t.tournament_payouts || []) if (!pay[p.place] && money(p.money)) pay[p.place] = money(p.money);
   const places = [];
-  for (const n of ['1', '2', '3']) for (const p of players.filter(x => String(x.place) === n).slice(0, 2))
-    places.push({ place: Number(n), name: clean(p.name, 80), payout: pay[n] || null });
+  for (const n of ['1', '2', '3']) {
+    const seen = new Set();
+    for (const p of players.filter(x => String(x.place) === n)) {   // every team or player tied at this place
+      const name = entrantName(p), key = p.team_id ? 'team' + p.team_id : name.toLowerCase();
+      if (!name || seen.has(key) || seen.size >= 8) continue;
+      seen.add(key);
+      places.push({ place: Number(n), name, payout: pay[n] || null });
+    }
+  }
   return {
     source: 'digitalpool', source_id: String(t.id), name: clean(t.name, 150) || 'Tournament', venue: clean(t.venue?.name, 120) || 'Venue not listed',
     city: clean(t.venue?.city, 80), state, date, game: game(t.game_type), players: t.tournament_players_aggregate?.aggregate?.count || null,
@@ -122,12 +142,15 @@ export function startResultsImport(db, { log = () => {}, backfillFrom = process.
     try {
       const today = day(new Date());
       const oldest = db.prepare(`SELECT MIN(date) d FROM imported_results WHERE source='digitalpool'`).get().d;
-      if (!oldest || oldest > day(backfillFrom, 3)) {          // backfill, newest weeks first
+      const teamsMark = 'team-names-v1';   // one time: re-import everything so past doubles/team results list every player
+      const needTeams = oldest && !db.prepare('SELECT 1 FROM results_import_marks WHERE key = ?').get(teamsMark);
+      if (!oldest || oldest > day(backfillFrom, 3) || needTeams) {          // backfill, newest weeks first
         for (let to = day(today, 1); to > backfillFrom; to = day(to, -7)) {
           const from = day(to, -7) < backfillFrom ? backfillFrom : day(to, -7);
           const r = await importRange(db, from, to);
           log(`results import ${from}..${to}: ${r.saved} saved of ${r.seen}`);
         }
+        db.prepare('INSERT OR IGNORE INTO results_import_marks (key) VALUES (?)').run(teamsMark);
       } else {
         const r = await importRange(db, day(today, -10), day(today, 1));
         log(`results import (last 10 days): ${r.saved} saved of ${r.seen}`);
@@ -174,7 +197,7 @@ export function loadCurated(db, dir) {
       if (!r.id || !r.name || !state || !/^\d{4}-\d{2}-\d{2}$/.test(r.date || '') || !(r.places || []).length) continue;
       rows.push({ source: 'curated', source_id: String(r.id), name: clean(r.name, 150), venue: clean(r.venue, 120) || 'Venue not listed', city: clean(r.city, 80), state, date: r.date,
         game: r.game || null, players: r.players || null, entry: r.entry || null, added: r.added || null,
-        places: JSON.stringify(r.places.map(p => ({ place: Number(p.place), name: clean(p.name, 80), payout: p.payout || null }))), url: r.url || null });
+        places: JSON.stringify(r.places.map(p => ({ place: Number(p.place), name: clean(p.name, NAME_MAX), payout: p.payout || null }))), url: r.url || null });
     }
   }
   db.exec(`DELETE FROM imported_results WHERE source='curated'`);

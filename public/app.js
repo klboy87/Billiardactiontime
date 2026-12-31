@@ -2056,7 +2056,7 @@
         </div>
         <div class="fg"><label class="f" for="trfPlayers">Number of players</label><input name="players" id="trfPlayers" type="number" min="2" max="5000" step="1" inputmode="numeric"></div>
         ${[1, 2, 3].map(n => `<div class="two" style="margin-top:0">
-          <div class="fg"><label class="f" for="trf${n}n">${medal(n)} ${placeLabel(n)} place name${n === 1 ? ' *' : ''}</label><input name="${['first', 'second', 'third'][n - 1]}Name" id="trf${n}n" maxlength="80" ${n === 1 ? 'required' : ''}></div>
+          <div class="fg"><label class="f" for="trf${n}n">${medal(n)} ${placeLabel(n)} place name${n === 1 ? ' *' : ''}</label><input name="${['first', 'second', 'third'][n - 1]}Name" id="trf${n}n" maxlength="300" placeholder="Doubles or teams: list every player" ${n === 1 ? 'required' : ''}></div>
           <div class="fg"><label class="f" for="trf${n}p">${placeLabel(n)} place payout</label><input name="${['first', 'second', 'third'][n - 1]}Pay" id="trf${n}p" maxlength="30" placeholder="e.g. $500"></div>
         </div>`).join('')}
         <div class="fg"><label class="f" for="trfPhoto">Photo of the winner or the payout board (optional)</label><input type="file" id="trfPhoto" accept="image/png,image/jpeg,image/webp">

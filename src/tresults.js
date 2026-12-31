@@ -42,7 +42,7 @@ export function validateResult(b) {
     players = Number(b.players);
     if (!Number.isInteger(players) || players < 2 || players > 5000) return { error: 'Number of players should be a whole number' };
   }
-  const firstName = text(b.firstName, 80); if (!firstName) return { error: "Enter the 1st place winner's name" };
+  const firstName = text(b.firstName, 300); if (!firstName) return { error: "Enter the 1st place winner's name" };
   const submitterName = text(b.submitterName, 80); if (!submitterName) return { error: 'Enter your name' };
   const submitterEmail = text(b.submitterEmail, 200).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(submitterEmail)) return { error: 'Enter a valid email address' };
@@ -54,8 +54,8 @@ export function validateResult(b) {
   }
   return { value: {
     state, venue, city, name, date, game, players,
-    firstName, firstPay: pay(b.firstPay), secondName: text(b.secondName, 80), secondPay: pay(b.secondPay),
-    thirdName: text(b.thirdName, 80), thirdPay: pay(b.thirdPay), photo, submitterName, submitterEmail
+    firstName, firstPay: pay(b.firstPay), secondName: text(b.secondName, 300), secondPay: pay(b.secondPay),
+    thirdName: text(b.thirdName, 300), thirdPay: pay(b.thirdPay), photo, submitterName, submitterEmail
   } };
 }
 
