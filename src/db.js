@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS visits (
 CREATE INDEX IF NOT EXISTS idx_visits_day ON visits(day);
 -- Bots, crawlers, scripts and our own site checks (they are never counted as visitors): hits per name per day.
 CREATE TABLE IF NOT EXISTS results_state_views (day TEXT NOT NULL, visitor TEXT NOT NULL, state TEXT NOT NULL, views INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, visitor, state));
+CREATE TABLE IF NOT EXISTS site_searches (day TEXT NOT NULL, q TEXT NOT NULL, searches INTEGER NOT NULL DEFAULT 0, results INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, q));
 CREATE TABLE IF NOT EXISTS bot_hits (
   day TEXT NOT NULL, bot TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (day, bot)
@@ -742,6 +743,22 @@ export function unknownBreakdown(db, since) {
 }
 // Real-people views of the Tournament Results page (bots and data-center networks left out), today / 7 / 30 days / all time,
 // plus clicks on the results links in the daily email.
+export function recordSiteSearches(db, entries) {   // [[day, q, searches, results], ...]
+  if (!entries.length) return;
+  tx(db, () => {
+    const stmt = db.prepare('INSERT INTO site_searches (day, q, searches, results) VALUES (?,?,?,?) ON CONFLICT (day, q) DO UPDATE SET searches = searches + excluded.searches, results = excluded.results');
+    for (const [day, q, n, results] of entries) stmt.run(day, q, n, results);
+  });
+}
+// What people search for on the site (last 30 days), and the searches that found nothing.
+export function siteSearchStats(db, todayStr = todayIso()) {
+  const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 29); const from = d.toISOString().slice(0, 10);
+  const rows = db.prepare(`SELECT q, SUM(searches) n, MAX(day) last, (SELECT results FROM site_searches s2 WHERE s2.q = s.q ORDER BY day DESC LIMIT 1) results
+    FROM site_searches s WHERE day >= ? GROUP BY q ORDER BY n DESC, last DESC LIMIT 60`).all(from).map(r => ({ q: r.q, searches: Number(r.n), results: Number(r.results), last: r.last }));
+  const total = Number(db.prepare('SELECT COALESCE(SUM(searches), 0) n FROM site_searches WHERE day >= ?').get(from).n);
+  const since = db.prepare('SELECT MIN(day) d FROM site_searches').get().d || null;
+  return { total, top: rows, none: rows.filter(r => !r.results), since };
+}
 export function recordResultsStates(db, entries) {   // [[day, visitor, state, views], ...]
   if (!entries.length) return;
   tx(db, () => {

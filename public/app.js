@@ -210,6 +210,10 @@
   }
   routes['/'] = async () => {
     app.innerHTML = `${Date.now() < Date.UTC(2026, 10, 27, 18) ? '<p class="card mosconi-pick-card" style="margin:12px 0;padding:10px 14px;border:2px solid #1f4fa3;font-weight:700"><a href="/mosconi-cup-2026#pick-the-winner">🏆 Pick the Mosconi Cup winner: Europe or USA? →</a></p>' : ''}
+      <section class="ss-promo" aria-labelledby="ssPromoTitle"><p class="ss-promo-kick"><span class="ss-new">NEW</span> Search the whole website</p>
+        <h2 id="ssPromoTitle">Find anything on Billiard Action Time</h2>
+        <p>Tournaments, pool halls, results and player names, guides, articles and tools, all in one search. It's also in the top right corner of every page.</p>
+        <form class="ss-big" action="/site-search" method="get" role="search"><input type="search" name="q" placeholder="Try: 9-ball Michigan, break tips, a player's name…" aria-label="Search the website" maxlength="100"><button type="submit">Search</button></form></section>
       <section class="sl-home" aria-labelledby="slHomeTitle">
         <a class="sl-home-pic" href="/shot-line" aria-hidden="true" tabindex="-1"><img src="/sponsors/shot-line-straight.jpg" width="780" height="610" alt=""></a>
         <div class="sl-home-txt">
@@ -1400,6 +1404,10 @@
             return `<h3 style="margin:14px 0 6px">States people check results for <span class="muted" style="font-size:.8em;font-weight:400">people per day who picked that state on the results page${r.picksSince ? ' · since ' + esc(r.picksSince) : ' · counting starts now'}</span></h3>${st(r.picks || [], 'State picked', 'name')}
               <h3 style="margin:14px 0 6px">Where results visitors are <span class="muted" style="font-size:.8em;font-weight:400">the state each results-page visitor is in, from their connection</span></h3>${st(r.homes || [], 'Visitor is in', 'home')}
               <p class="muted" style="font-size:.85em">Use these to see where to advertise: states with lots of results visitors are where players already care; states people pick but where few results are posted are where to ask directors for results.</p>`; })()}`; })() : ''}
+      ${tr.siteSearch ? (() => { const x = tr.siteSearch;
+        return `<h2>🔎 What People Search For <span class="muted" style="font-size:.7em;font-weight:400">site search, last 30 days · ${x.total} searches${x.since ? ' · since ' + esc(x.since) : ''}</span></h2>
+          ${x.top.length ? `<table class="t"><thead><tr><th>They searched</th><th style="text-align:right">Times</th><th style="text-align:right">Results found</th><th>Last</th></tr></thead><tbody>${x.top.map(r => `<tr><td><a href="/site-search?q=${encodeURIComponent(r.q)}" target="_blank" rel="noopener">${esc(r.q)}</a></td><td style="text-align:right">${r.searches}</td><td style="text-align:right">${r.results ? r.results : '<b style="color:#c0392b">none</b>'}</td><td class="muted">${esc(r.last)}</td></tr>`).join('')}</tbody></table>
+          <p class="muted" style="font-size:.85em">Searches that found <b>none</b> show what people want that the site doesn't have yet (${x.none.length} so far). Bots and your own searches are left out.</p>` : '<p class="muted">No searches yet. Every search people make with the new "Search the website" box shows up here.</p>'}`; })() : ''}
       <h2>Most Viewed Pages <span class="muted" style="font-size:.7em;font-weight:400">last ${tr.days || 30} days · real people, bots left out</span></h2>
       ${tr.pages.length ? `<table class="t"><thead><tr><th>Page</th><th></th><th style="text-align:right">Views</th><th style="text-align:right">People</th></tr></thead><tbody>${barRows(tr.pages, 'label', 'views', 'people')}</tbody></table>`
         : '<p class="muted">No page views recorded yet.</p>'}

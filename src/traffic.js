@@ -9,11 +9,11 @@ export function isBot(ua) {
 }
 // Our own checks of the site (the assistant testing pages) add "BATSiteCheck" to their browser name, so they are
 // counted on their own instead of as visitors.
-export const SITE_CHECK = /BATSiteCheck/;
+export const SITE_CHECK = /BATSiteCheck|BATSiteIndex/;
 
 // Bots, crawlers and scripts that say what they are: a plain name for the admin's "Bots" table.
 const BOT_NAMES = [
-  [/BATSiteCheck/, 'Our own site checks'],
+  [/BATSiteCheck/, 'Our own site checks'], [/BATSiteIndex/, 'Our site search (reading our own pages)'],
   [/Googlebot|Google-InspectionTool|GoogleOther|Storebot-Google|Google-Extended/i, 'Google (search crawler)'], [/AdsBot-Google|Mediapartners-Google/i, 'Google Ads crawler'],
   [/APIs-Google|FeedFetcher-Google|Google-Read-Aloud|Google Favicon/i, 'Google (other fetchers)'],
   [/bingbot|BingPreview|msnbot|adidxbot/i, 'Bing (search crawler)'], [/DuckDuckBot|DuckAssistBot/i, 'DuckDuckGo crawler'], [/YandexBot|Yandex/i, 'Yandex crawler'],
@@ -54,7 +54,7 @@ export const PAGES = {
   'match-page': 'Match Finder Post (shared link)',
   money: 'Money Matches (app)', 'money-post': 'Post a Money Match', 'money-hub': 'Money Matches Page',
   'money-page': 'Money Match Page', 'money-player': 'Money Match Player Page',
-  'weekend-page': 'This Weekend Page', 'tonight-page': 'Tonight Page', 'new-page': 'Just Added Page', halls: 'Pool Halls Directory', directors: 'For Directors Page', 'halls-state': 'Pool Halls (state)', guides: 'Guides', guide: 'Guide Article', tools: 'Tools', 'big-page': 'Biggest Tournaments Page', tool: 'Tool (calculator)', brackets: 'Printable Brackets', 'trick-shots': 'Trick Shots', 'trick-shot': 'Trick Shot (one)', play: 'Games', 'aim-trainer': 'Aim Trainer Game', 'shot-lab': 'Shot Lab', 'bank-trainer': 'Bank Trainer Game', 'kick-trainer': 'Kick Trainer Game', 'venue-poster': 'Venue Poster (print)', gear: 'Pool Gear Guide', 'link-to-us': 'Link to Us Page', advertise: 'Advertise Page', 'lag-challenge': 'Lag Challenge Game', 'which-game': 'Which Game Quiz', 'practice-log': 'Practice Log', bracket: 'Printable Bracket (one size)', about: 'About', contact: 'Contact', 'mail-club': 'Weekly Rack by Mail Signup', 'listing-page': 'Tournament Listing Page (from search/links)', mosconi: 'Mosconi Cup 2026 Page', 'pro-events': 'Pro Events Page'
+  'weekend-page': 'This Weekend Page', 'tonight-page': 'Tonight Page', 'new-page': 'Just Added Page', halls: 'Pool Halls Directory', directors: 'For Directors Page', 'halls-state': 'Pool Halls (state)', guides: 'Guides', guide: 'Guide Article', tools: 'Tools', 'big-page': 'Biggest Tournaments Page', tool: 'Tool (calculator)', brackets: 'Printable Brackets', 'trick-shots': 'Trick Shots', 'trick-shot': 'Trick Shot (one)', play: 'Games', 'aim-trainer': 'Aim Trainer Game', 'shot-lab': 'Shot Lab', 'bank-trainer': 'Bank Trainer Game', 'kick-trainer': 'Kick Trainer Game', 'venue-poster': 'Venue Poster (print)', gear: 'Pool Gear Guide', 'link-to-us': 'Link to Us Page', advertise: 'Advertise Page', 'lag-challenge': 'Lag Challenge Game', 'which-game': 'Which Game Quiz', 'practice-log': 'Practice Log', bracket: 'Printable Bracket (one size)', about: 'About', contact: 'Contact', 'mail-club': 'Weekly Rack by Mail Signup', 'site-search': 'Search the Website', 'listing-page': 'Tournament Listing Page (from search/links)', mosconi: 'Mosconi Cup 2026 Page', 'pro-events': 'Pro Events Page'
 };
 const ROUTE_TO_PAGE = { '': 'home', t: 'tournament' };
 export function pageFromHash(route) {

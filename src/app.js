@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import * as D from './db.js';
 import * as QZ from './quizzes.js';
 import * as POLL from './polls.js';
+import * as SS from './sitesearch.js';
 import { STATE_NAMES } from './normalize.js';
 import { GAMES, TABLE_SIZES, normalizeState, parseDate, parseTime, parseMoney, parseInteger, clean, detectLevel, zip5 } from './normalize.js';
 import { safeUrl } from './mapping.js';
@@ -218,9 +219,12 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
   let ownHosts = [];
   try { ownHosts = [new URL(cfg.publicUrl).hostname.replace(/^www\./, '')]; } catch {}
   const SHORT_LINKS = { tt: ['tiktok', 'bio'], ig: ['instagram', 'bio'], yt: ['youtube', 'channel'], fb: ['facebook', 'post'] };
+  // Pages that are not tournaments, venues or state lists (guides, blog, tools...): in the sitemap and in site search.
+  const sitemapExtra = () => [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/quizzes/', pri: '0.7' }, ...QZ.QUIZZES.map(q => ({ path: `/quizzes/${q.slug}`, pri: '0.6' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: SHOT_LINE_PATH, pri: '0.7' }, { path: '/gear/', pri: '0.7' }, { path: GIFT_GUIDE_PATH, pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: Y.PATH, pri: '0.8' }, { path: '/terms', pri: '0.3' },];
   // Bots, crawlers, scripts and our own site checks: counted by name (never as visitors), saved with the other counts.
   const pendingBots = new Map();
-  const pendingResultsStates = new Map();   // results page: which state people pick
+  const pendingResultsStates = new Map();
+  const pendingSearches = new Map();   // site search: what people type   // results page: which state people pick
   function noteBot(req) {
     const k = D.todayIso() + '|' + botName(req.headers['user-agent']);
     if (pendingBots.size < 5_000 || pendingBots.has(k)) pendingBots.set(k, (pendingBots.get(k) || 0) + 1);
@@ -275,6 +279,10 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     } catch { return null; }
   }
   function flushPageviews() {
+    if (pendingSearches.size) {
+      const r = [...pendingSearches.values()]; pendingSearches.clear();
+      try { D.recordSiteSearches(db, r); } catch (err) { log('site search flush failed: ' + (err.message || err)); }
+    }
     if (pendingResultsStates.size) {
       const r = [...pendingResultsStates.values()]; pendingResultsStates.clear();
       try { D.recordResultsStates(db, r); } catch (err) { log('results state flush failed: ' + (err.message || err)); }
@@ -1008,6 +1016,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         flushPageviews();
         const traffic = D.visitBreakdown(db);
         traffic.resultsPage = D.resultsPageStats(db);
+        traffic.siteSearch = D.siteSearchStats(db);
         traffic.resultsPage.picks = traffic.resultsPage.picks.map(r => ({ ...r, name: r.state === 'ALL' ? 'All states (no state picked)' : (STATE_NAMES[r.state] || r.state) }));
         traffic.pages = traffic.pages.map(r => ({ ...r, label: PAGES[r.page] || r.page }));
         if (traffic.unknown) for (const k of ['nojsPages', 'realPages']) traffic.unknown[k] = traffic.unknown[k].map(r => ({ ...r, name: PAGES[r.name] || r.name }));
@@ -1417,12 +1426,23 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       return code ? moved(SEO.legacyStatePath(code)) : notFoundPage();
     }
     if (m === 'GET' && (p === '/state' || p === '/state/')) return moved('/tournaments/');
-    if (m === 'GET' && p === '/sitemap.xml') return send(req, res, 200, SEO.sitemapXml(db, cfg, (() => {
-      return [{ path: MOSCONI_PATH, pri: '0.9' }, { path: PRO_EVENTS_PATH, pri: '0.8' }, { path: '/tournament-results', pri: '0.7' }, { path: '/blog/', pri: '0.8' }, { path: BL.LEARN_PATH, pri: '0.8' }, ...BL.POSTS.map(b => ({ path: `/blog/${b.slug}`, lastmod: b.date, pri: '0.7' })), { path: '/quizzes/', pri: '0.7' }, ...QZ.QUIZZES.map(q => ({ path: `/quizzes/${q.slug}`, pri: '0.6' })), { path: '/guides/', pri: '0.8' }, ...GU.GUIDES.map(g => ({ path: `/guides/${g.slug}`, pri: '0.7' })), { path: '/tools/', pri: '0.8' }, ...TL.TOOLS.map(t => ({ path: `/tools/${t.slug}`, pri: '0.8' })), { path: '/tools/brackets/', pri: '0.8' }, { path: '/directors/', pri: '0.8' }, { path: '/link-to-us', pri: '0.5' }, { path: '/advertise', pri: '0.5' }, { path: SHOT_LINE_PATH, pri: '0.7' }, { path: '/gear/', pri: '0.7' }, { path: GIFT_GUIDE_PATH, pri: '0.7' }, ...GR.BUYING.map(b => ({ path: `/gear/${b.slug}`, pri: '0.7' })), { path: '/trick-shots/', pri: '0.8' }, ...TS.SHOTS.map(t => ({ path: `/trick-shots/${t.slug}`, pri: '0.7' })), ...BR.BRACKET_SIZES.map(n => ({ path: `/tools/brackets/${n}`, pri: '0.7' })), { path: '/about', pri: '0.5' }, { path: '/contact', pri: '0.4' }, { path: MAIL_CLUB_PATH, pri: '0.5' }, { path: Y.PATH, pri: '0.8' }, { path: '/terms', pri: '0.3' },];
-    })()), { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+    if (m === 'GET' && p === '/sitemap.xml') return send(req, res, 200, SEO.sitemapXml(db, cfg, sitemapExtra()), { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
     if (m === 'GET' && p === '/ads.txt' && !fs.existsSync(path.join(PUBLIC_DIR, 'ads.txt'))) {  // public/ads.txt wins when present
       const txt = SEO.adsTxt(cfg);
       return txt ? send(req, res, 200, txt, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }) : json(req, res, 404, { error: 'Not found' });
+    }
+    if ((m === 'GET' || m === 'HEAD') && (p === SS.PATH || p === SS.PATH + '/')) {
+      if (p !== SS.PATH) return moved(SS.PATH + (url.search || ''));
+      const q = String(url.searchParams.get('q') || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+      SEO.ensureFooter(db); trackVisit(req, 'site-search');
+      const out = SS.searchPage(db, cfg, q);
+      if (q && m === 'GET' && !isBot(req.headers['user-agent']) && !tokenOk(req, cfg.adminToken)) {
+        try {
+          const day = D.todayIso(), key = q.toLowerCase(), k = day + '|' + key, n = SS.search(db, q).total, had = pendingSearches.get(k);
+          if (had) { had[2]++; had[3] = n; } else if (pendingSearches.size < 20_000) pendingSearches.set(k, [day, key, 1, n]);
+        } catch {}
+      }
+      return html(200, out, { 'Cache-Control': 'no-store' });
     }
     if ((m === 'GET' || m === 'HEAD') && (p === '/learn-pool' || p === BL.LEARN_PATH)) { if (p === '/learn-pool') return moved(BL.LEARN_PATH); SEO.ensureFooter(db); trackVisit(req, 'guides'); return html(200, BL.learnPoolPage(cfg)); }
     // Home page fan vote (src/polls.js): one vote per person, results after voting.
@@ -1541,6 +1561,9 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
   });
   server.syncNow = syncNow;
   server.flushPageviews = flushPageviews;
+  // Site search: read our own pages (guides, blog, tools...) so they can be searched. Started by server.js.
+  server.buildSearchIndex = () => SS.buildPages(fetchFn, `http://127.0.0.1:${cfg.port}`,
+    ['/tournaments/', '/this-weekend/', '/tonight/', '/new/', '/pool-halls/', '/big-tournaments/', '/privacy', ...sitemapExtra().map(e => e.path)], { log });
   // IndexNow: tell Bing (and the engines that share its index: DuckDuckGo, Yahoo, ChatGPT search) about pages we
   // have not announced yet. First run sends the whole sitemap once; after that only new pages. Off for local runs.
   server.indexNow = async () => {

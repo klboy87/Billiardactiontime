@@ -107,7 +107,7 @@ export function fallbackForSlug(db, slug) {
 }
 
 const cityKey = (state, city) => `${state}|${slugify(city)}`;
-function facetPath({ state, city, game } = {}) {
+export function facetPath({ state, city, game } = {}) {
   let p = '/tournaments';
   if (state) p += '/' + stateSlug(state);
   if (state && city) p += '/' + slugify(city);
@@ -221,7 +221,7 @@ export function layout(cfg, { title, description, path, body, jsonld = [], noind
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(title)}"><meta name="twitter:image" content="${esc(ogImage || cfg.publicUrl + '/og.jpg')}">
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#144b2e"><meta name="google-site-verification" content="F6vvC84HY3rKsPU5LJiV4iqizZZBLCG8Rnp3LbGS8NQ">
 ${FONT_LINKS}<link rel="stylesheet" href="/styles.css"><link rel="alternate" type="application/rss+xml" title="New pool tournaments" href="/feed.xml">${ld}<script src="/share.js" defer></script><script src="/email-popup.js" defer></script><script src="/live-now.js" defer></script><script src="/track-out.js" defer></script><script src="/engage.js" defer></script><script src="/yir-banner.js" defer></script><script src="/yir-popup.js" defer></script>${scripts.map(src => `<script src="${esc(src)}" defer></script>`).join('')}${path === '/privacy' || path === '/terms' ? '' : adsHead(cfg)}${/class="adsbygoogle"/.test(body) ? '<script src="/ad-slots.js" defer></script>' : ''}</head>
-<body><a class="skip-link" href="#main">Skip to content</a><header class="hdr"><div class="wrap hdr-in"><a class="logo" href="/"><span>Billiard <em>Action</em> Time</span></a>
+<body><a class="skip-link" href="#main">Skip to content</a><div class="topbar"><div class="wrap topbar-in"><form class="site-search" action="/site-search" method="get" role="search"><span class="ss-new" aria-hidden="true">NEW</span><input type="search" name="q" placeholder="Search the website" aria-label="Search the website" maxlength="100"><button type="submit">🔍<span class="ss-btn-txt"> Search</span></button></form></div></div><header class="hdr"><div class="wrap hdr-in"><a class="logo" href="/"><span>Billiard <em>Action</em> Time</span></a>
 <details class="mnav"><summary aria-label="Menu">☰</summary><div class="mnav-panel">
 <form action="/search" method="get" role="search" class="mnav-search"><input type="search" name="q" placeholder="Search city, room, game…" aria-label="Search tournaments"><button type="submit">Search</button></form>
 ${promoNav()}<a href="/tonight/">🌙 Tonight</a><a href="/this-weekend/">🔥 This Weekend</a><a href="/near">📍 Near Me</a><a href="/tournaments/">🗺️ By State</a><a href="/pool-halls/">🏠 Pool Halls</a><a href="/big-tournaments/">🏆 Big Events</a><a href="/pro-events">📺 Pro Events</a><a href="/new/">🆕 Just Added</a><a href="/calendar">📅 Calendar</a>
@@ -237,7 +237,7 @@ ${footer(cfg)}</body></html>`;
 // Voluntary ways to back the site: a tip page and a merch store. Each shows only once its link is set.
 function supportStrip(cfg) {
   if (!cfg.supportUrl && !cfg.merchUrl) return '';
-  return `<section class="card support-strip"><b>❤️ Keep Billiard Action Time free</b><span class="muted">Every listing, guide and game here is free. If the site helps you find a game, you can help keep it running.</span>
+  return `<section class="card support-strip"><b>❤️ Keep Billiard Action Time free</b><span class="muted">Every listing, guide and tool here is free. If the site helps you find a game, you can help keep it running.</span>
   <span class="actbar">${cfg.supportUrl ? `<a class="btn btn-gold btn-sm" href="${esc(cfg.supportUrl)}" target="_blank" rel="noopener">☕ Buy us a coffee</a>` : ''}${cfg.merchUrl ? `<a class="btn btn-out btn-sm" href="${esc(cfg.merchUrl)}" target="_blank" rel="noopener">👕 Shop shirts &amp; hats</a>` : ''}</span></section>`;
 }
 let footCache = null;
@@ -1065,7 +1065,7 @@ ${items.map(t => { const u = cfg.publicUrl + tournamentPath(db, t), v = t.venue,
 
 // Pool hall directory (/pool-halls/ and /pool-halls/<state>/): rooms that ran or will run tournaments recently,
 // grouped by city, with their weekly nights and next event.
-function hallsByState(db) {
+export function hallsByState(db) {
   const ix = index(db), today = todayIso(), from = new Date(Date.parse(today + 'T00:00:00Z') - 90 * 864e5).toISOString().slice(0, 10);
   const rooms = new Map();
   for (const t of ix.all) {
