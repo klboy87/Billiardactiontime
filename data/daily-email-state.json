@@ -185,7 +185,9 @@
     "kiss-shot",
     "pool-terms-glossary",
     "perfect-lag",
-    "chip-tournaments"
+    "chip-tournaments",
+    "hanger-speed-run",
+    "how-to-choose-a-pool-cue"
   ],
   "log": [
     {
@@ -473,6 +475,13 @@
       "picks": [
         "perfect-lag",
         "chip-tournaments"
+      ]
+    },
+    {
+      "date": "2027-01-01",
+      "picks": [
+        "hanger-speed-run",
+        "how-to-choose-a-pool-cue"
       ]
     }
   ]
