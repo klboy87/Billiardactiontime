@@ -205,3 +205,32 @@ export function searchPage(db, cfg, q) {
     description: 'Search everything on Billiard Action Time: tournaments, pool halls, results, guides, articles and tools.', path: PATH, body, noindex: true });
 }
 
+
+// /graphing: the numbers behind the site in plain graphs, open to the owner and to the weekly review without the
+// admin login. Starts with site search (search words only: no visitor info; emails and phone numbers are left out).
+export const GRAPHING_PATH = '/graphing';
+export function graphingPage(cfg, data, days) {
+  const bar = (n, max, color = '#1e8449') => `<div style="background:${color};height:12px;border-radius:6px;width:${Math.max(2, Math.round(n / Math.max(1, max) * 100))}%"></div>`;
+  const dayLbl = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const maxDay = Math.max(1, ...data.daily.map(d => d.searches)), maxTop = Math.max(1, ...data.top.map(r => r.searches));
+  const tabs = [7, 30, 90].map(n => n === days ? `<b>${n} days</b>` : `<a href="${GRAPHING_PATH}?days=${n}">${n} days</a>`).join(' · ');
+  const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> <span>/</span> <span>Graphing</span></nav>
+  <div class="pagehead"><h1>📊 Graphing</h1><p>The numbers behind Billiard Action Time, in plain graphs. More will be added over time.</p></div>
+  <section class="sec"><h2>🔎 Site search</h2>
+    <p>${tabs} &nbsp;·&nbsp; <span class="muted">${esc(data.from)} to ${esc(data.to)}${data.since ? ` · counting since ${esc(data.since)}` : ' · counting starts with the first search'}</span></p>
+    <div class="tiles" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0 16px">
+      <div class="card" style="padding:12px 14px"><div class="muted">Searches</div><div style="font-size:30px;font-weight:800">${data.total}</div></div>
+      <div class="card" style="padding:12px 14px"><div class="muted">Different searches</div><div style="font-size:30px;font-weight:800">${data.distinct}</div></div>
+      <div class="card" style="padding:12px 14px"><div class="muted">Found nothing</div><div style="font-size:30px;font-weight:800;color:#c0392b">${data.noResults.length}</div></div>
+    </div>
+    <h3>Searches per day</h3>
+    <table class="t"><tbody>${data.daily.slice().reverse().map(d => `<tr><td style="width:30%">${esc(dayLbl(d.day))}</td><td>${bar(d.searches, maxDay)}</td><td style="text-align:right;width:12%">${d.searches}</td></tr>`).join('')}</tbody></table>
+    <h3>What people search for</h3>
+    ${data.top.length ? `<table class="t"><thead><tr><th>Search</th><th style="width:35%"></th><th style="text-align:right">Times</th><th style="text-align:right">Results</th></tr></thead><tbody>${data.top.map(r => `<tr><td><a href="${PATH}?q=${encodeURIComponent(r.q)}">${esc(r.q)}</a></td><td>${bar(r.searches, maxTop)}</td><td style="text-align:right">${r.searches}</td><td style="text-align:right">${r.results || '<b style="color:#c0392b">none</b>'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No searches yet in this time.</p>'}
+    <h3>Searches that found nothing</h3>
+    <p class="muted" style="margin-top:-4px">What people want that the site doesn't have yet.</p>
+    ${data.noResults.length ? `<table class="t"><thead><tr><th>Search</th><th style="text-align:right">Times</th><th style="text-align:right">Days</th></tr></thead><tbody>${data.noResults.map(r => `<tr><td>${esc(r.q)}</td><td style="text-align:right">${r.searches}</td><td style="text-align:right">${r.days}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">None. Every search found something.</p>'}
+    <p class="muted" style="font-size:.85em">Search words only: no names of visitors, no addresses. Searches that look like an email or phone number are left out. Bots and the owner's own searches are not counted. Raw numbers: <a href="/api/search-insights?days=${days}">/api/search-insights?days=${days}</a>.</p>
+  </section>`;
+  return SEO.layout(cfg, { title: 'Graphing | Billiard Action Time', description: 'The numbers behind Billiard Action Time in plain graphs: what people search for on the site.', path: GRAPHING_PATH, body, noindex: true });
+}

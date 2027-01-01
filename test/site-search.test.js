@@ -64,3 +64,21 @@ test('weekly search insights: counts and no-result searches, emails and phone nu
   assert.deepEqual(r.top.map(x => x.q), ['one pocket', 'bar box rules']);
   assert.deepEqual(r.noResults.map(x => x.q), ['bar box rules']);
 });
+
+test('graphing page: footer link next to Shot Line, search graphs without the admin login', async () => {
+  const D = await import('../src/db.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ss4-'));
+  const db = D.openDb(path.join(dir, 't.db'));
+  D.recordSiteSearches(db, [[D.todayIso(), 'one pocket', 3, 12], [D.todayIso(), 'bar box rules', 2, 0], [D.todayIso(), 'me@mail.com', 1, 0]]);
+  const server = createApp(db, getConfig({ ADMIN_TOKEN: 'ss-test', PUBLIC_URL: 'http://127.0.0.1:3000', PORT: '0' }));
+  await new Promise(res => server.listen(0, '127.0.0.1', res));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    for (const p of ['/', '/guides/']) assert.match(await (await fetch(base + p)).text(), /<a href="\/graphing">Graphing<\/a> · <a href="\/shot-line\/app\/">Shot&nbsp;Line<\/a>/, p);
+    const r = await fetch(base + '/graphing');
+    assert.equal(r.status, 200);
+    const html = await r.text();
+    assert.match(html, /one pocket/); assert.match(html, /bar box rules/); assert.doesNotMatch(html, /me@mail\.com/);
+    assert.match(html, /noindex/);
+  } finally { server.close(); }
+});

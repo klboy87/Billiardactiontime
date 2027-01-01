@@ -1017,6 +1017,7 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
         const traffic = D.visitBreakdown(db);
         traffic.resultsPage = D.resultsPageStats(db);
         traffic.siteSearch = D.siteSearchStats(db);
+        traffic.siteSearch.daily = D.siteSearchInsights(db, 30).daily;
         traffic.resultsPage.picks = traffic.resultsPage.picks.map(r => ({ ...r, name: r.state === 'ALL' ? 'All states (no state picked)' : (STATE_NAMES[r.state] || r.state) }));
         traffic.pages = traffic.pages.map(r => ({ ...r, label: PAGES[r.page] || r.page }));
         if (traffic.unknown) for (const k of ['nojsPages', 'realPages']) traffic.unknown[k] = traffic.unknown[k].map(r => ({ ...r, name: PAGES[r.name] || r.name }));
@@ -1430,6 +1431,12 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
     if (m === 'GET' && p === '/ads.txt' && !fs.existsSync(path.join(PUBLIC_DIR, 'ads.txt'))) {  // public/ads.txt wins when present
       const txt = SEO.adsTxt(cfg);
       return txt ? send(req, res, 200, txt, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }) : json(req, res, 404, { error: 'Not found' });
+    }
+    if ((m === 'GET' || m === 'HEAD') && (p === SS.GRAPHING_PATH || p === SS.GRAPHING_PATH + '/')) {
+      if (p !== SS.GRAPHING_PATH) return moved(SS.GRAPHING_PATH + (url.search || ''));
+      flushPageviews(); SEO.ensureFooter(db);
+      const days = [7, 30, 90].includes(Number(url.searchParams.get('days'))) ? Number(url.searchParams.get('days')) : 7;
+      return html(200, SS.graphingPage(cfg, D.siteSearchInsights(db, days), days), { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
     }
     if (m === 'GET' && p === '/api/search-insights') {
       flushPageviews();

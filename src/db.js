@@ -768,7 +768,10 @@ export function siteSearchInsights(db, days = 7, todayStr = todayIso()) {
     FROM site_searches s WHERE day >= ? GROUP BY q ORDER BY n DESC LIMIT 400`).all(from).filter(r => ok(r.q))
     .map(r => ({ q: r.q, searches: Number(r.n), days: Number(r.days), results: Number(r.results) }));
   const total = Number(db.prepare('SELECT COALESCE(SUM(searches), 0) n FROM site_searches WHERE day >= ?').get(from).n);
-  return { from, to: todayStr, total, distinct: rows.length, top: rows.slice(0, 150), noResults: rows.filter(r => !r.results).slice(0, 100) };
+  const byDay = new Map(db.prepare('SELECT day, SUM(searches) n FROM site_searches WHERE day >= ? GROUP BY day').all(from).map(r => [r.day, Number(r.n)]));
+  const daily = []; for (let x = new Date(from + 'T00:00:00Z'); x.toISOString().slice(0, 10) <= todayStr; x.setUTCDate(x.getUTCDate() + 1)) { const k = x.toISOString().slice(0, 10); daily.push({ day: k, searches: byDay.get(k) || 0 }); }
+  const since = db.prepare('SELECT MIN(day) d FROM site_searches').get().d || null;
+  return { from, to: todayStr, total, distinct: rows.length, since, daily, top: rows.slice(0, 150), noResults: rows.filter(r => !r.results).slice(0, 100) };
 }
 export function recordResultsStates(db, entries) {   // [[day, visitor, state, views], ...]
   if (!entries.length) return;
