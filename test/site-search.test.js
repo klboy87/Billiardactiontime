@@ -82,3 +82,19 @@ test('graphing page: footer link next to Shot Line, search graphs without the ad
     assert.match(html, /noindex/);
   } finally { server.close(); }
 });
+
+test('"east side" finds "Eastside" (and the other way round); notes and past tournaments are searched', async () => {
+  const D = await import('../src/db.js');
+  const db = D.openDb(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ss5-')), 't.db'));
+  const today = D.todayIso(), day = n => new Date(Date.parse(today + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const { mapRecord } = await import('../src/mapping.js');
+  const rec = (id, name, venue, date, notes = '') => mapRecord({ id, name, date, venue, city: 'Detroit', state: 'MI', game: '9-Ball', notes });
+  for (const r of [rec('a1', 'Friday 9-Ball', 'Eastside Billiards', day(3)), rec('a2', 'Sunday 8-Ball', 'Corner Pocket', day(5), 'Held at the East Side Moose Lodge hall'), rec('a3', 'Last Week 9-Ball', 'Eastside Billiards', day(-6))])
+    D.upsertSourceTournament(db, 'feed', r.value, { runId: 1, verified: true });
+  (await import('../src/seo.js')).invalidate(); SS.invalidate();
+  const r = SS.search(db, 'east side');
+  const up = (r.groups.find(g => g.key === 'tournament') || { items: [] }).items.map(x => x.title);
+  assert.ok(up.includes('Friday 9-Ball'), 'Eastside venue'); assert.ok(up.includes('Sunday 8-Ball'), 'notes');
+  assert.deepEqual((r.groups.find(g => g.key === 'past') || { items: [] }).items.map(x => x.title), ['Last Week 9-Ball']);
+  assert.ok((SS.search(db, 'eastside').groups.find(g => g.key === 'tournament') || { items: [] }).items.some(x => x.title === 'Sunday 8-Ball'), '"eastside" finds "East Side" in the notes');
+});

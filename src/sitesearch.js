@@ -30,6 +30,8 @@ export function terms(q) {
   }
   return out.slice(0, 8);
 }
+// "East Side" should find "Eastside" and the other way round: short fields also carry each pair of words joined.
+const withPairs = text => { const w = norm(text).trim().split(' '); const pairs = []; for (let i = 0; i + 1 < w.length; i++) pairs.push(w[i] + w[i + 1]); return ' ' + w.join(' ') + (pairs.length ? ' ' + pairs.join(' ') : '') + ' '; };
 const has = (text, t) => text.includes(' ' + t);            // word-start match: "tourn" finds "tournaments"
 
 // Score one document against the query words; 0 when any word is missing.
@@ -109,18 +111,24 @@ function dataDocs(db) {
   const today = todayIso();
   const tournaments = [], halls = [], places = [], results = [];
   const cities = new Map();
+  const pastFrom = new Date(Date.parse(today + 'T00:00:00Z') - 180 * 864e5).toISOString().slice(0, 10);
+  const past = [];
   for (const t of SEO.listedTournaments(db)) {
-    if (t.date < today) continue;
+    if (t.date < pastFrom) continue;
     const v = t.venue || {}, stName = STATE_NAMES[v.state] || v.state || '';
     const desc = `${v.name || ''} · ${v.city || ''}, ${v.state || ''}${t.game ? ' · ' + t.game : ''}`;
-    tournaments.push({ kind: 'tournament', url: SEO.tournamentPath(db, t), title: t.name, date: t.date, desc,
-      nt: norm(t.name), nd: norm(`${v.name} ${v.city} ${stName} ${v.state} ${t.game || ''} ${t.entry || ''}`), nx: '' });
+    // Everything the listing says: notes, format, race, added money, director, address.
+    const more = [t.notes, t.format, t.race, t.added, t.directorName, t.time, v.address].filter(x => typeof x === 'string' && x).join(' ');
+    const doc = { kind: 'tournament', url: SEO.tournamentPath(db, t), title: t.name, date: t.date, desc,
+      nt: withPairs(t.name), nd: withPairs(`${v.name} ${v.city} ${stName} ${v.state} ${t.game || ''} ${t.entry || ''}`), nx: withPairs(more.slice(0, 3000)) };
+    if (t.date < today) { doc.kind = 'past'; past.push(doc); continue; }
+    tournaments.push(doc);
     if (v.city && STATE_NAMES[v.state]) { const k = v.state + '|' + v.city.toLowerCase(); const c = cities.get(k) || { state: v.state, city: v.city, n: 0 }; c.n++; cities.set(k, c); }
   }
   for (const list of SEO.hallsByState(db).values()) for (const r of list) {
     const v = r.v || {};
     halls.push({ kind: 'hall', url: `/venue/${r.id}`, title: v.name, desc: [v.address, v.city, v.state].filter(Boolean).join(', ') + ` · ${r.events.length} tournament${r.events.length === 1 ? '' : 's'} lately`,
-      nt: norm(v.name), nd: norm(`${v.city} ${STATE_NAMES[v.state] || ''} ${v.state} pool hall room bar`), nx: '' });
+      nt: withPairs(v.name), nd: withPairs(`${v.address || ''} ${v.city} ${STATE_NAMES[v.state] || ''} ${v.state} pool hall room bar`), nx: '' });
   }
   for (const [code, name] of Object.entries(STATE_NAMES)) {
     places.push({ kind: 'place', url: SEO.facetPath({ state: code }), title: `Pool tournaments in ${name}`, desc: `Upcoming tournaments, pool halls and results in ${name}.`, nt: norm(`${name} ${code}`), nd: norm('pool tournaments state'), nx: '', boost: 2 });
@@ -137,9 +145,9 @@ function dataDocs(db) {
     const winners = (r.places || []).filter(p => p.place === 1).map(p => p.name).join(' & ');
     results.push({ kind: 'result', url: `/tournament-results?r=${encodeURIComponent(r.id)}`, title: r.name, date: r.date,
       desc: `${r.venue}, ${r.city}, ${r.state}${winners ? ' · Won by ' + winners : ''}`, players: names,
-      nt: norm(r.name), nd: norm(`${r.venue} ${r.city} ${STATE_NAMES[r.state] || ''} ${r.state} ${r.game || ''} results winners`), nx: norm(names.join(' ')) });
+      nt: withPairs(r.name), nd: withPairs(`${r.venue} ${r.city} ${STATE_NAMES[r.state] || ''} ${r.state} ${r.game || ''} results winners`), nx: norm(names.join(' ')) });
   }
-  dataCache = { at: Date.now(), tournaments, halls, places, results };
+  dataCache = { at: Date.now(), tournaments, past, halls, places, results };
   return dataCache;
 }
 export const invalidate = () => { dataCache = null; };
@@ -151,16 +159,21 @@ export function search(db, q, { per = {} } = {}) {
   const phrase = ts.length > 1 ? ' ' + ts.join(' ') : '';
   const d = dataDocs(db);
   const full = norm(q).trim().split(' ').length > 1 ? norm(q).slice(0, -1) : '';
-  const rank = (docs, max, tie) => docs.map(doc => ({ doc, s: score(doc, ts, phrase, full) })).filter(x => x.s > 0)
+  // Also try each pair of words joined ("east side" -> "eastside"); a document keeps its best score.
+  const variants = [ts];
+  for (let i = 0; i + 1 < ts.length; i++) variants.push([...ts.slice(0, i), ts[i] + ts[i + 1], ...ts.slice(i + 2)]);
+  const best = doc => Math.max(...variants.map((v, k) => score(doc, v, k ? '' : phrase, k ? '' : full) * (k ? 0.95 : 1)));
+  const rank = (docs, max, tie) => docs.map(doc => ({ doc, s: best(doc) })).filter(x => x.s > 0)
     .sort((a, b) => b.s - a.s || (tie ? tie(a.doc, b.doc) : 0)).slice(0, max).map(x => x.doc);
   const groups = [
     { key: 'page', label: 'Pages, guides and articles', items: rank(pages.concat(APP_PAGES), per.page || 25) },
     { key: 'place', label: 'States and cities', items: rank(d.places, per.place || 8) },
     { key: 'tournament', label: 'Upcoming tournaments', items: rank(d.tournaments, per.tournament || 25, (a, b) => a.date.localeCompare(b.date)) },
     { key: 'hall', label: 'Pool halls', items: rank(d.halls, per.hall || 15) },
+    { key: 'past', label: 'Past tournaments', items: rank(d.past, per.past || 15, (a, b) => b.date.localeCompare(a.date)) },
     { key: 'result', label: 'Tournament results', items: rank(d.results, per.result || 20, (a, b) => b.date.localeCompare(a.date)) }
   ].filter(g => g.items.length);
-  return { q, terms: ts, total: groups.reduce((a, g) => a + g.items.length, 0), groups };
+  return { q, terms: [...new Set(variants.flat())], total: groups.reduce((a, g) => a + g.items.length, 0), groups };
 }
 
 // Bold the query words inside escaped text.
@@ -180,7 +193,7 @@ function snippet(doc, ts) {
   const cut = doc.text.slice(start, start + 220);
   return (start > 0 ? '… ' : '') + cut.slice(0, cut.lastIndexOf(' ') > 150 ? cut.lastIndexOf(' ') : cut.length) + ' …';
 }
-const ICON = { page: '📄', place: '📍', tournament: '🎱', hall: '🏠', result: '🏆' };
+const ICON = { page: '📄', place: '📍', tournament: '🎱', past: '🗓️', hall: '🏠', result: '🏆' };
 const fmtDate = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 export function searchPage(db, cfg, q) {
