@@ -53,3 +53,14 @@ test('every page has the "Search the website" box, and /site-search answers', as
     assert.match(html, /href="\/tournaments\/michigan"/);
   } finally { server.close(); }
 });
+
+test('weekly search insights: counts and no-result searches, emails and phone numbers left out', async () => {
+  const D = await import('../src/db.js');
+  const db = D.openDb(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ss3-')), 't.db'));
+  const day = D.todayIso();
+  D.recordSiteSearches(db, [[day, 'one pocket', 3, 12], [day, 'bar box rules', 2, 0], [day, 'me@mail.com', 1, 0], [day, 'call 313-555-1234', 1, 0]]);
+  const r = D.siteSearchInsights(db, 7);
+  assert.equal(r.total, 7);
+  assert.deepEqual(r.top.map(x => x.q), ['one pocket', 'bar box rules']);
+  assert.deepEqual(r.noResults.map(x => x.q), ['bar box rules']);
+});

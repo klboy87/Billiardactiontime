@@ -1431,6 +1431,10 @@ export function createApp(db, cfg, { fetchFn = fetch, log = () => {}, geo = null
       const txt = SEO.adsTxt(cfg);
       return txt ? send(req, res, 200, txt, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }) : json(req, res, 404, { error: 'Not found' });
     }
+    if (m === 'GET' && p === '/api/search-insights') {
+      flushPageviews();
+      return json(req, res, 200, D.siteSearchInsights(db, Number(url.searchParams.get('days') || 7)), { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+    }
     if ((m === 'GET' || m === 'HEAD') && (p === SS.PATH || p === SS.PATH + '/')) {
       if (p !== SS.PATH) return moved(SS.PATH + (url.search || ''));
       const q = String(url.searchParams.get('q') || '').replace(/\s+/g, ' ').trim().slice(0, 100);

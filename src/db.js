@@ -759,6 +759,17 @@ export function siteSearchStats(db, todayStr = todayIso()) {
   const since = db.prepare('SELECT MIN(day) d FROM site_searches').get().d || null;
   return { total, top: rows, none: rows.filter(r => !r.results), since };
 }
+// Search words only (no visitor info) for the weekly "what to improve" review. Anything that looks like an email or
+// phone number is left out.
+export function siteSearchInsights(db, days = 7, todayStr = todayIso()) {
+  const d = new Date(todayStr + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - (Math.min(90, Math.max(1, days)) - 1)); const from = d.toISOString().slice(0, 10);
+  const ok = q => q && q.length <= 60 && !/@|\d{7,}|\d{3}[\s.-]\d{3}[\s.-]\d{4}/.test(q);
+  const rows = db.prepare(`SELECT q, SUM(searches) n, COUNT(DISTINCT day) days, (SELECT results FROM site_searches s2 WHERE s2.q = s.q ORDER BY day DESC LIMIT 1) results
+    FROM site_searches s WHERE day >= ? GROUP BY q ORDER BY n DESC LIMIT 400`).all(from).filter(r => ok(r.q))
+    .map(r => ({ q: r.q, searches: Number(r.n), days: Number(r.days), results: Number(r.results) }));
+  const total = Number(db.prepare('SELECT COALESCE(SUM(searches), 0) n FROM site_searches WHERE day >= ?').get(from).n);
+  return { from, to: todayStr, total, distinct: rows.length, top: rows.slice(0, 150), noResults: rows.filter(r => !r.results).slice(0, 100) };
+}
 export function recordResultsStates(db, entries) {   // [[day, visitor, state, views], ...]
   if (!entries.length) return;
   tx(db, () => {
