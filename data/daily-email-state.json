@@ -187,7 +187,9 @@
     "perfect-lag",
     "chip-tournaments",
     "hanger-speed-run",
-    "how-to-choose-a-pool-cue"
+    "how-to-choose-a-pool-cue",
+    "nine-ball-billiard",
+    "pool-vs-billiards-vs-snooker"
   ],
   "log": [
     {
@@ -482,6 +484,13 @@
       "picks": [
         "hanger-speed-run",
         "how-to-choose-a-pool-cue"
+      ]
+    },
+    {
+      "date": "2027-01-02",
+      "picks": [
+        "nine-ball-billiard",
+        "pool-vs-billiards-vs-snooker"
       ]
     }
   ]
